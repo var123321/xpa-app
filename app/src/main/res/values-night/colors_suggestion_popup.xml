@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Suggestion popup follows the app's dark theme -->
+    <color name="suggestion_popup_surface">#FF221258</color>
+    <color name="suggestion_popup_stroke">#FFEDE7FF</color>
+    <color name="suggestion_row_ripple">#FF99FFCC</color>
+</resources>

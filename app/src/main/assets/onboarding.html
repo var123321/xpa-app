@@ -1,0 +1,792 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Setup Fulguris</title>
+<style>
+    :root {
+        --font-handwriting: 'Segoe Print', 'Bradley Hand', 'Comic Sans MS', Georgia, cursive;
+        --radius-sm: 6px;
+        --radius-md: 10px;
+        --radius-lg: 14px;
+        --radius-pill: 999px;
+        --bg-color: #F5F4F0;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body { height: 100%; }
+
+    body {
+        background: var(--bg-color);
+        color: #000;
+        font-family: -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        overflow: hidden;
+    }
+
+    @keyframes fadeIn {
+        from { opacity: 0; transform: translateY(6px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes mascotBob {
+        0%, 100% { transform: translateY(0); }
+        50% { transform: translateY(-5px); }
+    }
+
+    /* ── Full-bleed screen: one step visible at a time, edge to edge ── */
+    .screen {
+        position: fixed;
+        inset: 0;
+        display: none;
+        flex-direction: column;
+        background: var(--bg-color);
+    }
+    .screen.active { display: flex; animation: fadeIn 0.3s ease; }
+
+    /* Confetti dots scattered behind content */
+    .dots { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+    .dots span { position: absolute; width: 9px; height: 9px; border-radius: 999px; opacity: 0.8; }
+
+    .topbar {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 14px 20px 10px;
+        flex: none;
+        position: relative;
+        z-index: 2;
+    }
+
+    .progress { display: flex; align-items: center; gap: 6px; flex: 1; max-width: 180px; }
+    .progress span {
+        height: 6px; flex: 1;
+        border-radius: 999px;
+        background: rgba(0, 0, 0, 0.15);
+        transition: all 0.3s ease;
+    }
+    .progress span.done { background: #99FFCC; border: 1px solid #000; }
+    .progress span.now { background: #000; }
+
+    .skip {
+        font-size: 12px; font-weight: 700;
+        color: rgba(0, 0, 0, 0.6);
+        background: none; border: 0;
+        padding: 4px 8px;
+        border-radius: 999px;
+        cursor: pointer;
+    }
+
+    .body {
+        flex: 1;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+        padding: 18px 24px;
+        text-align: center;
+        position: relative;
+        z-index: 2;
+    }
+    .body > div { max-width: 480px; margin: 0 auto; }
+
+    .mascot {
+        position: relative;
+        width: 80px; height: 80px;
+        margin: 8px auto 16px;
+        display: flex; align-items: center; justify-content: center;
+        background: #fff;
+        border: 2px solid #000;
+        border-radius: var(--radius-lg);
+        animation: mascotBob 2.6s ease-in-out infinite;
+    }
+    .mascot .dot { position: absolute; border-radius: 999px; border: 1px solid #000; }
+
+    .tag {
+        display: inline-block;
+        font-size: 10.5px; font-weight: 700;
+        letter-spacing: 0.06em;
+        border-radius: var(--radius-pill);
+        padding: 4px 12px;
+        margin-bottom: 10px;
+    }
+
+    .title {
+        font-family: var(--font-handwriting);
+        font-size: 32px;
+        line-height: 1.12;
+        letter-spacing: -0.01em;
+    }
+
+    .swash { color: #17A45C; }
+
+    .sub {
+        font-size: 13.5px;
+        color: rgba(0, 0, 0, 0.7);
+        margin: 8px auto 0;
+        max-width: 300px;
+        line-height: 1.5;
+    }
+
+    /* ── Step 1 bento features ── */
+    .bento { width: 100%; margin-top: 22px; display: flex; flex-direction: column; gap: 10px; text-align: left; }
+    .feature {
+        display: flex; align-items: center; gap: 12px;
+        padding: 12px;
+        background: #fff;
+        border: 1px solid #000;
+        border-radius: var(--radius-md);
+    }
+    .feature-icon {
+        flex: none; width: 36px; height: 36px;
+        display: flex; align-items: center; justify-content: center;
+        border: 1px solid #000;
+        border-radius: var(--radius-sm);
+        font-size: 16px; font-weight: 700;
+    }
+    .feature h3 { font-family: var(--font-handwriting); font-size: 15.5px; line-height: 1.25; }
+    .feature p { font-size: 12px; color: rgba(0, 0, 0, 0.6); }
+
+    /* ── Step 2 interest chips ── */
+    .chip-grid { width: 100%; margin-top: 22px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; text-align: left; }
+    .chip {
+        display: flex; align-items: center; justify-content: space-between; gap: 6px;
+        padding: 12px;
+        background: #fff;
+        border: 1px solid rgba(0, 0, 0, 0.4);
+        border-radius: var(--radius-md);
+        color: rgba(0, 0, 0, 0.8);
+        cursor: pointer;
+        font-family: inherit;
+        transition: all 0.15s ease;
+    }
+    .chip.on { background: #99FFCC; border: 1px solid #000; color: #000; font-weight: 700; }
+    .chip .chip-label { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12.5px; line-height: 1.2; }
+    .chip .chip-mark {
+        flex: none; width: 20px; height: 20px;
+        display: flex; align-items: center; justify-content: center;
+        border-radius: 999px;
+        border: 1px solid rgba(0, 0, 0, 0.3);
+        background: #F5F4F0;
+        color: rgba(0, 0, 0, 0.5);
+        font-size: 11px; font-weight: 700;
+    }
+    .chip.on .chip-mark { background: #000; border-color: #000; color: #fff; }
+
+    .counter {
+        margin-top: 16px;
+        display: flex; align-items: center; justify-content: center; gap: 6px;
+        font-size: 12px;
+        color: rgba(0, 0, 0, 0.6);
+    }
+    .counter .live-dot { width: 6px; height: 6px; border-radius: 999px; background: #00C030; }
+
+    /* ── Step 3 shield tiers ── */
+    .tiers { width: 100%; margin-top: 22px; display: flex; flex-direction: column; gap: 10px; text-align: left; }
+    .tier {
+        display: flex; align-items: flex-start; gap: 12px;
+        padding: 14px;
+        background: rgba(255, 255, 255, 0.8);
+        border: 1px solid rgba(0, 0, 0, 0.4);
+        border-radius: var(--radius-md);
+        cursor: pointer;
+        font-family: inherit;
+    }
+    .tier.on { background: #fff; border: 2px solid #000; box-shadow: 0 0 0 2px #99FFCC; }
+    .tier-icon {
+        flex: none; width: 36px; height: 36px;
+        display: flex; align-items: center; justify-content: center;
+        border: 1px solid #000;
+        border-radius: var(--radius-sm);
+        font-size: 16px;
+    }
+    .tier-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .tier-head h3 { font-family: var(--font-handwriting); font-size: 15.5px; }
+    .tier p { font-size: 12px; color: rgba(0, 0, 0, 0.6); margin-top: 2px; line-height: 1.4; }
+    .rec-tag {
+        flex: none;
+        background: #FF99CC;
+        font-size: 9.5px; font-weight: 700;
+        letter-spacing: 0.05em;
+        border-radius: var(--radius-pill);
+        padding: 3px 8px;
+    }
+
+    .proxy {
+        width: 100%; margin-top: 12px;
+        display: flex; align-items: center; justify-content: space-between; gap: 12px;
+        padding: 14px;
+        background: #fff;
+        border: 1px solid #000;
+        border-radius: var(--radius-md);
+        text-align: left;
+    }
+    .proxy h3 { font-family: var(--font-handwriting); font-size: 14.5px; }
+    .proxy p { font-size: 11px; color: rgba(0, 0, 0, 0.6); margin-top: 2px; }
+
+    .toggle {
+        position: relative;
+        flex: none; width: 44px; height: 24px;
+        border-radius: 999px;
+        border: 1px solid #000;
+        background: #F5F4F0;
+        cursor: pointer;
+        transition: background 0.2s ease;
+    }
+    .toggle::after {
+        content: '';
+        position: absolute; top: 3px; left: 3px;
+        width: 16px; height: 16px;
+        border-radius: 999px;
+        background: #000;
+        transition: transform 0.2s ease;
+    }
+    .toggle.on { background: #99FFCC; }
+    .toggle.on::after { transform: translateX(20px); }
+
+    /* ── Step 4 theme swatches ── */
+    .theme-grid { width: 100%; margin-top: 22px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; text-align: left; }
+    .theme {
+        display: flex; flex-direction: column;
+        padding: 12px;
+        background: rgba(255, 255, 255, 0.8);
+        border: 1px solid rgba(0, 0, 0, 0.4);
+        border-radius: var(--radius-md);
+        cursor: pointer;
+        font-family: inherit;
+    }
+    .theme.on { background: #fff; border: 2px solid #000; box-shadow: 0 0 0 2px #99FFCC; }
+    .theme-swatches { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+    .theme-swatches .sw { display: flex; }
+    .theme-swatches .sw span {
+        width: 16px; height: 16px;
+        border-radius: 999px;
+        border: 1px solid rgba(0, 0, 0, 0.3);
+    }
+    .theme-swatches .sw span + span { margin-left: -5px; }
+    .theme-name { font-family: var(--font-handwriting); font-size: 14px; }
+    .theme-hint { font-size: 10.5px; color: rgba(0, 0, 0, 0.6); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .active-tag {
+        background: #99FFCC;
+        font-size: 9px; font-weight: 700;
+        letter-spacing: 0.05em;
+        border-radius: var(--radius-pill);
+        padding: 2px 6px;
+    }
+
+    .ready {
+        width: 100%; margin-top: 20px;
+        display: flex; align-items: center; justify-content: space-between;
+        padding: 12px;
+        background: #fff;
+        border: 1px solid #000;
+        border-radius: var(--radius-md);
+        text-align: left;
+    }
+    .ready h3 { font-family: var(--font-handwriting); font-size: 14px; }
+    .ready p { font-size: 11px; color: rgba(0, 0, 0, 0.6); }
+
+    .nav {
+        display: flex; align-items: center; justify-content: space-between; gap: 12px;
+        padding: 14px 24px 18px;
+        flex: none;
+        position: relative;
+        z-index: 2;
+    }
+    .back {
+        font-size: 13px; font-weight: 700;
+        color: rgba(0, 0, 0, 0.6);
+        background: none; border: 0;
+        padding: 8px 12px;
+        cursor: pointer;
+        font-family: inherit;
+    }
+    .continue {
+        margin-left: auto;
+        padding: 10px 24px;
+        font-size: 14.5px;
+        font-weight: 700;
+        font-family: inherit;
+        background: #99FFCC;
+        color: #000;
+        border: 1.5px solid #000;
+        border-radius: var(--radius-pill);
+        cursor: pointer;
+    }
+    .continue:active { transform: scale(0.97); }
+
+    /* Surface script errors so they show up in UI dumps / field text */
+    #errbadge {
+        position: fixed; left: 4px; bottom: 4px;
+        max-width: 90%;
+        background: #ffdddd; color: #900;
+        font-size: 9px; padding: 2px 4px;
+        display: none; z-index: 99;
+        word-break: break-all;
+    }
+    /* ═══ Responsive layer ═══ */
+    /* Large phones / small tablets: wider content column */
+    @media (min-width: 480px) {
+        .body { padding: 24px 32px; }
+        .body > div { max-width: 560px; }
+        .title { font-size: 38px; }
+        .chip-grid, .theme-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    /* Tablets: two-column interest/theme chips, side-by-side content */
+    @media (min-width: 720px) {
+        .body { padding: 32px 48px; }
+        .body > div { max-width: 680px; }
+        .title { font-size: 46px; }
+        .sub { max-width: 380px; font-size: 15px; }
+        .chip-grid { grid-template-columns: repeat(4, 1fr); }
+        .theme-grid { grid-template-columns: repeat(3, 1fr); }
+        .bento { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+        .tiers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+        .proxy { max-width: 680px; }
+    }
+
+    /* Desktop: centered generous canvas */
+    @media (min-width: 1080px) {
+        .body > div { max-width: 760px; }
+        .title { font-size: 52px; }
+    }
+
+    /* Short viewports (landscape phones): compact vertical rhythm */
+    @media (max-height: 480px) {
+        .topbar { padding: 8px 16px 6px; }
+        .body { padding: 10px 20px; }
+        .mascot { width: 56px; height: 56px; margin: 4px auto 10px; }
+        .mascot svg { width: 34px; height: 31px; }
+        .title { font-size: 22px; }
+        .sub { font-size: 12px; margin-top: 4px; }
+        .bento, .chip-grid, .tiers, .theme-grid { margin-top: 10px; gap: 6px; }
+        .feature { padding: 8px; }
+        .feature p { display: none; }
+        .chip { padding: 8px; }
+        .tier { padding: 8px; }
+        .tier span[style*="display:block"] { display: none !important; }
+        .proxy { margin-top: 8px; padding: 8px 12px; }
+        .ready { margin-top: 10px; padding: 8px 12px; }
+        .counter { margin-top: 8px; }
+        .nav { padding: 8px 16px 12px; }
+        .continue { padding: 8px 18px; }
+        .dots span { display: none; }
+    }
+</style>
+</head>
+<body>
+
+    <!-- STEP 1: Welcome -->
+    <div class="screen active" id="step1">
+        <div class="dots" aria-hidden="true">
+            <span style="background:#FF99CC; left:8%;  top:6%;"></span>
+            <span style="background:#7BBBFF; left:88%; top:10%;"></span>
+            <span style="background:#99FFCC; left:14%; top:44%;"></span>
+            <span style="background:#FFCC99; left:92%; top:48%;"></span>
+            <span style="background:#FF99CC; left:6%;  top:82%;"></span>
+            <span style="background:#7BBBFF; left:86%; top:86%;"></span>
+        </div>
+        <div class="topbar">
+            <div class="progress" id="progress1">
+                <span class="now"></span><span></span><span></span><span></span>
+            </div>
+            <button class="skip" onclick="finish(true)">Skip</button>
+        </div>
+        <div class="body">
+            <div>
+                <div class="mascot">
+                    <span class="dot" style="width:12px;height:12px;background:#FF99CC;top:-4px;right:-4px;"></span>
+                    <span class="dot" style="width:10px;height:10px;background:#99FFCC;bottom:-3px;left:-4px;"></span>
+                    <svg width="46" height="42" viewBox="0 0 28 26" fill="none">
+                        <path d="M4 14 C4 6, 24 6, 24 14" stroke="#FF99CC" stroke-width="3.2" stroke-linecap="round" fill="none"/>
+                        <rect x="2" y="11" width="4" height="8" rx="1.5" fill="#FF99CC" stroke="#000" stroke-width="1.2"/>
+                        <rect x="22" y="11" width="4" height="8" rx="1.5" fill="#FF99CC" stroke="#000" stroke-width="1.2"/>
+                        <ellipse cx="14" cy="14" rx="9" ry="8" fill="#7BBBFF" stroke="#000" stroke-width="1.4"/>
+                        <polygon points="11,21 15,21 12,24" fill="#7BBBFF" stroke="#000" stroke-width="1.2" stroke-linejoin="round"/>
+                        <circle cx="11.5" cy="13.5" r="1.3" fill="#000"/>
+                        <path d="M15 13.5 Q 16.5 12, 18 13.5" stroke="#000" stroke-width="1.3" stroke-linecap="round" fill="none"/>
+                        <path d="M12.5 16.5 Q 14 18, 15.5 16.5" stroke="#000" stroke-width="1.2" stroke-linecap="round" fill="none"/>
+                    </svg>
+                </div>
+                <span class="tag" style="background:#99FFCC;">WELCOME TO FULGURIS</span>
+                <h1 class="title">Your Personal <span class="swash">Media Zine</span></h1>
+                <p class="sub">A handcrafted web launcher tailored for movies, TV, anime, books, and private browsing.</p>
+                <div class="bento">
+                    <div class="feature">
+                        <span class="feature-icon" style="background:#99FFCC;">✦</span>
+                        <div>
+                            <h3>Curated Media Groups</h3>
+                            <p>Organize and open your favorite sites in one tap.</p>
+                        </div>
+                    </div>
+                    <div class="feature">
+                        <span class="feature-icon" style="background:#7BBBFF;">🛡️</span>
+                        <div>
+                            <h3>Built-in Shield</h3>
+                            <p>Fast, ad-free browsing with instant proxy switch.</p>
+                        </div>
+                    </div>
+                    <div class="feature">
+                        <span class="feature-icon" style="background:#FF99CC;">🎨</span>
+                        <div>
+                            <h3>Pastel Candy Aesthetics</h3>
+                            <p>Warm cream paper, crisp lines, zero visual noise.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="nav">
+            <button class="back" onclick="finish(true)">Maybe later</button>
+            <button class="continue" onclick="next()">Continue →</button>
+        </div>
+    </div>
+
+    <!-- STEP 2: Interests -->
+    <div class="screen" id="step2">
+        <div class="dots" aria-hidden="true">
+            <span style="background:#7BBBFF; left:10%; top:8%;"></span>
+            <span style="background:#FF99CC; left:90%; top:12%;"></span>
+            <span style="background:#FFCC99; left:8%;  top:80%;"></span>
+            <span style="background:#99FFCC; left:88%; top:84%;"></span>
+        </div>
+        <div class="topbar">
+            <div class="progress" id="progress2">
+                <span class="done"></span><span class="now"></span><span></span><span></span>
+            </div>
+            <button class="skip" onclick="finish(true)">Skip</button>
+        </div>
+        <div class="body">
+            <div>
+                <span class="tag" style="background:#7BBBFF;">STEP 2 OF 4 · INTERESTS</span>
+                <h1 class="title">What Topics Interest <span class="swash">You Most?</span></h1>
+                <p class="sub">Select the media channels you want on your home screen.</p>
+                <div class="chip-grid" id="chips"></div>
+                <div class="counter">
+                    <span class="live-dot"></span>
+                    <span><strong id="count">0</strong> categories will appear on your dashboard</span>
+                </div>
+            </div>
+        </div>
+        <div class="nav">
+            <button class="back" onclick="back()">← Back</button>
+            <button class="continue" onclick="next()">Continue →</button>
+        </div>
+    </div>
+
+    <!-- STEP 3: Shield & Privacy -->
+    <div class="screen" id="step3">
+        <div class="dots" aria-hidden="true">
+            <span style="background:#FF99CC; left:12%; top:7%;"></span>
+            <span style="background:#99FFCC; left:86%; top:9%;"></span>
+            <span style="background:#7BBBFF; left:6%;  top:78%;"></span>
+            <span style="background:#FFCC99; left:92%; top:80%;"></span>
+        </div>
+        <div class="topbar">
+            <div class="progress" id="progress3">
+                <span class="done"></span><span class="done"></span><span class="now"></span><span></span>
+            </div>
+            <button class="skip" onclick="finish(true)">Skip</button>
+        </div>
+        <div class="body">
+            <div>
+                <span class="tag" style="background:#FF99CC;">STEP 3 OF 4 · SHIELD &amp; PRIVACY</span>
+                <h1 class="title">Choose Your <span class="swash">Shield Mode</span></h1>
+                <p class="sub">Control ad blocking, tracker filtering, and proxy routing.</p>
+                <div class="tiers">
+                    <button class="tier on" id="tierUltra" type="button">
+                        <span class="tier-icon" style="background:#99FFCC;">🛡️</span>
+                        <span style="flex:1; min-width:0;">
+                            <span class="tier-head" style="display:flex;">
+                                <span class="tier-head-name" style="font-family:var(--font-handwriting); font-size:15.5px;">Ultra Shield</span>
+                                <span class="rec-tag">RECOMMENDED</span>
+                            </span>
+                            <span style="display:block; font-size:12px; color:rgba(0,0,0,0.6); margin-top:2px; line-height:1.4;">Blocks all intrusive ads, trackers, and malicious banners with maximum filtering.</span>
+                        </span>
+                    </button>
+                    <button class="tier" id="tierBalanced" type="button">
+                        <span class="tier-icon" style="background:#7BBBFF;">⚡</span>
+                        <span style="flex:1; min-width:0;">
+                            <span class="tier-head" style="display:flex;"><span style="font-family:var(--font-handwriting); font-size:15.5px;">Balanced Speed</span></span>
+                            <span style="display:block; font-size:12px; color:rgba(0,0,0,0.6); margin-top:2px; line-height:1.4;">Standard ad protection optimized for fast page loads and streaming video.</span>
+                        </span>
+                    </button>
+                    <button class="tier" id="tierMinimal" type="button">
+                        <span class="tier-icon" style="background:#FFCC99;">👁️</span>
+                        <span style="flex:1; min-width:0;">
+                            <span class="tier-head" style="display:flex;"><span style="font-family:var(--font-handwriting); font-size:15.5px;">Essential Filter</span></span>
+                            <span style="display:block; font-size:12px; color:rgba(0,0,0,0.6); margin-top:2px; line-height:1.4;">Basic cross-site tracker defense only; keeps website layouts strictly native.</span>
+                        </span>
+                    </button>
+                </div>
+                <div class="proxy">
+                    <div style="min-width:0; flex:1;">
+                        <h3>Enable Secure Proxy Preview</h3>
+                        <p>Encrypt mock traffic and route requests securely.</p>
+                    </div>
+                    <div class="toggle on" id="proxyToggle" role="switch" aria-checked="true"></div>
+                </div>
+            </div>
+        </div>
+        <div class="nav">
+            <button class="back" onclick="back()">← Back</button>
+            <button class="continue" onclick="next()">Continue →</button>
+        </div>
+    </div>
+
+    <!-- STEP 4: Theme & Launch -->
+    <div class="screen" id="step4">
+        <div class="dots" aria-hidden="true">
+            <span style="background:#FFCC99; left:9%;  top:6%;"></span>
+            <span style="background:#99FFCC; left:91%; top:8%;"></span>
+            <span style="background:#FF99CC; left:5%;  top:76%;"></span>
+            <span style="background:#7BBBFF; left:94%; top:78%;"></span>
+        </div>
+        <div class="topbar">
+            <div class="progress" id="progress4">
+                <span class="done"></span><span class="done"></span><span class="done"></span><span class="now"></span>
+            </div>
+            <button class="skip" onclick="finish(true)">Skip</button>
+        </div>
+        <div class="body">
+            <div>
+                <span class="tag" style="background:#FFCC99;">STEP 4 OF 4 · AESTHETIC</span>
+                <h1 class="title">Choose Your <span class="swash">Theme Palette</span></h1>
+                <p class="sub">Pick the color mood for your browser canvas.</p>
+                <div class="theme-grid" id="themes"></div>
+                <div class="ready">
+                    <div>
+                        <h3>You're all set!</h3>
+                        <p><span id="readyCount">0</span> categories ready to launch.</p>
+                    </div>
+                    <span style="font-size:20px;">🚀</span>
+                </div>
+            </div>
+        </div>
+        <div class="nav">
+            <button class="back" onclick="back()">← Back</button>
+            <button class="continue" onclick="finish(false)">Launch Fulguris ✦</button>
+        </div>
+    </div>
+
+    <div id="errbadge"></div>
+
+<script>
+    window.onerror = function (msg) {
+        var b = document.getElementById('errbadge');
+        b.textContent = 'ERR: ' + msg;
+        b.style.display = 'block';
+        document.title = 'ERR: ' + msg;
+        return false;
+    };
+
+    /* Interests map onto the homepage's real groups (same ids as apex_groups) */
+    var TOPICS = [
+        { id: 'movies',   label: 'Movies & Cinema',      icon: '🎬' },
+        { id: 'tv',       label: 'TV Shows & Series',    icon: '📺' },
+        { id: 'anime',    label: 'Anime & Manga',        icon: '🌸' },
+        { id: 'books',    label: 'Books & Literature',   icon: '📚' },
+        { id: 'streaming-world', label: 'Streaming Platforms',  icon: '🍿' },
+        { id: 'sports-hub',      label: 'Sports & Live Scores', icon: '⚽' },
+        { id: 'dev-bookmarks',   label: 'Tech & Dev Tools',     icon: '💻' },
+        { id: 'news-desk',       label: 'News & Long Reads',    icon: '📰' }
+    ];
+
+    /* Theme swatches mirror the homepage's body[data-theme] palettes */
+    var THEMES = [
+        { id: 'Paper',    name: 'Paper',    hint: 'Warm cream paper',  sw: ['#F5F4F0', '#99FFCC', '#000000'] },
+        { id: 'Ivory',    name: 'Ivory',    hint: 'Soft parchment',    sw: ['#FFFDF9', '#D97706', '#1C1917'] },
+        { id: 'Ice',      name: 'Ice',      hint: 'Cool glacier blue', sw: ['#F8FAFC', '#7BBBFF', '#0F172A'] },
+        { id: 'Midnight', name: 'Midnight', hint: 'Plum night sky',    sw: ['#160042', '#99FFCC', '#2A1A5E'] },
+        { id: 'Ember',    name: 'Ember',    hint: 'Dark & toasty',     sw: ['#181211', '#EA580C', '#382B28'] },
+        { id: 'Forest',   name: 'Forest',   hint: 'Calm pine green',   sw: ['#F4F6F0', '#166534', '#DCE4D6'] }
+    ];
+
+    var state = {
+        interests: ['movies', 'tv', 'anime', 'books'],
+        shield: 'ultra',
+        proxy: true,
+        theme: 'Paper'
+    };
+
+    var KEY_DONE = 'apex_onboarding_done_v1';
+    var KEY_CHOICES = 'apex_onboarding_choices';
+
+    /* ── Step 2: interest chips ── */
+    function renderChips() {
+        var grid = document.getElementById('chips');
+        grid.innerHTML = '';
+        TOPICS.forEach(function (t) {
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'chip';
+            b.setAttribute('data-id', t.id);
+            b.innerHTML = '<span class="chip-label"><span style="font-size:18px;">' + t.icon + '</span> ' + t.label +
+                          '</span><span class="chip-mark"></span>';
+            b.onclick = function () { toggleInterest(t.id); };
+            grid.appendChild(b);
+        });
+        syncChips();
+    }
+
+    function toggleInterest(id) {
+        var list = state.interests;
+        if (list.indexOf(id) >= 0) {
+            if (list.length > 1) state.interests = list.filter(function (x) { return x !== id; });
+        } else {
+            state.interests = list.concat([id]);
+        }
+        syncChips();
+    }
+
+    function syncChips() {
+        var chips = document.querySelectorAll('#chips .chip');
+        for (var i = 0; i < chips.length; i++) {
+            var on = state.interests.indexOf(TOPICS[i].id) >= 0;
+            chips[i].classList.toggle('on', on);
+            chips[i].querySelector('.chip-mark').textContent = on ? '✓' : '+';
+        }
+        document.getElementById('count').textContent = state.interests.length;
+        document.getElementById('readyCount').textContent = state.interests.length;
+    }
+
+    /* ── Step 3: shield tiers + proxy ── */
+    function setShield(level) {
+        state.shield = level;
+        ['Ultra', 'Balanced', 'Minimal'].forEach(function (name) {
+            document.getElementById('tier' + name).classList.toggle('on', level === name.toLowerCase());
+        });
+    }
+
+    function toggleProxy() {
+        state.proxy = !state.proxy;
+        var t = document.getElementById('proxyToggle');
+        t.classList.toggle('on', state.proxy);
+        t.setAttribute('aria-checked', String(state.proxy));
+    }
+
+    /* ── Step 4: theme swatches (live-preview onto these screens) ── */
+    function renderThemes() {
+        var grid = document.getElementById('themes');
+        grid.innerHTML = '';
+        THEMES.forEach(function (t) {
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'theme';
+            b.innerHTML =
+                '<span class="theme-swatches"><span class="sw">' +
+                t.sw.map(function (c) { return '<span style="background:' + c + '"></span>'; }).join('') +
+                '</span><span class="active-tag" style="display:none;">ACTIVE</span></span>' +
+                '<span class="theme-name">' + t.name + '</span>' +
+                '<span class="theme-hint">' + t.hint + '</span>';
+            b.onclick = function () {
+                state.theme = t.id;
+                document.documentElement.style.setProperty('--bg-color', t.sw[0]);
+                syncThemes();
+                reportDiagnostics(); /* live-preview evidence: report the applied bg */
+            };
+            grid.appendChild(b);
+        });
+        syncThemes();
+    }
+
+    function syncThemes() {
+        var cards = document.querySelectorAll('#themes .theme');
+        for (var i = 0; i < cards.length; i++) {
+            var on = THEMES[i].id === state.theme;
+            cards[i].classList.toggle('on', on);
+            cards[i].querySelector('.active-tag').style.display = on ? '' : 'none';
+        }
+    }
+
+    /* ── Navigation: one screen at a time ── */
+    function next() {
+        var cur = currentStep();
+        if (cur < 4) show(cur + 1);
+    }
+
+    function back() {
+        var cur = currentStep();
+        if (cur > 1) show(cur - 1);
+    }
+
+    function currentStep() {
+        for (var s = 1; s <= 4; s++) {
+            if (document.getElementById('step' + s).classList.contains('active')) return s;
+        }
+        return 1;
+    }
+
+    function reportDiagnostics() {
+        try {
+            if (window.Android && window.Android.debug) {
+                /* Hidden elements report the specified value (repeat(N, 1fr)), visible ones
+                   the used px track list — parse both into a column count. */
+                var parse = function (v) {
+                    var m = /repeat\(\s*(\d+)/.exec(v);
+                    if (m) return parseInt(m[1], 10);
+                    return v.split(' ').length;
+                };
+                var cc = parse(getComputedStyle(document.getElementById('chips')).gridTemplateColumns);
+                var tc = parse(getComputedStyle(document.getElementById('themes')).gridTemplateColumns);
+                var w = window.innerWidth || document.documentElement.clientWidth;
+                var wide = window.matchMedia('(min-width: 720px)').matches;
+                var mid = window.matchMedia('(min-width: 480px)').matches;
+                var bg = getComputedStyle(document.documentElement).getPropertyValue('--bg-color').trim();
+                window.Android.debug('step=' + currentStep() + ' widthCss=' + w + ' mid=' + mid + ' wide=' + wide +
+                    ' chipCols=' + cc + ' themeCols=' + tc + ' bg=' + bg);
+            }
+        } catch (e) { /* never let diagnostics break the flow */ }
+    }
+
+    function show(n) {
+        for (var s = 1; s <= 4; s++) {
+            document.getElementById('step' + s).classList.toggle('active', s === n);
+        }
+        /* Observability for device tests: report the live responsive grid columns */
+        reportDiagnostics();
+    }
+
+    /* Viewport changes (rotation, split screen, foldables) re-report the grid */
+    window.addEventListener('resize', reportDiagnostics);
+
+    /* ── Hand results over and close ── */
+    function finish(dismissed) {
+        try {
+            localStorage.setItem(KEY_DONE, 'true');
+            localStorage.setItem(KEY_CHOICES, JSON.stringify({
+                interests: state.interests,
+                shield: state.shield,
+                proxy: state.proxy,
+                theme: state.theme,
+                dismissed: !!dismissed
+            }));
+        } catch (e) { /* storage unavailable — proceed anyway */ }
+        if (window.Android && window.Android.onboardingComplete) {
+            window.Android.onboardingComplete(
+                JSON.stringify(state.interests),
+                state.shield,
+                state.proxy,
+                state.theme,
+                !!dismissed
+            );
+        } else {
+            /* No bridge (plain browser preview): fall back to closing */
+            document.title = 'Onboarding finished';
+        }
+    }
+
+    document.getElementById('tierUltra').onclick = function () { setShield('ultra'); };
+    document.getElementById('tierBalanced').onclick = function () { setShield('balanced'); };
+    document.getElementById('tierMinimal').onclick = function () { setShield('minimal'); };
+    document.getElementById('proxyToggle').onclick = toggleProxy;
+
+    renderChips();
+    renderThemes();
+    show(1); /* fire diagnostics + normalize state at startup */
+    /* Late-layout safety net: some WebViews report innerWidth=0 on first paint */
+    setTimeout(reportDiagnostics, 600);
+    setTimeout(reportDiagnostics, 1800);
+</script>
+</body>
+</html>

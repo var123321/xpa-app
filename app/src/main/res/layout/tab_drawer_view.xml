@@ -1,0 +1,226 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <data>
+        <variable
+            name="uiController"
+            type="apex.browser.browser.WebBrowser" />
+    </data>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:background="@color/tab_background">
+
+
+        <!-- Open Tabs Header Bar: serif title + mint count tag + confetti dots (Hatch design) -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingHorizontal="18dp"
+            android:paddingTop="14dp"
+            android:paddingBottom="12dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Open Tabs"
+                android:textColor="@color/tab_text_foreground"
+                android:textSize="25sp"
+                android:fontFamily="serif"
+                tools:text="Open Tabs" />
+
+            <!-- Count tag: mint pill with border (dark ink: mint stays light in dark mode) -->
+            <TextView
+                android:id="@+id/text_open_tabs_count"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:background="@drawable/hatch_tag_mint"
+                android:paddingHorizontal="9dp"
+                android:paddingVertical="3dp"
+                android:text="1"
+                android:textColor="@color/tab_primary_foreground"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+            <!-- Pastel confetti dots -->
+            <View
+                android:layout_width="8dp"
+                android:layout_height="8dp"
+                android:layout_marginStart="14dp"
+                android:background="@drawable/hatch_dot_bubblegum" />
+
+            <View
+                android:layout_width="8dp"
+                android:layout_height="8dp"
+                android:layout_marginStart="6dp"
+                android:background="@drawable/hatch_dot_sky" />
+
+            <View
+                android:layout_width="8dp"
+                android:layout_height="8dp"
+                android:layout_marginStart="6dp"
+                android:background="@drawable/hatch_dot_peach" />
+        </LinearLayout>
+
+        <!-- Tabs RecyclerView -->
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/tabs_list"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:paddingHorizontal="16dp"
+            android:clipToPadding="false"
+            android:scrollbars="vertical"
+            android:overScrollMode="ifContentScrolls"
+            android:focusable="true"
+            android:clickable="true"
+            tools:listitem="@layout/tab_list_item" />
+
+        <!-- Bottom Action Navigation Bar: floating white pill (Hatch design) -->
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingHorizontal="16dp"
+            android:paddingTop="4dp"
+            android:paddingBottom="12dp"
+            android:clipChildren="false"
+            android:clipToPadding="false">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:background="@drawable/hatch_bottom_pill"
+                android:paddingHorizontal="6dp">
+
+                <!-- Close all tabs (Clean) -->
+                <FrameLayout
+                    android:layout_width="0dp"
+                    android:layout_height="44dp"
+                    android:layout_weight="1">
+
+                    <ImageButton
+                        android:id="@+id/action_close_all_tabs"
+                        style="?android:attr/actionButtonStyle"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:contentDescription="@string/action_close_all_other_tabs"
+                        app:tooltipText="@{@string/action_close_all_other_tabs}"
+                        android:scaleType="center"
+                        app:srcCompat="@drawable/ic_delete_sweep"
+                        app:tint="@color/tab_text_foreground"
+                        android:onClick="@{(view) -> uiController.executeAction(view.id)}" />
+                </FrameLayout>
+
+                <!-- Restore (Undo) with count badge -->
+                <FrameLayout
+                    android:layout_width="0dp"
+                    android:layout_height="44dp"
+                    android:layout_weight="1">
+
+                    <ImageButton
+                        android:id="@+id/action_restore_page"
+                        style="?android:attr/actionButtonStyle"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:contentDescription="@string/action_restore_tab"
+                        app:tooltipText="@{@string/action_restore_tab}"
+                        android:scaleType="center"
+                        app:srcCompat="@drawable/ic_restore_from_trash"
+                        app:tint="@color/tab_text_foreground"
+                        android:onClick="@{(view) -> uiController.executeAction(view.id)}" />
+
+                <TextView
+                    android:id="@+id/text_restore_count"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center|end"
+                    android:layout_marginEnd="2dp"
+                    android:minWidth="16dp"
+                    android:background="@drawable/hatch_tag_bubblegum"
+                    android:paddingHorizontal="4dp"
+                    android:paddingVertical="1dp"
+                    android:gravity="center"
+                    android:text="0"
+                    android:textColor="@color/tab_primary_foreground"
+                    android:textSize="9sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
+                </FrameLayout>
+
+                <!-- Sessions (hidden in incognito) -->
+                <FrameLayout
+                    android:id="@+id/action_sessions_container"
+                    android:layout_width="0dp"
+                    android:layout_height="44dp"
+                    android:layout_weight="1">
+
+                    <ImageButton
+                        android:id="@+id/action_sessions"
+                        style="?android:attr/actionButtonStyle"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:contentDescription="@string/action_sessions"
+                        app:tooltipText="@{@string/action_sessions}"
+                        android:scaleType="center"
+                        app:srcCompat="@drawable/ic_tab_group_outline"
+                        app:tint="@color/tab_text_foreground"
+                        android:onClick="@{(view) -> uiController.executeAction(view.id)}" />
+                </FrameLayout>
+
+                <!-- History -->
+                <FrameLayout
+                    android:layout_width="0dp"
+                    android:layout_height="44dp"
+                    android:layout_weight="1">
+
+                    <ImageButton
+                        android:id="@+id/action_history"
+                        style="?android:attr/actionButtonStyle"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:contentDescription="@string/action_history"
+                        app:tooltipText="@{@string/action_history}"
+                        android:scaleType="center"
+                        app:srcCompat="@drawable/ic_history"
+                        app:tint="@color/tab_text_foreground"
+                        android:onClick="@{(view) -> uiController.executeAction(view.id)}" />
+                </FrameLayout>
+
+                <!-- New Tab: mint pill (primary; dark ink stays readable on mint in dark mode) -->
+                <TextView
+                    android:id="@+id/action_new_tab"
+                    android:layout_width="wrap_content"
+                    android:layout_height="40dp"
+                    android:paddingHorizontal="18dp"
+                    android:gravity="center"
+                    android:background="@drawable/hatch_btn_mint_pill"
+                    android:drawableStart="@drawable/ic_action_plus"
+                    android:drawablePadding="4dp"
+                    android:drawableTint="@color/tab_primary_foreground"
+                    android:contentDescription="@string/action_new_tab"
+                    android:text="@string/action_new_tab"
+                    android:textColor="@color/tab_primary_foreground"
+                    android:textSize="13sp"
+                    android:textStyle="bold"
+                    android:onClick="@{(view) -> uiController.executeAction(view.id)}" />
+            </LinearLayout>
+        </FrameLayout>
+
+        <!-- Hidden binder handle for actionRestoreAllPages to prevent data binding nullability error -->
+        <View
+            android:id="@+id/action_restore_all_pages"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:visibility="gone" />
+
+    </LinearLayout>
+</layout>

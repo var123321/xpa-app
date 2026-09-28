@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <!--
+      Inner address bar content.
+      Now sits FLAT in the floating toolbar row (no inner pill background in the
+      parent): [ssl icon] [search field]. Reload lives in toolbar_content.xml
+      right after this include so DataBinding can reference it directly.
+    -->
+    <apex.browser.view.AddressBarLayout
+        android:orientation="horizontal"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@null"
+        android:gravity="center_vertical"
+        android:paddingStart="0dp"
+        android:paddingEnd="0dp"
+        android:descendantFocusability="beforeDescendants"
+        android:addStatesFromChildren="true">
+
+        <!-- SSL / lock icon -->
+        <apex.browser.view.ImageView
+            android:id="@+id/search_ssl_status"
+            android:layout_width="18dp"
+            android:layout_height="18dp"
+            android:layout_marginEnd="10dp"
+            android:focusable="false"
+            android:scaleType="centerInside" />
+
+        <!-- URL / search text field -->
+        <apex.browser.view.SearchView
+            android:id="@+id/search"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:background="@null"
+            android:completionThreshold="1"
+            android:dropDownAnchor="@id/toolbar_include"
+            android:dropDownWidth="match_parent"
+            android:ellipsize="middle"
+            android:focusable="true"
+            android:focusableInTouchMode="true"
+            android:clickable="true"                        android:gravity="center_vertical"
+                        android:hint="@string/search_hint"
+            android:imeOptions="actionGo"
+            android:importantForAutofill="no"
+            android:inputType="textUri"
+            android:nextFocusDown="@id/web_view"
+            android:scrollHorizontally="true"
+            android:singleLine="true"
+            android:textColor="@color/hatch_ink"
+            android:textColorHint="@color/hatch_text_muted"
+            android:popupBackground="@drawable/suggestion_popup_bg"
+            android:textCursorDrawable="@null" />
+
+    </apex.browser.view.AddressBarLayout>
+</layout>

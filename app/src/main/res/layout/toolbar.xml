@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <!--
+      Transparent wrapper for the floating Safari-style toolbar.
+      No background, no elevation — the MaterialCardView inside toolbar_content.xml
+      provides the pill shape, shadow, and color.
+      clipChildren/clipToPadding false = shadow and card corners never clip.
+    -->
+    <LinearLayout
+        android:id="@+id/toolbar_layout"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_weight="0"
+        android:layout_gravity="bottom"
+        android:background="@android:color/transparent"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:elevation="0dp"
+        android:fitsSystemWindows="false"
+        android:orientation="vertical"
+        android:paddingLeft="0dp"
+        android:paddingRight="0dp">
+
+        <FrameLayout
+            android:id="@+id/tabBarContainer"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <apex.browser.view.LinearLayout
+            android:id="@+id/toolbar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@android:color/transparent"
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:paddingLeft="0dp"
+            android:paddingRight="0dp"
+            android:paddingBottom="0dp"
+            app:contentInsetEnd="0dp"
+            app:contentInsetStart="0dp"
+            android:orientation="horizontal" />
+
+        <apex.browser.view.ProgressBar
+            android:id="@+id/progress_view"
+            android:layout_width="match_parent"
+            android:layout_height="3dp"
+            android:background="@android:color/transparent"
+            app:bidirectionalAnimate="false"
+            app:progressColor="?attr/colorAccent" />
+
+    </LinearLayout>
+</layout>

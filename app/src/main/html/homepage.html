@@ -1,0 +1,2697 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <!-- Drive the app's status-bar / window-background color from the theme (substituted by HomePageFactory) -->
+    <meta name="theme-color" content="${backgroundColor}">
+    <title>Quick Access — Apex Browser</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* ── Design System & Theme Definitions ── */
+        :root {
+            /* Hatch: cream paper, white cards, black ink, mint accent */
+            --bg-color: #F5F4F0;
+            --surface-color: #FFFFFF;
+            --card-bg: #FFFFFF;
+            --card-hover: #EDFBF4;
+            --text-color: #000000;
+            --text-muted: #555555;
+            --accent-color: #0F7A5A;
+            --accent-hover: #0A5C43;
+            --accent-light: rgba(153, 255, 204, 0.45);
+            --border-color: rgba(0, 0, 0, 0.9);
+            --shadow-sm: none;
+            --shadow-md: none;
+            --shadow-lg: none;
+            --radius-sm: 12px;
+            --radius-md: 16px;
+            --radius-lg: 24px;
+            --radius-pill: 9999px;
+            --font-main: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            /* Mockup style: chunky friendly serif for display text */
+            --font-handwriting: 'DM Serif Display', Georgia, serif;
+        }
+
+        /* ── Theme Overrides ── */
+        body[data-theme="Ivory"] {
+            --bg-color: #FFFDF9;
+            --surface-color: #F7F4EC;
+            --card-bg: #F0ECE1;
+            --card-hover: #E8E3D5;
+            --text-color: #1C1917;
+            --text-muted: #78716C;
+            --accent-color: #D97706;
+            --accent-hover: #B45309;
+            --accent-light: rgba(217, 119, 6, 0.12);
+            --border-color: rgba(28, 25, 23, 0.07);
+        }
+
+        body[data-theme="Ice"] {
+            --bg-color: #F8FAFC;
+            --surface-color: #F1F5F9;
+            --card-bg: #E2E8F0;
+            --card-hover: #CBD5E1;
+            --text-color: #0F172A;
+            --text-muted: #64748B;
+            --accent-color: #0284C7;
+            --accent-hover: #0369A1;
+            --accent-light: rgba(2, 132, 199, 0.12);
+            --border-color: rgba(15, 23, 42, 0.08);
+        }
+
+        body[data-theme="Midnight"] {
+            /* Hatch midnight: plum #160042, pastel cards, mint accent */
+            --bg-color: #160042;
+            --surface-color: #221258;
+            --card-bg: #2A1A5E;
+            --card-hover: #332475;
+            --text-color: #EDE7FF;
+            --text-muted: #C8BDEB;
+            --accent-color: #99FFCC;
+            --accent-hover: #7FE8B8;
+            --accent-light: rgba(153, 255, 204, 0.18);
+            --border-color: rgba(237, 231, 255, 0.35);
+        }
+
+        body[data-theme="Ember"] {
+            --bg-color: #181211;
+            --surface-color: #271E1C;
+            --card-bg: #382B28;
+            --card-hover: #4A3A36;
+            --text-color: #FAFAF9;
+            --text-muted: #A8A29E;
+            --accent-color: #EA580C;
+            --accent-hover: #F97316;
+            --accent-light: rgba(234, 88, 12, 0.22);
+            --border-color: rgba(255, 255, 255, 0.09);
+        }
+
+        body[data-theme="Forest"] {
+            --bg-color: #F4F6F0;
+            --surface-color: #E9EEE4;
+            --card-bg: #DCE4D6;
+            --card-hover: #CED9C7;
+            --text-color: #1A2E1A;
+            --text-muted: #526652;
+            --accent-color: #166534;
+            --accent-hover: #14532D;
+            --accent-light: rgba(22, 101, 52, 0.12);
+            --border-color: rgba(26, 46, 26, 0.08);
+        }
+
+        /* ── Global Styles ── */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: var(--font-main);
+            min-height: 100vh;
+            padding-bottom: 40px;
+            overflow-x: hidden;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+
+        /* ── Centered Container ── */
+        .app-viewport {
+            max-width: 420px;
+            margin: 0 auto;
+            padding: 16px;
+            position: relative;
+        }
+
+        /* ── Protection Panel ── */
+        .protection-card {
+            background: var(--surface-color);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            padding: 12px 16px;
+            margin-bottom: 24px;
+            box-shadow: var(--shadow-sm);
+            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .protection-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .protection-title-wrap {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .shield-sphere {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            background: #99FFCC;
+            border: 1px solid #000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .shield-sphere svg {
+            width: 18px;
+            height: 18px;
+            fill: #000;
+        }
+
+        .protection-title-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--text-color);
+        }
+
+        .on-badge {
+            font-size: 10px;
+            font-weight: 700;
+            background: #99FFCC;
+            border: 1px solid #000;
+            border-radius: var(--radius-pill);
+            padding: 1px 8px;
+            color: #000;
+        }
+
+        .protection-sub {
+            font-size: 12px;
+            color: var(--text-muted);
+            font-weight: 600;
+            margin-top: 2px;
+        }
+
+        .protection-disclaimer {
+            margin-top: 10px;
+            font-size: 10px;
+            color: var(--text-muted);
+            opacity: 0.75;
+        }
+
+        .protection-pill .shield-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--accent-color);
+            box-shadow: 0 0 0 3px var(--accent-light);
+            animation: pulse-dot 2s infinite;
+        }
+
+        @keyframes pulse-dot {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.6; transform: scale(0.85); }
+        }
+
+        .protection-meta {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            color: var(--text-muted);
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .chevron-icon {
+            width: 16px;
+            height: 16px;
+            transition: transform 0.3s ease;
+            fill: currentColor;
+        }
+
+        .protection-card.expanded .chevron-icon {
+            transform: rotate(180deg);
+        }
+
+        .protection-details {
+            display: none;
+            margin-top: 14px;
+            padding-top: 14px;
+            border-top: 1px dashed var(--border-color);
+            animation: fadeIn 0.25s ease-out;
+        }
+
+        .protection-card.expanded .protection-details {
+            display: block;
+        }
+
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            text-align: center;
+            margin-bottom: 14px;
+        }
+
+        .metric-box {
+            background: var(--card-bg);
+            border-radius: var(--radius-md);
+            padding: 10px 6px;
+            border: 1px solid #000;
+        }
+
+        .metric-box:nth-child(1) { background: #D6E6FF; }
+        .metric-box:nth-child(2) { background: #F5F28E; }
+        .metric-box:nth-child(3) { background: #FFD9EC; }
+        .metric-box:nth-child(4) { background: #99FFCC; }
+
+        .metric-value {
+            font-family: var(--font-handwriting);
+            font-size: 20px;
+            font-weight: 400;
+            color: var(--text-color);
+        }
+
+        .metric-label {
+            font-size: 11px;
+            color: var(--text-muted);
+            font-weight: 600;
+            margin-top: 2px;
+        }
+
+        .proxy-toggle-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: var(--card-bg);
+            padding: 10px 12px;
+            border-radius: var(--radius-md);
+        }
+
+        .proxy-info {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .proxy-title {
+            font-size: 13px;
+            font-weight: 700;
+        }
+
+        .proxy-desc {
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+
+        /* Toggle Switch */
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 44px;
+            height: 24px;
+        }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background-color: var(--card-hover);
+            transition: .3s;
+            border-radius: 24px;
+        }
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 18px;
+            width: 18px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            transition: .3s;
+            border-radius: 50%;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+        input:checked + .slider { background-color: var(--accent-color); }
+        input:checked + .slider:before { transform: translateX(20px); }
+
+        /* ── Section Header & Actions ── */
+        .home-header {
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-between;
+            margin-bottom: 20px;
+        }
+
+        .header-titles .handwriting {
+            font-family: var(--font-handwriting);
+            /* Fluid display size: scales with the viewport instead of jumping
+               between fixed breakpoints. Sized + nowrap so "Quick access"
+               always stays on a single line. */
+            font-size: clamp(24px, 8.5vw, 46px);
+            white-space: nowrap;
+            font-weight: 400;
+            color: var(--text-color);
+            line-height: 1.14;
+            letter-spacing: -0.045em;
+        }
+
+        .header-titles .subtitle {
+            font-size: 14px;
+            color: var(--text-muted);
+            font-weight: 600;
+            margin-top: 2px;
+        }
+
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .icon-btn {
+            background: var(--surface-color);
+            border: 1px solid var(--border-color);
+            color: var(--text-color);
+            width: 38px;
+            height: 38px;
+            border-radius: var(--radius-md);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .icon-btn:hover {
+            background: var(--card-bg);
+            transform: translateY(-1px);
+        }
+
+        .icon-btn:active {
+            transform: scale(0.94);
+        }
+
+        .icon-btn svg {
+            width: 18px;
+            height: 18px;
+            fill: currentColor;
+        }
+
+        /* ── Group Section ── */
+        .group-section {
+            margin-bottom: 28px;
+        }
+
+        .group-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 12px;
+        }
+
+        .group-title-wrap {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .group-icon {
+            font-size: 20px;
+        }
+
+        .group-icon {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 34px;
+            height: 34px;
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+            font-size: 17px;
+            background: var(--surface-color);
+        }
+
+        .group-section .group-icon { background: #99FFCC; }
+
+        .group-name {
+            font-family: var(--font-handwriting);
+            font-size: 24px;
+            font-weight: 400;
+            letter-spacing: -0.02em;
+            color: var(--text-color);
+        }
+
+        .group-count {
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--text-muted);
+            background: var(--surface-color);
+            padding: 2px 8px;
+            border-radius: var(--radius-pill);
+            border: 1px solid var(--border-color);
+        }
+
+        /* ── Compact 3-Column Artwork Grid ── */
+        .tiles-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+        }
+
+        .artwork-tile {
+            position: relative;
+            height: 116px;
+            border-radius: var(--radius-lg);
+            overflow: hidden;
+            background-size: cover;
+            background-position: center;
+            cursor: pointer;
+            border: 1px solid var(--border-color);
+            box-shadow: var(--shadow-sm);
+            transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease;
+            text-decoration: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 10px;
+        }
+
+        .artwork-tile:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .artwork-tile:active {
+            transform: scale(0.95);
+        }
+
+        /* Gradient Dark Overlay */
+        .artwork-tile::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: transparent;
+            z-index: 1;
+            transition: opacity 0.2s ease;
+        }
+
+        .artwork-tile:hover::before {
+            opacity: 0.92;
+        }
+
+        .tile-brand-icon {
+            position: relative;
+            z-index: 2;
+            width: 32px;
+            height: 32px;
+            border-radius: var(--radius-sm);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(255, 255, 255, 0.18);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            margin-bottom: auto;
+            align-self: flex-start;
+        }
+
+        .tile-brand-icon svg {
+            width: 18px;
+            height: 18px;
+            fill: #FFFFFF;
+        }
+
+        .tile-title-tag {
+            position: relative;
+            z-index: 2;
+            color: #FFFFFF;
+            font-size: 12px;
+            font-weight: 700;
+            line-height: 1.25;
+            text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        /* ── Modal / Sheet Base ── */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(4px);
+            z-index: 200;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+        }
+
+        .modal-overlay.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .bottom-sheet {
+            position: fixed;
+            /* Lift the sheet above the native floating toolbar pill (it always renders
+               on top of the WebView and would otherwise cover the sheet's bottom rows
+               and swallow their taps). Pill: 54dp + 12dp margin + gesture-nav inset. */
+            bottom: 92px;
+            left: 50%;
+            transform: translateX(-50%) translateY(100%);
+            width: 100%;
+            max-width: 440px;
+            background: var(--bg-color);
+            border-bottom-left-radius: 24px;
+            border-bottom-right-radius: 24px;
+            border-top-left-radius: 24px;
+            border-top-right-radius: 24px;
+            padding: 20px;
+            box-shadow: var(--shadow-lg);
+            z-index: 201;
+            transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+            max-height: 74vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .modal-overlay.active .bottom-sheet {
+            transform: translateX(-50%) translateY(0);
+        }
+
+        .sheet-handle {
+            width: 40px;
+            height: 4px;
+            background: var(--border-color);
+            border-radius: 2px;
+            margin: 0 auto 16px;
+        }
+
+        .sheet-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 16px;
+        }
+
+        .sheet-title {
+            font-size: 18px;
+            font-weight: 800;
+        }
+
+        /* ── Manage-sheet design elements (Hatch) ── */
+        .sheet-subtitle {
+            font-size: 12.5px;
+            color: var(--text-muted);
+            margin-top: 2px;
+        }
+
+        .mgmt-tabs {
+            display: flex;
+            background: var(--accent-soft, #FFCC99);
+            border-radius: 16px;
+            padding: 4px;
+            margin-top: 4px;
+        }
+        .mgmt-tab {
+            flex: 1;
+            border: none;
+            background: transparent;
+            padding: 9px 0;
+            font-family: inherit;
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--text-color);
+            border-radius: 12px;
+            cursor: pointer;
+        }
+        .mgmt-tab.active {
+            background: var(--surface-color);
+            border: 1px solid var(--border-color);
+        }
+        .mgmt-tab span { opacity: .5; font-weight: 500; }
+
+        .sk-box {
+            background: var(--surface-color);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+        }
+        .sk-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            background: var(--surface-color);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 11px 14px;
+            font-family: inherit;
+            font-size: 13.5px;
+            font-weight: 700;
+            color: var(--text-color);
+            cursor: pointer;
+        }
+        .sk-btn-mint {
+            background: var(--mint, #99FFCC);
+        }
+
+        .packs-entry {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 12px;
+            margin-top: 10px;
+            cursor: pointer;
+        }
+        .packs-tile {
+            width: 36px;
+            height: 36px;
+            border-radius: 12px;
+            background: #8B5CF6;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+        }
+        .packs-text { flex: 1; min-width: 0; }
+        .packs-title { font-size: 13px; font-weight: 700; }
+        .packs-sub { font-size: 10.5px; color: var(--text-muted); }
+        .packs-chevron { font-size: 18px; color: var(--text-muted); }
+
+        .mgmt-hint {
+            font-size: 11px;
+            line-height: 1.5;
+            color: var(--text-muted);
+            margin: 10px 2px 0;
+        }
+        .mgmt-link {
+            background: none;
+            border: none;
+            padding: 8px 2px 0;
+            font-family: inherit;
+            font-size: 11.5px;
+            font-weight: 600;
+            color: var(--text-color);
+            opacity: .65;
+            text-decoration: underline;
+            text-underline-offset: 3px;
+            cursor: pointer;
+        }
+        .paste-area {
+            width: 100%;
+            margin-top: 10px;
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            background: var(--surface-color);
+            color: var(--text-color);
+            font-family: monospace;
+            font-size: 11.5px;
+            padding: 12px;
+            resize: vertical;
+            outline: none;
+            box-sizing: border-box;
+        }
+        .paste-preview-meta { font-size: 11px; color: var(--text-muted); }
+        .paste-preview-title {
+            font-family: var(--font-display, serif);
+            font-size: 20px;
+            margin-top: 2px;
+        }
+        .paste-preview-list {
+            max-height: 110px;
+            overflow-y: auto;
+            margin-top: 8px;
+            font-size: 12px;
+            color: var(--text-color);
+        }
+
+        .section-label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin: 20px 2px 10px;
+        }
+        .section-label span {
+            font-size: 10.5px;
+            font-weight: 800;
+            letter-spacing: .14em;
+            color: var(--text-muted);
+        }
+        .section-label i { flex: 1; height: 1px; background: var(--border-color); opacity: .4; }
+
+        .mgmt-group-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px;
+            margin-bottom: 8px;
+        }
+        .mgmt-group-tile {
+            width: 40px;
+            height: 40px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 17px;
+            color: white;
+            flex-shrink: 0;
+        }
+        .mgmt-group-name { font-size: 14px; font-weight: 700; }
+        .mgmt-group-count { font-size: 10.5px; color: var(--text-muted); }
+        .mgmt-row-btn {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            border: 1px solid var(--border-color);
+            background: var(--surface-color);
+            color: var(--text-color);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 13px;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        .mgmt-row-btn.danger { color: #DC2626; }
+        .mgmt-row-btn:disabled { opacity: .3; cursor: default; }
+        .mgmt-row-btns { display: flex; gap: 6px; flex-shrink: 0; }
+        .group-swatch-row { display: flex; gap: 8px; margin-top: 6px; }
+        .group-swatch {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            border: 2px solid transparent;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        .group-swatch.selected { border-color: var(--text-color); }
+
+        .search-pill {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            border: 1px solid var(--border-color);
+            border-radius: 999px;
+            padding: 10px 14px;
+            margin-top: 14px;
+            background: var(--surface-color);
+        }
+        .search-pill input {
+            flex: 1;
+            border: none;
+            background: transparent;
+            outline: none;
+            font-family: inherit;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-color);
+        }
+        .mgmt-chips {
+            display: flex;
+            gap: 6px;
+            overflow-x: auto;
+            margin: 10px 0;
+            padding-bottom: 2px;
+        }
+        .mgmt-chip {
+            flex-shrink: 0;
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            background: var(--surface-color);
+            color: var(--text-color);
+            font-family: inherit;
+            font-size: 12px;
+            font-weight: 600;
+            padding: 6px 12px;
+            cursor: pointer;
+        }
+        .mgmt-chip.selected {
+            background: var(--text-color);
+            color: var(--bg-color);
+        }
+        .mgmt-site-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px;
+            margin-bottom: 8px;
+        }
+        .mgmt-site-thumb {
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 800;
+            font-size: 14px;
+            color: black;
+            border: 1px solid var(--border-color);
+            flex-shrink: 0;
+        }
+        .mgmt-site-name { font-size: 13.5px; font-weight: 700; }
+        .mgmt-site-domain { font-size: 10.5px; color: var(--text-muted); }
+
+        .sheet-close {
+            background: var(--surface-color);
+            border: none;
+            color: var(--text-color);
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            font-size: 18px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .sheet-body {
+            overflow-y: auto;
+            flex: 1;
+        }
+
+        /* ── Forms ── */
+        .form-group {
+            margin-bottom: 14px;
+        }
+        .form-label {
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--text-muted);
+            margin-bottom: 4px;
+            display: block;
+        }
+        .form-input, .form-select {
+            width: 100%;
+            background: var(--surface-color);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 10px 14px;
+            font-size: 14px;
+            color: var(--text-color);
+            outline: none;
+        }
+
+        .btn-primary {
+            background: var(--accent-color);
+            color: white;
+            border: none;
+            padding: 12px;
+            border-radius: var(--radius-md);
+            font-weight: 700;
+            font-size: 14px;
+            cursor: pointer;
+            text-align: center;
+        }
+
+        .btn-primary:hover {
+            background: var(--accent-hover);
+        }
+
+        .btn-secondary {
+            background: var(--surface-color);
+            color: var(--text-color);
+            border: 1px solid var(--border-color);
+            padding: 12px;
+            border-radius: var(--radius-md);
+            font-weight: 700;
+            font-size: 14px;
+            cursor: pointer;
+            text-align: center;
+        }
+
+        /* ── Edit-website form (Hatch design) ── */
+        .edit-head {
+            font-family: var(--font-display, serif);
+            font-size: 24px;
+            font-weight: 700;
+            line-height: 1;
+            color: var(--text-color);
+        }
+        .edit-sub {
+            font-size: 11.5px;
+            color: var(--text-muted);
+            margin-top: 5px;
+        }
+        .edit-card-row {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            margin-top: 16px;
+        }
+        .edit-card {
+            position: relative;
+            width: 96px;
+            aspect-ratio: 0.8;
+            border-radius: 18px;
+            overflow: hidden;
+            box-shadow: 0 4px 10px rgba(0,0,0,.18);
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .edit-card img {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .edit-card .edit-card-shade {
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            height: 50%;
+            background: linear-gradient(to top, rgba(0,0,0,.85), transparent);
+        }
+        .edit-card .edit-card-name {
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            padding: 0 8px 8px;
+            font-size: 11px;
+            font-weight: 700;
+            line-height: 1.2;
+            color: white;
+        }
+        .edit-picture-label {
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--text-color);
+        }
+        .edit-picture-actions {
+            margin-top: 8px;
+            display: flex;
+            gap: 10px;
+        }
+        .edit-picture-link {
+            background: none;
+            border: none;
+            padding: 0;
+            font-family: inherit;
+            font-size: 11.5px;
+            font-weight: 600;
+            color: var(--mint, #99FFCC);
+            color: var(--accent-color, var(--mint, #99FFCC));
+            text-decoration: underline;
+            text-underline-offset: 3px;
+            cursor: pointer;
+        }
+        .edit-fields {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-top: 16px;
+        }
+        .edit-fields .form-group { margin-bottom: 0; }
+        .edit-fields .wide { grid-column: 1 / -1; }
+        .form-error {
+            font-size: 12px;
+            color: #DC2626;
+            margin-top: 10px;
+            display: none;
+        }
+        .form-error.show { display: block; }
+        .sheet-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 16px;
+        }
+        .sheet-actions .sk-btn { flex: 1; padding: 12px 14px; font-size: 14px; }
+        .round-close-lg {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            border: 1px solid var(--border-color);
+            background: var(--surface-color);
+            color: var(--text-color);
+            font-size: 18px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        /* ── Community packs sheet (Hatch design) ── */
+        .packs-head {
+            font-family: var(--font-display, serif);
+            font-size: 30px;
+            font-weight: 700;
+            letter-spacing: .02em;
+            text-transform: uppercase;
+            line-height: 1;
+            color: var(--text-color);
+        }
+        .back-link {
+            background: none;
+            border: none;
+            padding: 0;
+            font-family: inherit;
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--text-muted);
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            margin: 12px 0 4px;
+        }
+        .pack-card {
+            margin-bottom: 10px;
+            padding: 14px;
+        }
+        .pack-card-head {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+        }
+        .pack-tile {
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            color: white;
+            flex-shrink: 0;
+        }
+        .pack-name { font-size: 14.5px; font-weight: 700; line-height: 1.2; }
+        .pack-meta { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+        .pack-count { font-size: 10.5px; font-weight: 800; color: var(--text-muted); }
+        .pack-desc { font-size: 12px; line-height: 1.5; color: var(--text-muted); margin-top: 8px; }
+        .pack-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+            margin-top: 8px;
+        }
+        .tag-chip {
+            font-size: 10px;
+            font-weight: 600;
+            background: var(--card-bg, var(--surface-color));
+            color: var(--text-muted);
+            padding: 2px 8px;
+            border-radius: var(--radius-pill, 999px);
+        }
+        .pack-sites {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+            margin-top: 10px;
+        }
+        .pack-site-chip {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            border-radius: 8px;
+            padding: 6px 8px;
+            font-size: 11.5px;
+            color: var(--text-color);
+            background: var(--card-bg, var(--surface-color));
+            border: 1px solid var(--border-color);
+        }
+        .pack-site-chip span {
+            flex: 1;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .pack-site-chip .ok { color: var(--mint, #99FFCC); font-weight: 800; flex: 0; }
+        .pack-actions {
+            display: flex;
+            gap: 8px;
+            margin-top: 12px;
+        }
+        .pack-actions .sk-btn { flex: 1; padding: 9px 12px; font-size: 13px; }
+        .packs-empty {
+            text-align: center;
+            padding: 40px 0;
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+
+        /* ── Hatch signature motifs ── */
+        .confetti-field {
+            position: relative;
+            height: 26px;
+            margin-bottom: 6px;
+        }
+
+        .confetti-dot {
+            position: absolute;
+            border-radius: 50%;
+        }
+
+        .mascot-bar {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+
+        .mascot {
+            width: 34px;
+            height: 30px;
+            background: #7BBBFF;
+            border: 1px solid #000;
+            border-radius: 12px 12px 12px 3px;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+        }
+
+        .mascot .eye {
+            width: 4px;
+            height: 5px;
+            background: #000;
+            border-radius: 50%;
+        }
+
+        .mascot .eye.wink {
+            height: 2px;
+            border-radius: 2px;
+        }
+
+        .mascot .headphone {
+            position: absolute;
+            top: -4px;
+            width: 8px;
+            height: 8px;
+            background: #FF99CC;
+            border: 1px solid #000;
+            border-radius: 50%;
+        }
+
+        .mascot .headphone.left { left: 2px; }
+        .mascot .headphone.right { right: 2px; }
+
+        .mascot-says {
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--text-muted);
+            background: var(--surface-color);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-pill);
+            padding: 4px 12px;
+        }
+
+        /* Mint highlight swash behind headline keywords */
+        .swash {
+            position: relative;
+            display: inline-block;
+        }
+
+        .swash::before {
+            content: '';
+            position: absolute;
+            left: -6px;
+            right: -6px;
+            top: 58%;
+            bottom: 2%;
+            background: #99FFCC;
+            border-radius: 999px;
+            z-index: -1;
+        }
+
+        /* Mint primary CTA pill */
+        .btn-mint {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: #99FFCC;
+            border: 1px solid #000;
+            border-radius: 12px;
+            color: var(--text-color);
+            font-size: 13px;
+            font-weight: 700;
+            padding: 8px 14px;
+            cursor: pointer;
+        }
+
+        .btn-mint svg {
+            width: 16px;
+            height: 16px;
+            fill: currentColor;
+        }
+
+        /* ── Recently visited row ── */
+        .recents-row {
+            display: flex;
+            gap: 12px;
+            overflow-x: auto;
+            padding: 2px 2px 10px;
+            margin-bottom: 10px;
+        }
+
+        .recent-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            min-width: 56px;
+            text-decoration: none;
+        }
+
+        .recent-thumb {
+            width: 46px;
+            height: 46px;
+            border-radius: 14px;
+            border: 1px solid #000;
+            background: #99FFCC;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: var(--font-handwriting);
+            font-size: 19px;
+            color: #000;
+        }
+
+        .recent-name {
+            font-size: 10px;
+            font-weight: 600;
+            color: var(--text-muted);
+            max-width: 60px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        /* ── Hatch site card: art top 64% + white nameplate 36% ── */
+        .site-card {
+            aspect-ratio: 0.88;
+            background: var(--surface-color);
+            border: 1px solid #000;
+            border-radius: 16px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            text-decoration: none;
+            transition: transform 0.15s ease;
+        }
+
+        .site-card:active {
+            transform: scale(0.96);
+        }
+
+        .card-art {
+            flex: 0 0 64%;
+            position: relative;
+        }
+
+        .card-logo {
+            position: absolute;
+            top: 6px;
+            left: 6px;
+            width: 22px;
+            height: 22px;
+            border-radius: 7px;
+            background: #FFFFFF;
+            border: 1px solid #000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            font-weight: 700;
+            color: #000;
+        }
+
+        /* Real site image: fills the whole art block (object-fit cover).
+           Broken/missing images fall back to the initials chip via the
+           capture-phase error delegate. */
+        .card-fav {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+
+        .card-nameplate {
+            flex: 1;
+            background: var(--surface-color);
+            border-top: 1px solid #000;
+            padding: 5px 8px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            gap: 1px;
+            min-height: 0;
+        }
+
+        .card-title {
+            font-family: var(--font-handwriting);
+            font-size: 14px;
+            line-height: 1.1;
+            color: var(--text-color);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .card-domain {
+            font-size: 9px;
+            color: var(--text-muted);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* Collapsible groups */
+        .group-section .group-chevron {
+            width: 16px;
+            height: 16px;
+            fill: currentColor;
+            transition: transform 0.25s ease;
+        }
+
+        .group-section.collapsed .group-chevron {
+            transform: rotate(-90deg);
+        }
+
+        .group-section.collapsed .tiles-grid {
+            display: none;
+        }
+
+        .group-count.pastel-0 { background: #99FFCC; color: #000; }
+        .group-count.pastel-1 { background: #7BBBFF; color: #000; }
+        .group-count.pastel-2 { background: #FFCC99; color: #000; }
+        .group-count.pastel-3 { background: #FF99CC; color: #000; }
+
+        .group-count {
+            border: 1px solid #000;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* ══════════════════════════════════════════════
+           (moved to its own native OnboardingActivity - see assets/onboarding.html)
+           ══════════════════════════════════════════════ */
+
+        /* ═══════════════════════════════════════════════════════════
+           Responsive layer — phone-first design scales up gracefully
+           ═══════════════════════════════════════════════════════════ */
+
+        /* Large phones / small tablets: widen the canvas, larger display type */
+        @media (min-width: 480px) {
+            .app-viewport { max-width: 560px; }
+            .bottom-sheet { max-width: 520px; }
+        }
+
+        /* Tablets & desktop: real columns, bigger artwork, centered floating sheets */
+        @media (min-width: 720px) {
+            .app-viewport { max-width: 880px; padding: 24px 32px; }
+            .tiles-grid { grid-template-columns: repeat(4, 1fr); gap: 14px; }
+            .artwork-tile { height: 140px; }
+            .metrics-grid { grid-template-columns: repeat(4, 1fr); }
+            .bottom-sheet {
+                max-width: 640px;
+                /* Still clears the native floating pill (its ~92px bottom zone). */
+                bottom: 108px;
+                padding: 24px;
+                border-radius: 24px;
+                border: 1px solid var(--border-color);
+                max-height: 78vh;
+            }
+            .pack-sites { grid-template-columns: repeat(3, 1fr); }
+        }
+
+        /* Wide desktop: denser art wall */
+        @media (min-width: 1080px) {
+            .app-viewport { max-width: 1160px; }
+            .tiles-grid { grid-template-columns: repeat(6, 1fr); }
+            .artwork-tile { height: 150px; }
+            .bottom-sheet { max-width: 780px; }
+        }
+
+        /* Short viewports (landscape phones): tighten vertical rhythm */
+        @media (max-height: 480px) {
+            .app-viewport { padding: 10px 16px; }
+            .header-titles .handwriting { font-size: 26px; }
+            .protection-card { margin-bottom: 12px; padding: 8px 12px; }
+            .group-section { margin-bottom: 14px; }
+            .group-header { margin-bottom: 8px; }
+            .artwork-tile { height: 96px; }
+            .confetti-field { display: none; }
+            /* Keep the sheet clear of the pill without eating the little height there is */
+            .bottom-sheet { bottom: 76px; max-height: calc(100vh - 96px); padding: 14px 20px; }
+        }
+    </style>
+</head>
+<body data-theme="Paper">
+
+    <div class="app-viewport">
+
+        <!-- ── Mascot & confetti bar ── -->
+        <div class="mascot-bar">
+            <div class="confetti-field" style="flex:1; margin:0;">
+                <span class="confetti-dot" style="width:8px;height:8px;background:#FF99CC;left:8%;top:30%;"></span>
+                <span class="confetti-dot" style="width:6px;height:6px;background:#7BBBFF;left:26%;top:60%;"></span>
+                <span class="confetti-dot" style="width:9px;height:9px;background:#99FFCC;left:44%;top:20%;"></span>
+                <span class="confetti-dot" style="width:6px;height:6px;background:#FFCC99;left:60%;top:55%;"></span>
+                <span class="confetti-dot" style="width:7px;height:7px;background:#FF99CC;left:76%;top:25%;"></span>
+            </div>
+            <div class="mascot">
+                <span class="headphone left"></span>
+                <span class="eye"></span>
+                <span class="eye wink"></span>
+                <span class="headphone right"></span>
+            </div>
+            <div class="mascot-says">hey!</div>
+        </div>
+
+        <!-- ── Compact Protection Panel ── -->
+        <div class="protection-card" id="protectionCard">
+            <div class="protection-header" onclick="toggleProtectionDetails()">
+                <div class="protection-title-wrap">
+                    <span class="shield-sphere">
+                        <svg viewBox="0 0 24 24"><path d="M12 2L4 5v6c0 5.25 3.4 10.15 8 11 4.6-.85 8-5.75 8-11V5l-8-3zm-1 14l-3.5-3.5 1.41-1.41L11 13.17l4.59-4.58L17 10l-6 6z"/></svg>
+                    </span>
+                    <div>
+                        <div class="protection-title-row">Protection active <span class="on-badge">ON</span></div>
+                        <div class="protection-sub">1,284 ads blocked · 42.7 MB saved</div>
+                    </div>
+                </div>
+                <svg class="chevron-icon" viewBox="0 0 24 24"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6z"/></svg>
+            </div>
+
+            <div class="protection-details">
+                <div class="metrics-grid">
+                    <div class="metric-box">
+                        <div class="metric-value" id="adsBlockedVal">1,284</div>
+                        <div class="metric-label">Ads Neutered</div>
+                    </div>
+                    <div class="metric-box">
+                        <div class="metric-value" id="dataSavedVal">42.7 MB</div>
+                        <div class="metric-label">Data Saved</div>
+                    </div>
+                    <div class="metric-box">
+                        <div class="metric-value" id="trackersVal">2,568</div>
+                        <div class="metric-label">Trackers</div>
+                    </div>
+                    <div class="metric-box">
+                        <div class="metric-value">12</div>
+                        <div class="metric-label">Tabs open</div>
+                    </div>
+                </div>
+
+                <div class="proxy-toggle-row">
+                    <div class="proxy-info">
+                        <div class="proxy-title">Secure proxy</div>
+                        <div class="proxy-desc" id="proxyDesc">Off — direct connection</div>
+                    </div>
+                    <label class="switch">
+                        <input type="checkbox" id="proxyToggle" onchange="toggleProxy(this)">
+                        <span class="slider"></span>
+                    </label>
+                </div>
+
+                <div class="protection-disclaimer">Sample statistics. Ad blocking and proxy routing require native network integration.</div>
+            </div>
+        </div>
+
+        <!-- ── Home Header ── -->
+        <div class="home-header">
+            <div class="header-titles">
+                <div class="handwriting">Quick <span class="swash">access</span></div>
+                <div class="subtitle">Your hand-drawn creative media zine.</div>
+            </div>
+            <div class="header-actions">
+                <button class="icon-btn" onclick="openThemePicker()" title="Change Theme">
+                    <svg viewBox="0 0 24 24"><path d="M12 3c-4.97 0-9 4.03-9 9 0 2.12.74 4.07 1.97 5.61L4.35 19c-.39.39-.39 1.02 0 1.41.39.39 1.02.39 1.41 0l1.9-1.9C9.22 19.46 10.57 19.8 12 19.8c4.97 0 9-4.03 9-9s-4.03-9-9-9zm-4.5 9c-.83 0-1.5-.67-1.5-1.5S6.67 9 7.5 9s1.5.67 1.5 1.5S8.33 12 7.5 12zm3-3c-.83 0-1.5-.67-1.5-1.5S9.67 6 10.5 6s1.5.67 1.5 1.5S11.33 9 10.5 9zm4.5 3c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/></svg>
+                </button>
+                <button class="btn-mint" onclick="openManageModal()" title="Manage Library">
+                    <svg viewBox="0 0 24 24"><path d="M3 6h12M3 12h8M3 18h5M17 6h4M13 12h8M10 18h11M17 4v4M15 10v4M12 16v4" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+                    Manage
+                </button>
+            </div>
+        </div>
+
+        <!-- ── Recently visited (filled by JS when history exists) ── -->
+        <div class="recents-row" id="recentsRow" style="display:none"></div>
+
+        <!-- ── Dynamic Content Container ── -->
+        <div id="groupsContainer"></div>
+
+    </div>
+
+    <!-- ── Modal Overlay ── -->
+    <div class="modal-overlay" id="modalOverlay" onclick="closeAllModals(event)">
+
+        <!-- Theme Picker Sheet -->
+        <div class="bottom-sheet" id="themePickerSheet">
+            <div class="sheet-handle"></div>
+            <div class="sheet-header">
+                <div class="sheet-title">Appearance Theme</div>
+                <button class="sheet-close" onclick="closeAllModals()">&times;</button>
+            </div>
+            <div class="sheet-body">
+                <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px;">
+                    <button class="btn-secondary" onclick="setTheme('Paper')">📜 Paper (Default)</button>
+                    <button class="btn-secondary" onclick="setTheme('Ivory')">🍦 Ivory</button>
+                    <button class="btn-secondary" onclick="setTheme('Ice')">❄️ Ice</button>
+                    <button class="btn-secondary" onclick="setTheme('Midnight')">🌙 Midnight</button>
+                    <button class="btn-secondary" onclick="setTheme('Ember')">🔥 Ember</button>
+                    <button class="btn-secondary" onclick="setTheme('Forest')">🌲 Forest</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Library Management Sheet (Hatch design: group-centric management) -->
+        <div class="bottom-sheet" id="manageSheet">
+            <div class="sheet-handle"></div>
+            <div class="sheet-header">
+                <div>
+                    <div class="sheet-title" style="font-size:22px;">Manage library</div>
+                    <div class="sheet-subtitle">Organise groups and edit website destinations.</div>
+                </div>
+                <button class="sheet-close" onclick="closeAllModals()">&times;</button>
+            </div>
+            <div class="sheet-body">
+                <!-- Groups / Websites segmented control -->
+                <div class="mgmt-tabs">
+                    <button class="mgmt-tab active" id="mgmtTabGroups" onclick="switchMgmtTab('groups')">Groups <span id="mgmtGroupsCount"></span></button>
+                    <button class="mgmt-tab" id="mgmtTabWebsites" onclick="switchMgmtTab('websites')">Websites <span id="mgmtWebsitesCount"></span></button>
+                </div>
+
+                <!-- GROUPS VIEW -->
+                <div id="mgmtGroupsView">
+                    <div style="display:flex; gap:10px; margin-top:14px;">
+                        <button class="sk-btn" style="flex:1" onclick="openGroupAdd()">+ New group</button>
+                        <label class="sk-btn sk-btn-mint" style="flex:1; text-align:center;">
+                            + Upload group
+                            <input type="file" id="importFileInput" accept=".json,.csv" style="display:none" onchange="handleFileImport(event)">
+                        </label>
+                    </div>
+
+                    <div class="sk-box packs-entry" onclick="openCommunitySheet()">
+                        <div class="packs-tile">📦</div>
+                        <div class="packs-text">
+                            <div class="packs-title">Browse community packs</div>
+                            <div class="packs-sub">Search groups shared by other users</div>
+                        </div>
+                        <span class="packs-chevron">›</span>
+                    </div>
+
+                    <p class="mgmt-hint">Upload a <strong>.json</strong> or <strong>.csv</strong> file listing websites. Matching group names are merged, duplicate addresses are skipped.</p>
+                    <button class="mgmt-link" id="pasteToggle" onclick="togglePaste()">or paste JSON instead</button>
+
+                    <div id="pasteFlow" style="display:none">
+                        <textarea id="pasteArea" class="paste-area" rows="4" spellcheck="false" placeholder='[{"name":"Movies","sites":["imdb.com","letterboxd.com"]}]'></textarea>
+                        <button class="sk-btn sk-btn-mint" style="width:100%" onclick="readPaste()">Read pasted text</button>
+                        <div id="pastePreview" class="sk-box" style="display:none">
+                            <div class="paste-preview-meta" id="pastePreviewMeta"></div>
+                            <div class="paste-preview-title">Ready to import</div>
+                            <div class="paste-preview-list" id="pastePreviewList"></div>
+                            <div style="display:flex; gap:10px; margin-top:10px;">
+                                <button class="sk-btn" style="flex:1" onclick="cancelPaste()">Cancel</button>
+                                <button class="sk-btn sk-btn-mint" style="flex:1" onclick="confirmPasteImport()">Add to library</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="section-label"><span>YOUR GROUPS</span><i></i></div>
+                    <div id="mgmtGroupList"></div>
+                    <p class="mgmt-hint">Use ✎ to rename, ↑ ↓ to reorder, 🗑 to delete (websites move into the group above).</p>
+                </div>
+
+                <!-- WEBSITES VIEW -->
+                <div id="mgmtSitesView" style="display:none">
+                    <div class="search-pill">
+                        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+                        <input type="text" id="mgmtSearchInput" placeholder="Find a website" oninput="onMgmtSearch(this.value)">
+                    </div>
+                    <div class="mgmt-chips" id="mgmtChips"></div>
+                    <div id="mgmtSiteList"></div>
+                    <p class="mgmt-hint">Websites are added with group files. Go to <strong>Groups → Upload group</strong> to add more, or edit and remove them here.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Group Edit Sheet (Hatch design) -->
+        <div class="bottom-sheet" id="groupEditSheet">
+            <div class="sheet-handle"></div>
+            <div class="sheet-header">
+                <div>
+                    <div class="sheet-title" style="font-size:22px;" id="groupEditTitle">Edit group</div>
+                    <div class="sheet-subtitle">Name, colour and icon — saved when you hit Save.</div>
+                </div>
+                <button class="sheet-close" onclick="closeAllModals()">&times;</button>
+            </div>
+            <div class="sheet-body">
+                <div class="edit-fields">
+                    <div class="form-group wide">
+                        <label class="form-label">Group name</label>
+                        <input type="text" id="groupEditName" class="form-input" placeholder="e.g. Sci-Fi & Fantasy" maxlength="40">
+                    </div>
+                    <p class="form-error wide" id="groupEditError" role="alert"></p>
+                    <div class="form-group wide">
+                        <label class="form-label">Colour</label>
+                        <div class="group-swatch-row" id="groupSwatchRow"></div>
+                    </div>
+                    <div class="form-group wide">
+                        <label class="form-label">Icon</label>
+                        <input type="text" id="groupEditIcon" class="form-input" maxlength="4" placeholder="📁">
+                    </div>
+                </div>
+                <div class="sheet-actions">
+                    <button class="sk-btn" onclick="closeAllModals()">Cancel</button>
+                    <button class="sk-btn sk-btn-mint" onclick="saveGroupEdit()">Save group</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Add/Edit Site Sheet (Hatch design: card picture + fields) -->
+        <div class="bottom-sheet" id="siteModalSheet">
+            <div class="sheet-handle"></div>
+            <div class="sheet-header">
+                <div style="flex:1; min-width:0;">
+                    <div class="edit-head" id="siteModalTitle">Edit website</div>
+                    <div class="edit-sub" id="siteModalSub">Change its details, move it to another group, or set its picture.</div>
+                </div>
+                <button class="round-close-lg" onclick="closeAllModals()" aria-label="Close">&times;</button>
+            </div>
+            <div class="sheet-body">
+                <div class="edit-card-row">
+                    <div class="edit-card" id="siteEditCard">
+                        <div id="siteEditCardArt" style="position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:22px; color:black;">?</div>
+                        <div class="edit-card-shade"></div>
+                        <div class="edit-card-name" id="siteEditCardName"></div>
+                    </div>
+                    <div style="flex:1; min-width:0;">
+                        <div class="edit-picture-label">Card picture</div>
+                        <div class="edit-picture-actions">
+                            <label class="sk-btn" style="padding:8px 12px; font-size:12px; cursor:pointer;">
+                                ⬆ Upload
+                                <input type="file" id="sitePicFile" accept="image/jpeg,image/png,image/webp" style="display:none" onchange="onSitePicFile(this)">
+                            </label>
+                        </div>
+                        <div class="edit-picture-actions" style="margin-top:6px;">
+                            <button type="button" class="edit-picture-link" id="sitePicRemove" style="display:none" onclick="clearSitePic()">Remove picture</button>
+                            <button type="button" class="edit-picture-link" id="sitePicDefault" style="display:none" onclick="useDefaultSitePic()">Use a default picture</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="edit-fields">
+                    <div class="form-group wide">
+                        <label class="form-label">Image URL</label>
+                        <input type="url" id="siteImageInput" class="form-input" placeholder="https://example.com/cover.jpg" inputmode="url" autocomplete="off" spellcheck="false" oninput="updateSiteCardPreview()">
+                    </div>
+                    <p class="form-error wide" id="siteFormError" role="alert"></p>
+                    <div class="form-group wide">
+                        <label class="form-label">Website name</label>
+                        <input type="text" id="siteTitleInput" class="form-input" placeholder="e.g. Letterboxd" required oninput="updateSiteCardPreview()">
+                    </div>
+                    <div class="form-group wide">
+                        <label class="form-label">Address</label>
+                        <input type="url" id="siteUrlInput" class="form-input" placeholder="https://letterboxd.com" required oninput="updateSiteCardPreview()">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Group</label>
+                        <select id="siteGroupSelect" class="form-select"></select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Fallback colour</label>
+                        <input type="color" id="siteColorInput" value="#FFCC99" class="form-input" style="height:42px; padding:4px; cursor:pointer;" oninput="updateSiteCardPreview()">
+                    </div>
+                </div>
+                <div class="sheet-actions">
+                    <button class="sk-btn" onclick="closeAllModals()">Cancel</button>
+                    <button class="sk-btn sk-btn-mint" id="siteSaveBtn" onclick="saveSite()">Save changes</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Community Packs Sheet (Hatch design) -->
+        <div class="bottom-sheet" id="communitySheet">
+            <div class="sheet-handle"></div>
+            <div class="sheet-header">
+                <div style="flex:1; min-width:0;">
+                    <div class="packs-head">Community packs</div>
+                    <div class="edit-sub">Curated web ecosystems and group directories.</div>
+                </div>
+                <button class="round-close-lg" onclick="closeAllModals()" aria-label="Close">&times;</button>
+            </div>
+            <div class="sheet-body" id="communityList"></div>
+        </div>
+
+    </div>
+
+    <!-- ── Logic & State Script ── -->
+    <script>
+        /* ── 24 Starter Websites Dataset ── */
+        const DEFAULT_GROUPS = [
+            {
+                id: 'movies',
+                name: 'Movies',
+                icon: '🎬',
+                color: '#EA580C',
+                sites: [
+                    { id: 'm1', title: 'IMDb', url: 'https://www.imdb.com', bg: '#FFCC99' },
+                    { id: 'm2', title: 'Letterboxd', url: 'https://letterboxd.com', bg: '#99FFCC' },
+                    { id: 'm3', title: 'Rotten Tomatoes', url: 'https://www.rottentomatoes.com', bg: '#F5F28E' },
+                    { id: 'm4', title: 'TMDB', url: 'https://www.themoviedb.org', bg: '#7BBBFF' },
+                    { id: 'm5', title: 'JustWatch', url: 'https://www.justwatch.com', bg: '#FFD9EC' },
+                    { id: 'm6', title: 'MUBI', url: 'https://mubi.com', bg: '#E8E4F5' }
+                ]
+            },
+            {
+                id: 'tv',
+                name: 'TV shows',
+                icon: '📺',
+                color: '#D97706',
+                sites: [
+                    { id: 't1', title: 'Netflix', url: 'https://www.netflix.com', bg: '#FF99CC' },
+                    { id: 't2', title: 'TVmaze', url: 'https://www.tvmaze.com', bg: '#CFF5E2' },
+                    { id: 't3', title: 'Trakt', url: 'https://trakt.tv', bg: '#FFCC99' },
+                    { id: 't4', title: 'Hulu', url: 'https://www.hulu.com', bg: '#99FFCC' },
+                    { id: 't5', title: 'Plex', url: 'https://www.plex.tv', bg: '#F5F28E' },
+                    { id: 't6', title: 'Reelgood', url: 'https://reelgood.com', bg: '#7BBBFF' }
+                ]
+            },
+            {
+                id: 'anime',
+                name: 'Anime',
+                icon: '⛩️',
+                color: '#0284C7',
+                sites: [
+                    { id: 'a1', title: 'MyAnimeList', url: 'https://myanimelist.net', bg: '#7BBBFF' },
+                    { id: 'a2', title: 'AniList', url: 'https://anilist.co', bg: '#99FFCC' },
+                    { id: 'a3', title: 'Crunchyroll', url: 'https://www.crunchyroll.com', bg: '#FFCC99' },
+                    { id: 'a4', title: 'HIDIVE', url: 'https://www.hidive.com', bg: '#D6E6FF' },
+                    { id: 'a5', title: 'Anime-Planet', url: 'https://www.anime-planet.com', bg: '#FFD9EC' },
+                    { id: 'a6', title: 'Kitsu', url: 'https://kitsu.io', bg: '#F5F28E' }
+                ]
+            },
+            {
+                id: 'books',
+                name: 'Books',
+                icon: '📚',
+                color: '#166534',
+                sites: [
+                    { id: 'b1', title: 'Goodreads', url: 'https://www.goodreads.com', bg: '#F5F28E' },
+                    { id: 'b2', title: 'StoryGraph', url: 'https://app.thestorygraph.com', bg: '#7BBBFF' },
+                    { id: 'b3', title: 'Open Library', url: 'https://openlibrary.org', bg: '#FFCC99' },
+                    { id: 'b4', title: 'Google Books', url: 'https://books.google.com', bg: '#CFF5E2' },
+                    { id: 'b5', title: 'LibraryThing', url: 'https://www.librarything.com', bg: '#FFD9EC' },
+                    { id: 'b6', title: 'BookBub', url: 'https://www.bookbub.com', bg: '#D6E6FF' }
+                ]
+            }
+        ];
+
+        const COMMUNITY_GROUPS = [
+            {
+                name: 'Criterion & Arthouse',
+                icon: '🎭',
+                color: '#8B5CF6',
+                by: 'cinephile_kai',
+                downloads: 1204,
+                tags: ['Indie', 'Cinema', 'Classics'],
+                sites: [
+                    { title: 'Criterion Channel', url: 'https://www.criterionchannel.com' },
+                    { title: 'MUBI', url: 'https://mubi.com' },
+                    { title: 'Film Movement', url: 'https://www.filmmovement.com' }
+                ]
+            },
+            {
+                name: 'Manga & Webtoons',
+                icon: '📖',
+                color: '#EC4899',
+                by: 'ink_panel',
+                downloads: 867,
+                tags: ['Comics', 'Manga', 'Webtoons'],
+                sites: [
+                    { title: 'VIZ / Shonen Jump', url: 'https://www.viz.com' },
+                    { title: 'WEBTOON', url: 'https://www.webtoons.com' },
+                    { title: 'MangaPlus', url: 'https://mangaplus.shueisha.co.jp' }
+                ]
+            },
+            {
+                name: 'Sci-Fi & Cyberpunk',
+                icon: '🚀',
+                color: '#0EA5E9',
+                by: 'neon_dust',
+                downloads: 2431,
+                tags: ['Sci-Fi', 'Future', 'Tech'],
+                sites: [
+                    { title: 'Syfy Wire', url: 'https://www.syfy.com' },
+                    { title: 'Tor.com', url: 'https://www.tor.com' },
+                    { title: 'Dust', url: 'https://watchdust.com' }
+                ]
+            }
+        ];
+
+        /* ── State ── */
+        let state = {
+            theme: localStorage.getItem('apex_theme') || 'Paper',
+            groups: (function () {
+                try {
+                    const saved = JSON.parse(localStorage.getItem('apex_groups') || 'null');
+                    return (Array.isArray(saved) && saved.length) ? saved : DEFAULT_GROUPS;
+                } catch (e) {
+                    return DEFAULT_GROUPS;
+                }
+            })(),
+            proxyEnabled: false
+        };
+
+        /* Surface any script error in the page title so it shows up in UI dumps */
+        window.onerror = function (msg) {
+            document.title = 'ERR: ' + msg;
+            return false;
+        };
+
+        /* ── Initialization ── */
+        document.addEventListener('DOMContentLoaded', () => {
+            setTheme(state.theme);
+            /* Apply the onboarding hand-over before rendering so group
+               collapse states from the user's interests are respected. */
+            if (applyOnboardHandover()) {
+                showToast('✦ Setup complete! Welcome to your media zine.');
+            }
+            renderGroups();
+        });
+
+        /* ── Site card favicons ──
+           Cards without an uploaded picture get their real favicon as a white
+           "sticker" centered on the pastel art block. Broken/missing icons fall
+           back to the initials chip via the capture-phase error delegate below. */
+        function favFor(site, d, initials) {
+            if (site.img) return '';
+            const url = 'https://www.google.com/s2/favicons?sz=128&domain=' + encodeURIComponent(d.replace(/^www\./, ''));
+            return `<img class="card-fav" src="${url}" alt="" loading="lazy" referrerpolicy="no-referrer" data-initials="${initials}">`;
+        }
+
+        /* error events don't bubble — catch them in the capture phase */
+        document.addEventListener('error', (e) => {
+            const img = e.target;
+            if (img instanceof HTMLImageElement && img.classList.contains('card-fav') && !img.dataset.favFailed) {
+                img.dataset.favFailed = '1';
+                const chip = document.createElement('div');
+                chip.className = 'card-logo';
+                chip.textContent = img.dataset.initials || '?';
+                img.insertAdjacentElement('afterend', chip);
+                img.remove();
+            }
+        }, true);
+
+        /* ── Render Groups & Artwork Tiles ── */
+        function renderGroups() {
+            const container = document.getElementById('groupsContainer');
+            container.innerHTML = '';
+
+            state.groups.forEach((group, gi) => {
+                const groupEl = document.createElement('div');
+                groupEl.className = 'group-section' + (group._onboardCollapsed ? ' collapsed' : '');
+
+                groupEl.innerHTML = `
+                    <div class="group-header" onclick="toggleGroup(this)">
+                        <div class="group-title-wrap">
+                            <span class="group-icon" style="background:${PASTELS[gi % PASTELS.length]}">${group.icon}</span>
+                            <span class="group-name">${group.name}</span>
+                        </div>
+                        <span class="group-count pastel-${gi % 4}">${group.sites.length} sites
+                            <svg class="group-chevron" viewBox="0 0 24 24"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6z"/></svg>
+                        </span>
+                    </div>
+                    <div class="tiles-grid">
+                        ${group.sites.map(site => {
+                            const d = site.url.replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0];
+                            const initials = site.title.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
+                            const art = site.img
+                                ? `background: url('${site.img.replace(/'/g, "%27")}') center/cover no-repeat`
+                                : `background: ${site.bg || '#EAE8E0'}`;
+                            return `
+                            <a href="${site.url}" class="site-card">
+                                <div class="card-art" style="${art}">
+                                    ${site.img ? '' : favFor(site, d, initials)}
+                                </div>
+                                <div class="card-nameplate">
+                                    <div class="card-title">${site.title}</div>
+                                    <div class="card-domain">${d}</div>
+                                </div>
+                            </a>
+                        `;}).join('')}
+                    </div>
+                `;
+
+                container.appendChild(groupEl);
+            });
+            renderRecents();
+        }
+
+        const PASTELS = ['#99FFCC', '#7BBBFF', '#FFCC99', '#FF99CC'];
+
+        function toggleGroup(header) {
+            header.parentElement.classList.toggle('collapsed');
+        }
+
+        /* ── Recently visited ──
+           Two sources: real browsing history pushed by the app via window.loadApexRecents()
+           (WebPageClient.onPageFinished), and in-page clicks recorded to localStorage as a
+           fallback. History entries render with a pastel thumb derived from the host. */
+        let historyRecents = [];
+
+        window.loadApexRecents = function (entries) {
+            try {
+                historyRecents = Array.isArray(entries) ? entries : [];
+                renderRecents();
+            } catch (e) { /* never break the page from the bridge */ }
+        };
+
+        function renderRecents() {
+            const row = document.getElementById('recentsRow');
+            if (!row) return;
+            if (historyRecents.length) {
+                row.innerHTML = historyRecents.map(e => {
+                    const title = (e.title || e.url || '').trim();
+                    let host = e.url || '';
+                    try { host = new URL(e.url).host.replace(/^www\./, ''); } catch (err) {}
+                    const initials = title.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase() || host.slice(0, 2).toUpperCase();
+                    const bg = PASTELS[host.split('').reduce((a, c) => a + c.charCodeAt(0), 0) % PASTELS.length];
+                    return `
+                        <a href="${e.url}" class="recent-item">
+                            <div class="recent-thumb" style="background:${bg}">${initials}</div>
+                            <div class="recent-name">${title}</div>
+                        </a>`;
+                }).join('');
+                row.style.display = 'flex';
+                return;
+            }
+            const recents = JSON.parse(localStorage.getItem('apex_recents') || '[]');
+            if (!recents.length) { row.style.display = 'none'; return; }
+            const all = {};
+            state.groups.forEach(g => g.sites.forEach(s => { all[s.url] = s; }));
+            row.innerHTML = recents.slice(0, 6).map(url => {
+                const s = all[url];
+                if (!s) return '';
+                const initials = s.title.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
+                return `
+                    <a href="${s.url}" class="recent-item">
+                        <div class="recent-thumb" style="background:${s.bg || '#99FFCC'}">${initials}</div>
+                        <div class="recent-name">${s.title}</div>
+                    </a>`;
+            }).join('');
+            row.style.display = 'flex';
+        }
+
+        /* Opened sites get recorded into recents (dedup, most-recent first) */
+        document.addEventListener('click', (e) => {
+            const a = e.target.closest('a.site-card, a.recent-item');
+            if (!a) return;
+            const url = a.getAttribute('href');
+            let recents = JSON.parse(localStorage.getItem('apex_recents') || '[]');
+            recents = [url, ...recents.filter(u => u !== url)].slice(0, 6);
+            localStorage.setItem('apex_recents', JSON.stringify(recents));
+        });
+
+        /* ── Protection Details Toggle ── */
+        function toggleProtectionDetails() {
+            const card = document.getElementById('protectionCard');
+            card.classList.toggle('expanded');
+        }
+
+        function toggleProxy(input) {
+            state.proxyEnabled = input.checked;
+            alert(state.proxyEnabled ? 'Demo Shield Proxy routing activated.' : 'Demo Shield Proxy deactivated.');
+        }
+
+        /* ── Theme Switcher ── */
+        function setTheme(themeName) {
+            state.theme = themeName;
+            document.body.setAttribute('data-theme', themeName);
+            localStorage.setItem('apex_theme', themeName);
+            // Keep the app's status-bar / window background in sync with the page theme
+            const bg = getComputedStyle(document.body).getPropertyValue('--bg-color').trim();
+            if (bg) {
+                let meta = document.querySelector('meta[name="theme-color"]');
+                if (!meta) {
+                    meta = document.createElement('meta');
+                    meta.name = 'theme-color';
+                    document.head.appendChild(meta);
+                }
+                meta.content = bg;
+            }
+            // Tell the native chrome which zine theme is active so the toolbar pill
+            // can tint to subtly match it. console.debug arrives as TIP level and is
+            // parsed by WebPageChromeClient — same channel as the meta theme-color
+            // observer. Fires on load too, so a restart picks the theme back up.
+            console.debug('fulguris: apex-theme: ' + themeName);
+            closeAllModals();
+        }
+
+        /* ── Modal Controls ── */
+        function closeAllModals(e) {
+            if (e && e.target !== document.getElementById('modalOverlay') && !e.target.classList.contains('sheet-close')) return;
+            document.getElementById('modalOverlay').classList.remove('active');
+            document.querySelectorAll('.bottom-sheet').forEach(s => s.style.display = 'none');
+        }
+
+        function openSheet(sheetId) {
+            document.getElementById('modalOverlay').classList.add('active');
+            document.querySelectorAll('.bottom-sheet').forEach(s => s.style.display = 'none');
+            const target = document.getElementById(sheetId);
+            target.style.display = 'flex';
+        }
+
+        function openThemePicker() { openSheet('themePickerSheet'); }
+        function openManageModal() {
+            openSheet('manageSheet');
+            switchMgmtTab('groups');
+            renderMgmt();
+        }
+
+        /* ── Manage Library: design-faithful management UI ── */
+        let mgmtTab = 'groups';
+        let mgmtSearch = '';
+        let mgmtFilter = 'all';
+        let pasteParsed = null;
+
+        function switchMgmtTab(tab) {
+            mgmtTab = tab;
+            document.getElementById('mgmtGroupsView').style.display = tab === 'groups' ? '' : 'none';
+            document.getElementById('mgmtSitesView').style.display = tab === 'websites' ? '' : 'none';
+            document.getElementById('mgmtTabGroups').classList.toggle('active', tab === 'groups');
+            document.getElementById('mgmtTabWebsites').classList.toggle('active', tab === 'websites');
+            renderMgmt();
+        }
+
+        function groupTileColor(i) { return PASTELS[i % PASTELS.length]; }
+
+        function initialsFor(title) {
+            return title.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase() || '?';
+        }
+
+        function domainFor(url) {
+            return url.replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0];
+        }
+
+        function renderMgmt() {
+            if (!state.groups.length) state.groups = JSON.parse(JSON.stringify(DEFAULT_GROUPS));
+            const siteCount = state.groups.reduce((n, g) => n + g.sites.length, 0);
+            document.getElementById('mgmtGroupsCount').textContent = state.groups.length;
+            document.getElementById('mgmtWebsitesCount').textContent = siteCount;
+            if (mgmtTab === 'groups') renderMgmtGroups(); else renderMgmtSites();
+        }
+
+        const GROUP_SWATCHES = ['#99FFCC', '#FFCC99', '#7BBBFF', '#FF99CC', '#D6E6FF', '#8B5CF6'];
+
+        function renderMgmtGroups() {
+            const list = document.getElementById('mgmtGroupList');
+            list.innerHTML = state.groups.map((g, i) => `
+                <div class="sk-box mgmt-group-row">
+                    <div class="mgmt-group-tile" style="background:${g.color || groupTileColor(i)}">${g.icon || '📁'}</div>
+                    <div style="flex:1; min-width:0;">
+                        <div class="mgmt-group-name">${g.name}</div>
+                        <div class="mgmt-group-count">${g.sites.length} websites</div>
+                    </div>
+                    <div class="mgmt-row-btns">
+                        <button class="mgmt-row-btn" title="Move ${g.name} up" aria-label="Move ${g.name} up" onclick="moveGroup(${i}, -1)" ${i === 0 ? 'disabled' : ''}>↑</button>
+                        <button class="mgmt-row-btn" title="Move ${g.name} down" aria-label="Move ${g.name} down" onclick="moveGroup(${i}, 1)" ${i === state.groups.length - 1 ? 'disabled' : ''}>↓</button>
+                        <button class="mgmt-row-btn" title="Edit ${g.name}" onclick="openGroupEdit(${i})">✎</button>
+                        <button class="mgmt-row-btn danger" title="Delete ${g.name}" onclick="deleteGroup(${i})" ${state.groups.length <= 1 ? 'disabled' : ''}>🗑</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function moveGroup(i, dir) {
+            const j = i + dir;
+            if (j < 0 || j >= state.groups.length) return;
+            const groups = state.groups;
+            [groups[i], groups[j]] = [groups[j], groups[i]];
+            persistGroups();
+            renderGroups();
+            renderMgmtGroups();
+        }
+
+        function renderMgmtSites() {
+            const chips = document.getElementById('mgmtChips');
+            chips.innerHTML = `<button class="mgmt-chip ${mgmtFilter === 'all' ? 'selected' : ''}" onclick="setMgmtFilter('all')">All</button>` +
+                state.groups.map((g, i) => `<button class="mgmt-chip ${mgmtFilter === i ? 'selected' : ''}" onclick="setMgmtFilter(${i})">${g.name}</button>`).join('');
+
+            const term = mgmtSearch.trim().toLowerCase();
+            const rows = [];
+            state.groups.forEach((g, gi) => {
+                if (mgmtFilter !== 'all' && mgmtFilter !== gi) return;
+                g.sites.forEach((s) => {
+                    if (term && !s.title.toLowerCase().includes(term)) return;
+                    rows.push({ g, gi, s });
+                });
+            });
+
+            const list = document.getElementById('mgmtSiteList');
+            if (!rows.length) {
+                list.innerHTML = '<p style="text-align:center; padding:30px 0; font-size:13px; color:var(--text-muted);">No websites match that.</p>';
+                return;
+            }
+            list.innerHTML = rows.map(({ g, gi, s }) => {
+                const thumb = s.img
+                    ? `style="background:url('${s.img.replace(/'/g, "%27")}') center/cover no-repeat"`
+                    : `style="background:${s.bg || groupTileColor(gi)}"`;
+                return `
+                <div class="sk-box mgmt-site-row">
+                    <div class="mgmt-site-thumb" ${thumb}>${s.img ? '' : initialsFor(s.title)}</div>
+                    <div style="flex:1; min-width:0;">
+                        <div class="mgmt-site-name">${s.title}</div>
+                        <div class="mgmt-site-domain">${g.name} · ${domainFor(s.url)}</div>
+                    </div>
+                    <button class="mgmt-row-btn" title="Edit ${s.title}" onclick="openSiteEdit(${gi}, '${s.id}')">✎</button>
+                    <button class="mgmt-row-btn danger" title="Remove ${s.title}" onclick="removeSite(${gi}, '${s.id}')">🗑</button>
+                </div>
+            `; }).join('');
+        }
+
+        function setMgmtFilter(i) { mgmtFilter = i; renderMgmtSites(); }
+        function onMgmtSearch(v) { mgmtSearch = v; renderMgmtSites(); }
+
+        /* Groups: add / edit / delete — all via the group edit sheet (no prompt dialogs) */
+        let groupEdit = null; // null = add mode, otherwise index of the group being edited
+
+        function renderGroupSwatches(selectedColor) {
+            const sel = (selectedColor || GROUP_SWATCHES[0]).toLowerCase();
+            document.getElementById('groupSwatchRow').innerHTML = GROUP_SWATCHES.map(c =>
+                `<div class="group-swatch ${c.toLowerCase() === sel ? 'selected' : ''}" style="background:${c}" onclick="pickGroupColor('${c}')"></div>`).join('');
+        }
+
+        function pickGroupColor(color) {
+            renderGroupSwatches(color);
+        }
+
+        function openGroupAdd() {
+            groupEdit = null;
+            document.getElementById('groupEditTitle').textContent = 'New group';
+            document.getElementById('groupEditName').value = '';
+            document.getElementById('groupEditIcon').value = '📁';
+            renderGroupSwatches(GROUP_SWATCHES[state.groups.length % GROUP_SWATCHES.length]);
+            document.getElementById('groupEditError').classList.remove('show');
+            openSheet('groupEditSheet');
+            document.getElementById('groupEditName').focus();
+        }
+
+        function openGroupEdit(i) {
+            const g = state.groups[i];
+            if (!g) return;
+            groupEdit = i;
+            document.getElementById('groupEditTitle').textContent = g.name;
+            document.getElementById('groupEditName').value = g.name;
+            document.getElementById('groupEditIcon').value = g.icon || '📁';
+            renderGroupSwatches(g.color || groupTileColor(i));
+            document.getElementById('groupEditError').classList.remove('show');
+            openSheet('groupEditSheet');
+        }
+
+        function saveGroupEdit() {
+            const name = document.getElementById('groupEditName').value.trim();
+            const err = document.getElementById('groupEditError');
+            if (!name) {
+                err.textContent = 'Give the group a name.';
+                err.classList.add('show');
+                return;
+            }
+            err.classList.remove('show');
+            const icon = document.getElementById('groupEditIcon').value.trim() || '📁';
+            const selected = document.querySelector('#groupSwatchRow .group-swatch.selected');
+            const color = selected ? GROUP_SWATCHES[Array.from(selected.parentNode.children).indexOf(selected)] : GROUP_SWATCHES[0];
+            if (groupEdit === null) {
+                state.groups.push({ id: 'g-' + Date.now(), name, icon, color, sites: [] });
+            } else {
+                const g = state.groups[groupEdit];
+                if (!g) { groupEdit = null; return; }
+                g.name = name;
+                g.icon = icon;
+                g.color = color;
+            }
+            groupEdit = null;
+            persistGroups();
+            renderGroups();
+            renderMgmt();
+            closeAllModals();
+        }
+
+        function deleteGroup(i) {
+            if (state.groups.length <= 1) return;
+            const g = state.groups[i];
+            if (!confirm(`Delete group "${g.name}"? Its websites move into the group above.`)) return;
+            const target = state.groups[i - 1] || state.groups[i + 1];
+            if (target) target.sites.push(...g.sites);
+            state.groups.splice(i, 1);
+            if (mgmtFilter === i) mgmtFilter = 'all';
+            persistGroups(); renderGroups(); renderMgmt();
+        }
+
+        /* Sites: edit / remove (Hatch design sheet) */
+        let siteEdit = null; // { gi, id, img } — img is the working picture (url or data:), null = default
+
+        function escapeHtml(s) {
+            return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        }
+
+        function openSiteEdit(gi, siteId) {
+            const g = state.groups[gi];
+            const s = g && g.sites.find(x => x.id === siteId);
+            if (!s) return;
+            siteEdit = { gi, id: siteId, img: s.img || null };
+            document.getElementById('siteModalTitle').textContent = 'Edit website';
+            document.getElementById('siteModalSub').textContent = 'Change its details, move it to another group, or set its picture.';
+            document.getElementById('siteSaveBtn').textContent = 'Save changes';
+            document.getElementById('siteTitleInput').value = s.title;
+            document.getElementById('siteUrlInput').value = s.url;
+            document.getElementById('siteImageInput').value = (s.img && !s.img.startsWith('data:')) ? s.img : '';
+            document.getElementById('siteImageInput').placeholder = (s.img && s.img.startsWith('data:')) ? 'Uploaded picture selected' : 'https://example.com/cover.jpg';
+            document.getElementById('siteColorInput').value = /^#[0-9a-fA-F]{6}$/.test(s.bg || '') ? s.bg : '#FFCC99';
+            const select = document.getElementById('siteGroupSelect');
+            select.innerHTML = state.groups.map((gr, i) => `<option value="${i}" ${i === gi ? 'selected' : ''}>${escapeHtml(gr.name)}</option>`).join('');
+            document.getElementById('siteFormError').classList.remove('show');
+            updateSiteCardPreview();
+            openSheet('siteModalSheet');
+        }
+
+        function updateSiteCardPreview() {
+            if (!siteEdit) return;
+            const g = state.groups[siteEdit.gi];
+            const s = g && g.sites.find(x => x.id === siteEdit.id);
+            const title = document.getElementById('siteTitleInput').value.trim() || (s ? s.title : '');
+            const url = document.getElementById('siteUrlInput').value.trim() || (s ? s.url : '');
+            const initials = title.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase() || '?';
+            const art = document.getElementById('siteEditCardArt');
+            const bg = (document.getElementById('siteImageInput').value.trim() || siteEdit.img);
+            if (bg) {
+                art.style.background = `url('${bg.replace(/'/g, "%27")}') center/cover no-repeat`;
+                art.textContent = '';
+            } else {
+                art.style.background = document.getElementById('siteColorInput').value || '#FFCC99';
+                art.textContent = initials;
+            }
+            document.getElementById('siteEditCardName').textContent = title;
+            document.getElementById('sitePicRemove').style.display = siteEdit.img ? '' : 'none';
+            document.getElementById('sitePicDefault').style.display = siteEdit.img ? 'none' : '';
+        }
+
+        function clearSitePic() {
+            if (!siteEdit) return;
+            siteEdit.img = null;
+            document.getElementById('siteImageInput').value = '';
+            document.getElementById('siteImageInput').placeholder = 'https://example.com/cover.jpg';
+            updateSiteCardPreview();
+        }
+
+        function useDefaultSitePic() {
+            if (!siteEdit) return;
+            siteEdit.img = null;
+            document.getElementById('siteImageInput').value = '';
+            updateSiteCardPreview();
+        }
+
+        function onSitePicFile(input) {
+            const file = input.files && input.files[0];
+            input.value = '';
+            if (!file || !siteEdit) return;
+            const reader = new FileReader();
+            reader.onload = (evt) => {
+                if (!siteEdit) return;
+                siteEdit.img = String(evt.target.result);
+                document.getElementById('siteImageInput').value = '';
+                document.getElementById('siteImageInput').placeholder = 'Uploaded picture selected';
+                updateSiteCardPreview();
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function saveSite() {
+            if (!siteEdit) return;
+            const g = state.groups[siteEdit.gi];
+            const s = g && g.sites.find(x => x.id === siteEdit.id);
+            if (!s) return;
+            const title = document.getElementById('siteTitleInput').value.trim();
+            const url = document.getElementById('siteUrlInput').value.trim();
+            const err = document.getElementById('siteFormError');
+            if (!title || !url) {
+                err.textContent = 'Website name and address are both required.';
+                err.classList.add('show');
+                return;
+            }
+            err.classList.remove('show');
+            const img = document.getElementById('siteImageInput').value.trim() || siteEdit.img || null;
+            const targetGi = parseInt(document.getElementById('siteGroupSelect').value, 10);
+            s.title = title;
+            s.url = /^https?:/i.test(url) ? url : 'https://' + url;
+            s.bg = document.getElementById('siteColorInput').value;
+            if (img) { s.img = img; } else { delete s.img; }
+            if (targetGi !== siteEdit.gi) {
+                g.sites = g.sites.filter(x => x.id !== s.id);
+                state.groups[targetGi].sites.push(s);
+            }
+            siteEdit = null;
+            persistGroups();
+            renderGroups();
+            renderMgmt();
+            closeAllModals();
+        }
+
+        function removeSite(gi, siteId) {
+            const g = state.groups[gi];
+            if (!g) return;
+            g.sites = g.sites.filter(x => x.id !== siteId);
+            persistGroups(); renderGroups(); renderMgmtSites();
+        }
+
+        /* Paste-JSON flow (design: "or paste JSON instead") */
+        function togglePaste() {
+            const flow = document.getElementById('pasteFlow');
+            flow.style.display = flow.style.display === 'none' ? '' : 'none';
+        }
+
+        function readPaste() {
+            const text = document.getElementById('pasteArea').value.trim();
+            if (!text) return;
+            try {
+                const data = JSON.parse(text);
+                const arr = Array.isArray(data) ? data : [data];
+                pasteParsed = arr.map((g, i) => ({
+                    name: String(g.name || `Group ${i + 1}`),
+                    icon: g.icon || '📁',
+                    color: g.color || groupTileColor(state.groups.length + i),
+                    sites: (Array.isArray(g.sites) ? g.sites : []).map(x =>
+                        typeof x === 'string'
+                            ? { id: 'p-' + Math.random().toString(36).slice(2), title: x.replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0], url: /^https?:/i.test(x) ? x : 'https://' + x }
+                            : { id: x.id || ('p-' + Math.random().toString(36).slice(2)), title: x.title || x.url, url: /^https?:/i.test(x.url) ? x.url : 'https://' + x.url, bg: x.bg }
+                    )
+                })).filter(g => g.sites.length);
+                if (!pasteParsed.length) throw new Error('no sites');
+                const total = pasteParsed.reduce((n, g) => n + g.sites.length, 0);
+                document.getElementById('pastePreviewMeta').textContent = `${pasteParsed.length} groups · ${total} websites`;
+                document.getElementById('pastePreviewList').innerHTML = pasteParsed.map(g =>
+                    `<div>• <strong>${g.name}</strong> · ${g.sites.length} websites</div>`).join('');
+                document.getElementById('pastePreview').style.display = '';
+            } catch (e) {
+                pasteParsed = null;
+                document.getElementById('pastePreview').style.display = 'none';
+                alert('Could not read that JSON. Expected e.g. [{"name":"Movies","sites":["imdb.com"]}]');
+            }
+        }
+
+        function cancelPaste() {
+            pasteParsed = null;
+            document.getElementById('pastePreview').style.display = 'none';
+            document.getElementById('pasteArea').value = '';
+        }
+
+        function confirmPasteImport() {
+            if (!pasteParsed) return;
+            let added = 0, skipped = 0;
+            pasteParsed.forEach(pg => {
+                let g = state.groups.find(x => x.name.toLowerCase() === pg.name.toLowerCase());
+                if (!g) {
+                    g = { id: 'g-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6), name: pg.name, icon: pg.icon, color: pg.color, sites: [] };
+                    state.groups.push(g);
+                }
+                pg.sites.forEach(ps => {
+                    const exists = state.groups.some(x => x.sites.some(y => y.url.replace(/\/$/, '') === ps.url.replace(/\/$/, '')));
+                    if (exists) { skipped++; return; }
+                    g.sites.push(ps);
+                    added++;
+                });
+            });
+            persistGroups();
+            cancelPaste();
+            renderGroups();
+            renderMgmt();
+            alert(`Added ${added}, skipped ${skipped} duplicates`);
+        }
+
+        function persistGroups() {
+            localStorage.setItem('apex_groups', JSON.stringify(state.groups));
+        }
+        function openCommunitySheet() {
+            openSheet('communitySheet');
+            packSearch = '';
+            packPreview = null;
+            renderCommunityList();
+        }
+
+        /* ── Library Management ── */
+        // (Standalone add-site entry removed per design — websites enter via group files,
+        //  paste-JSON, community packs, or the website edit sheet.)
+
+        /* ── Community Packs (Hatch design: search, tags, preview, install) ── */
+        let packSearch = '';
+        let packPreview = null; // pack name currently previewed
+
+        function packSiteCount(p) { return p.sites.length; }
+
+        function packMatches(p, term) {
+            if (!term) return true;
+            return p.name.toLowerCase().includes(term)
+                || (p.by || '').toLowerCase().includes(term)
+                || p.tags.some(t => t.toLowerCase().includes(term));
+        }
+
+        function renderCommunityList() {
+            const list = document.getElementById('communityList');
+            if (packPreview) {
+                const p = COMMUNITY_GROUPS.find(c => c.name === packPreview);
+                if (p) { renderPackPreview(p); return; }
+                packPreview = null;
+            }
+            const term = packSearch.trim().toLowerCase();
+            const packs = COMMUNITY_GROUPS.filter(p => packMatches(p, term));
+            list.innerHTML = `
+                <div class="search-pill" style="margin-top:0">
+                    <span style="opacity:.5">🔍</span>
+                    <input id="packSearchInput" placeholder="Search packs, creators or tags" value="${escapeHtml(packSearch)}" oninput="onPackSearch(this.value)">
+                </div>
+                <div class="mgmt-chips">
+                    ${['all', ...new Set(COMMUNITY_GROUPS.flatMap(p => p.tags))].map(t =>
+                        `<button class="mgmt-chip ${term && t !== 'all' && t.toLowerCase().includes(term) ? 'selected' : ''}" onclick="onPackTag('${escapeHtml(t)}')">${escapeHtml(t)}</button>`
+                    ).join('')}
+                </div>
+                ${packs.length === 0 ? '<p class="packs-empty">No packs match that search.</p>' :
+                    packs.map(p => {
+                        const installed = state.groups.some(g => g.name.toLowerCase() === p.name.toLowerCase());
+                        return `
+                        <div class="sk-box pack-card">
+                            <div class="pack-card-head">
+                                <div class="pack-tile" style="background:${p.color}">${p.icon}</div>
+                                <div style="flex:1; min-width:0;">
+                                    <div class="pack-name">${escapeHtml(p.name)}</div>
+                                    <div class="pack-meta">by ${escapeHtml(p.by || 'community')} · ${(p.downloads || 0).toLocaleString()} installs</div>
+                                </div>
+                                <span class="pack-count">${packSiteCount(p)}</span>
+                            </div>
+                            <div class="pack-desc">${escapeHtml(p.description || p.sites.map(s => s.title).join(', '))}</div>
+                            <div class="pack-tags">${p.tags.map(t => `<span class="tag-chip">${escapeHtml(t)}</span>`).join('')}</div>
+                            <div class="pack-actions">
+                                <button class="sk-btn" onclick="previewPack('${escapeHtml(p.name)}')">Preview</button>
+                                <button class="sk-btn sk-btn-mint" onclick="installPack('${escapeHtml(p.name)}')">${installed ? 'Installed ✓' : 'Install'}</button>
+                            </div>
+                        </div>`;
+                    }).join('')}`;
+        }
+
+        function onPackSearch(v) {
+            packSearch = v;
+            renderCommunityList();
+            const inp = document.getElementById('packSearchInput');
+            if (inp && document.activeElement !== inp) { inp.focus(); inp.setSelectionRange(v.length, v.length); }
+        }
+        function onPackTag(t) { packSearch = t === 'all' ? '' : t; renderCommunityList(); }
+
+        function previewPack(name) {
+            packPreview = name;
+            renderCommunityList();
+        }
+
+        function renderPackPreview(p) {
+            const list = document.getElementById('communityList');
+            const installedSites = new Set(state.groups.flatMap(g => g.sites.map(s => s.url.replace(/\/$/, ''))));
+            list.innerHTML = `
+                <button class="back-link" onclick="closePackPreview()">‹ All packs</button>
+                <div class="pack-card-head">
+                    <div class="pack-tile" style="background:${p.color}; width:48px; height:48px;">${p.icon}</div>
+                    <div style="flex:1; min-width:0;">
+                        <div class="edit-head" style="font-size:26px;">${escapeHtml(p.name)}</div>
+                        <div class="pack-meta" style="margin-top:4px;">by ${escapeHtml(p.by || 'community')} · ${(p.downloads || 0).toLocaleString()} installs</div>
+                    </div>
+                </div>
+                <div class="pack-desc" style="margin-top:12px;">${escapeHtml(p.description || 'A curated set of websites you can add to your library as one group.')}</div>
+                <div class="sk-box pack-card" style="margin-top:12px;">
+                    <div class="pack-card-head">
+                        <span class="pack-tile" style="width:12px; height:12px; border-radius:50%; font-size:0; padding:0;"> </span>
+                        <div class="pack-name" style="font-family:var(--font-display, serif); font-size:20px;">${escapeHtml(p.name)}</div>
+                        <span class="pack-count" style="margin-left:auto;">${p.sites.length}</span>
+                    </div>
+                    <div class="pack-sites">
+                        ${p.sites.map(s => {
+                            const has = installedSites.has(s.url.replace(/\/$/, ''));
+                            return `<span class="pack-site-chip"><span>${escapeHtml(s.title)}</span>${has ? '<span class="ok">✓</span>' : ''}</span>`;
+                        }).join('')}
+                    </div>
+                </div>
+                <div class="pack-actions" style="margin-top:12px;">
+                    <button class="sk-btn sk-btn-mint" style="padding:13px 14px; font-size:14px; text-transform:uppercase; letter-spacing:.04em;" onclick="installPack('${escapeHtml(p.name)}')">${state.groups.some(g => g.name.toLowerCase() === p.name.toLowerCase()) ? 'Installed ✓' : 'Install ' + p.sites.length + ' websites'}</button>
+                </div>`;
+        }
+
+        function closePackPreview() { packPreview = null; renderCommunityList(); }
+
+        function installPack(name) {
+            const target = COMMUNITY_GROUPS.find(c => c.name === name);
+            if (!target) return;
+            if (state.groups.some(g => g.name.toLowerCase() === target.name.toLowerCase())) {
+                closeAllModals();
+                renderGroups();
+                return;
+            }
+            let added = 0;
+            const existing = new Set(state.groups.flatMap(g => g.sites.map(s => s.url.replace(/\/$/, ''))));
+            const sites = target.sites
+                .filter(s => { const dup = existing.has(s.url.replace(/\/$/, '')); if (!dup) added++; return !dup; })
+                .map((s, i) => ({ id: 'cs-' + Date.now() + '-' + i, title: s.title, url: s.url }));
+            if (sites.length) {
+                state.groups.push({
+                    id: 'cg-' + Date.now(),
+                    name: target.name,
+                    icon: target.icon,
+                    color: target.color || '#EA580C',
+                    sites
+                });
+            }
+            persistGroups();
+            renderGroups();
+            renderMgmt();
+            closeAllModals();
+            alert(`Installed "${target.name}" — added ${added} website${added === 1 ? '' : 's'}${added < packSiteCount(target) ? `, skipped ${packSiteCount(target) - added} you already have` : ''}.`);
+        }
+
+        /* ── Export & Import ── */
+        function exportLibrary(format) {
+            const dataStr = format === 'json' ? JSON.stringify(state.groups, null, 2) : 'Group,Title,URL\n' + state.groups.flatMap(g => g.sites.map(s => `"${g.name}","${s.title}","${s.url}"`)).join('\n');
+            const blob = new Blob([dataStr], { type: format === 'json' ? 'application/json' : 'text/csv' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `apex-library.${format}`;
+            a.click();
+        }
+
+        function handleFileImport(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (evt) => {
+                const text = evt.target.result;
+                let groups = null;
+                try {
+                    if (/\.csv$/i.test(file.name) || (!text.trim().startsWith('{') && !text.trim().startsWith('['))) {
+                        // CSV: Group,Title,URL rows (header optional)
+                        const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+                        const byName = {};
+                        lines.forEach((line, li) => {
+                            const parts = line.split(',').map(p => p.replace(/^"|"$/g, '').trim());
+                            if (parts.length < 3) return;
+                            if (li === 0 && /group/i.test(parts[0])) return; // header
+                            const [gName, title, url] = parts;
+                            (byName[gName] = byName[gName] || []).push({ title, url: /^https?:/i.test(url) ? url : 'https://' + url });
+                        });
+                        groups = Object.entries(byName).map(([name, sites]) => ({ name, sites }));
+                    } else {
+                        const data = JSON.parse(text);
+                        groups = Array.isArray(data) ? data : [data];
+                    }
+                } catch (err) {
+                    alert('Failed to parse file');
+                    return;
+                }
+                // Reuse the paste preview + merge-confirm flow (design: preview before merging)
+                document.getElementById('pasteArea').value = JSON.stringify(groups, null, 2);
+                document.getElementById('pasteFlow').style.display = '';
+                readPaste();
+            };
+            reader.readAsText(file);
+        }
+
+        /* ══════════════════════════════════════════════
+           First-run onboarding hand-over.
+           The onboarding screens live in their own dedicated activity
+           (assets/onboarding.html, shown by OnboardingActivity — no browser
+           chrome). On completion that page writes apex_onboarding_choices
+           into localStorage, shared with this page since both are file://
+           origins. On our first load after setup we apply those choices:
+           collapse groups the user did not pick, reflect shield tier + proxy,
+           and apply the chosen theme. The choices blob is consumed once.
+           ══════════════════════════════════════════════ */
+        const ONBOARDING_KEY = 'apex_onboarding_done_v1';
+        const ONBOARDING_CHOICES_KEY = 'apex_onboarding_choices';
+
+        function applyOnboardHandover() {
+            try {
+                if (localStorage.getItem(ONBOARDING_KEY) !== 'true') return false;
+                const raw = localStorage.getItem(ONBOARDING_CHOICES_KEY);
+                if (!raw) return false;
+                const c = JSON.parse(raw);
+                /* Un-selected groups collapse on the dashboard; selected stay open */
+                if (Array.isArray(c.interests)) {
+                    state.groups.forEach(g => {
+                        g._onboardCollapsed = !c.interests.includes(g.id);
+                    });
+                    persistGroups();
+                }
+                if (c.theme) setTheme(c.theme);
+                /* Reflect the chosen shield tier + proxy on the protection panel */
+                if (typeof c.proxy === 'boolean') {
+                    state.proxyEnabled = c.proxy;
+                    const desc = document.getElementById('proxyDesc');
+                    if (desc) desc.textContent = c.proxy ? 'Preview routing — mock proxy on' : 'Off — direct connection';
+                }
+                const sub = document.querySelector('.protection-sub');
+                if (sub) {
+                    sub.textContent = c.shield === 'ultra'
+                        ? 'Ultra shield · maximum filtering'
+                        : c.shield === 'balanced'
+                            ? 'Balanced shield · fast page loads'
+                            : 'Essential filter · native layouts';
+                }
+                try { localStorage.removeItem(ONBOARDING_CHOICES_KEY); } catch (e) {}
+                return !c.dismissed;
+            } catch (e) {
+                return false;
+            }
+        }
+
+        function showToast(message) {
+            const old = document.querySelector('.onboard-toast');
+            if (old) old.remove();
+            const el = document.createElement('div');
+            el.className = 'onboard-toast';
+            el.textContent = message;
+            el.style.cssText = 'position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#fff;border:1.5px solid #000;border-radius:999px;padding:10px 18px;font-size:13px;font-weight:600;z-index:90;white-space:nowrap;animation:fadeIn 0.25s ease;';
+            document.body.appendChild(el);
+            setTimeout(() => el.remove(), 2500);
+        }
+    </script>
+</body>
+</html>

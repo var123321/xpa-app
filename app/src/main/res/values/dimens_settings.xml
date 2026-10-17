@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Design-system dimensions (Pass 1).
+
+  Two token families exist on purpose:
+    settings_*  theme-following surfaces (settings, search overlay, drawers)
+    hatch_*     the floating chrome, which keeps ONE light identity in every
+                app theme (see drawable/hatch_circle_cream.xml)
+
+  Everything here is additive; no existing dimen is redefined. The 4dp/8dp grid
+  is the base unit: space values are multiples of 4, and component-internal gaps
+  stay tight while section gaps are generous.
+
+  Radii implement the ONE radius language, applied by role:
+    24 grouped card · 16 card · 14 row highlight · 12 icon tile · full chip
+  Anything that is not one of those roles is a bug, not a new radius.
+-->
+<resources>
+
+    <!-- ── Radius language ────────────────────────────────────────────────── -->
+    <dimen name="settings_radius_grouped">24dp</dimen>
+    <dimen name="settings_radius_card">16dp</dimen>
+    <dimen name="settings_radius_row">14dp</dimen>
+    <dimen name="settings_radius_tile">12dp</dimen>
+    <!-- Full pill. Large enough to stay round at any component height. -->
+    <dimen name="settings_radius_pill">999dp</dimen>
+
+    <!-- ── Stroke ────────────────────────────────────────────────────────── -->
+    <!-- Hairlines are 1dp low-alpha strokes; shadows are not part of the system. -->
+    <dimen name="settings_stroke_width">1dp</dimen>
+
+    <!-- ── Spacing (4dp/8dp grid) ────────────────────────────────────────── -->
+    <dimen name="settings_space_xs">4dp</dimen>
+    <dimen name="settings_space_s">8dp</dimen>
+    <dimen name="settings_space_m">12dp</dimen>
+    <dimen name="settings_space_l">16dp</dimen>
+    <dimen name="settings_space_xl">24dp</dimen>
+    <dimen name="settings_space_xxl">32dp</dimen>
+
+    <!-- ── Type scale (6 steps) ──────────────────────────────────────────── -->
+    <!-- Fraunces is display-only; Plus Jakarta Sans carries everything else.
+         Both ship at two weights (400/600), so never ask for 500. -->
+    <dimen name="settings_text_display">25sp</dimen>
+    <dimen name="settings_text_title">18sp</dimen>
+    <dimen name="settings_text_field">16sp</dimen>
+    <dimen name="settings_text_body">14sp</dimen>
+    <dimen name="settings_text_label">13sp</dimen>
+    <dimen name="settings_text_micro">11sp</dimen>
+
+    <!-- ── Chrome metrics ────────────────────────────────────────────────── -->
+    <!-- The floating pill: 56dp tall.
+         Controls are 48dp square so every action keeps the platform's minimum touch
+         target. The chip circles inside are 44dp (settings_control_visual) — the 2dp
+         difference is an inset on the chip drawable, so the touch target is generous
+         while the circles stay optically calm inside the 56dp bar. -->
+    <dimen name="settings_toolbar_height">56dp</dimen>
+    <dimen name="settings_control_size">48dp</dimen>
+    <dimen name="settings_control_visual">44dp</dimen>
+    <dimen name="settings_toolbar_inset">14dp</dimen>
+
+    <!-- The address field: a 44dp rounded field inset 6dp inside the 56dp bar. Its
+         14dp radius is the row radius, deliberately well below the bar's 24dp so the
+         field reads as a field and never as a pill inside a pill. -->
+    <dimen name="settings_address_height">44dp</dimen>
+    <dimen name="settings_icon_size">24dp</dimen>
+    <!-- Inset that turns a 48dp touch target into the 44dp visible chip circle. -->
+    <dimen name="settings_chip_inset">2dp</dimen>
+    <!-- The load line sits on the pill's flat top edge, so it is inset by the bar's
+         inset PLUS its corner radius: at the pill's very top edge the silhouette only
+         exists between the two corner arcs, and a line drawn any wider would float in
+         empty space past the corners. -->
+    <dimen name="settings_progress_inset">38dp</dimen>
+
+</resources>

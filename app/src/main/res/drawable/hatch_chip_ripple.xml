@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Chip button background for the floating bar: a 48dp touch target whose visible
+     circle is inset to 44dp (settings_chip_inset), wrapped in a masked ripple.
+
+     The mask is the FULL 48dp oval, so the ripple fills the whole touch target the
+     user actually pressed — masking to the inset circle instead made a press at the
+     edge of the target produce almost no feedback. -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="@color/hatch_ripple">
+    <item android:id="@android:id/mask">
+        <shape android:shape="oval">
+            <solid android:color="@android:color/white" />
+        </shape>
+    </item>
+    <item>
+        <inset
+            android:drawable="@drawable/hatch_chip_circle"
+            android:inset="@dimen/settings_chip_inset" />
+    </item>
+</ripple>

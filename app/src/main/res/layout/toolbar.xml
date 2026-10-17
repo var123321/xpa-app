@@ -3,10 +3,19 @@
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
     <!--
-      Transparent wrapper for the floating Safari-style toolbar.
-      No background, no elevation — the MaterialCardView inside toolbar_content.xml
-      provides the pill shape, shadow, and color.
-      clipChildren/clipToPadding false = shadow and card corners never clip.
+      Transparent wrapper for the floating bottom toolbar.
+
+      No background of its own: toolbar_content.xml's MaterialCardView is the pill, and
+      the page shows through around it. (A solid colour used to be painted on this
+      wrapper at runtime, which put an opaque band behind and beside the floating bar
+      and undid the whole point of it floating.)
+
+      Stacking, top to bottom:
+        [ tabBarContainer ]  horizontal tab strip, when that style is on
+        [ progress_view   ]  page-load line, aligned to the pill's own insets so it
+                             reads as the bar's loading hairline rather than a
+                             screen-edge divider
+        [ toolbar         ]  the floating pill (toolbar_content.xml is inflated here)
     -->
     <LinearLayout
         android:id="@+id/toolbar_layout"
@@ -28,6 +37,20 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content" />
 
+        <!-- Page-load progress: a 2dp mint line on the pill's flat top edge. It is
+             driven by the real WebView progress only (see ProgressBar.progress), fades
+             in on start and out on completion, and never reports invented progress. -->
+        <apex.browser.view.ProgressBar
+            android:id="@+id/progress_view"
+            android:layout_width="match_parent"
+            android:layout_height="2dp"
+            android:layout_marginStart="@dimen/settings_progress_inset"
+            android:layout_marginEnd="@dimen/settings_progress_inset"
+            android:background="@android:color/transparent"
+            android:clipChildren="false"
+            app:bidirectionalAnimate="false"
+            app:progressColor="@color/tab_primary" />
+
         <apex.browser.view.LinearLayout
             android:id="@+id/toolbar"
             android:layout_width="match_parent"
@@ -41,14 +64,6 @@
             app:contentInsetEnd="0dp"
             app:contentInsetStart="0dp"
             android:orientation="horizontal" />
-
-        <apex.browser.view.ProgressBar
-            android:id="@+id/progress_view"
-            android:layout_width="match_parent"
-            android:layout_height="3dp"
-            android:background="@android:color/transparent"
-            app:bidirectionalAnimate="false"
-            app:progressColor="?attr/colorAccent" />
 
     </LinearLayout>
 </layout>

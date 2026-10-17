@@ -6,6 +6,7 @@
 package apex.browser.activity
 
 import android.animation.*
+import android.view.animation.AccelerateInterpolator
 import android.view.animation.DecelerateInterpolator
 import androidx.appcompat.app.AppCompatDelegate
 import android.annotation.SuppressLint
@@ -14,6 +15,8 @@ import android.app.ActivityManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.ClipboardManager
+import android.app.DownloadManager
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -24,16 +27,19 @@ import android.graphics.Color
 import android.graphics.Point
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
 import android.hardware.input.InputManager
 import android.media.MediaPlayer
 import android.net.Uri
 import android.os.*
 import android.provider.MediaStore
+import android.provider.Settings
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.*
 import android.view.View.*
+import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
@@ -47,10 +53,13 @@ import android.widget.AdapterView.OnItemClickListener
 import android.widget.ImageView
 import android.widget.TextView.OnEditorActionListener
 import androidx.annotation.ColorInt
+import androidx.annotation.DrawableRes
 import androidx.annotation.IdRes
 import androidx.annotation.RequiresApi
 import androidx.annotation.StringRes
 import androidx.coordinatorlayout.widget.CoordinatorLayout
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
 import androidx.core.net.toUri
@@ -109,8 +118,12 @@ import apex.browser.html.homepage.HomePageFactory
 import apex.browser.html.incognito.IncognitoPageFactory
 import apex.browser.notifications.IncognitoNotification
 import apex.browser.permissions.PermissionsManager
+import apex.browser.search.AddressInput
+import apex.browser.search.RecentSearches
 import apex.browser.search.SearchEngineProvider
+import apex.browser.search.SearchOverlayController
 import apex.browser.search.SuggestionsAdapter
+import apex.browser.search.engine.BaseSearchEngine
 import apex.browser.settings.Config
 import apex.browser.settings.NewTabPosition
 import apex.browser.settings.fragment.BottomSheetDialogFragment
@@ -301,6 +314,13 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
     // Toolbar Views
     private lateinit var searchView: SearchView
 
+    // Full-screen search overlay (see SearchOverlayController). Null until the toolbar
+    // is set up; isShowing tells whether it is currently on screen.
+    private var iSearchOverlay: SearchOverlayController? = null
+
+    /** Recent search queries, shown as chips and suggestion rows on the search screen. */
+    private val recentSearches: RecentSearches by lazy { RecentSearches(this) }
+
     /** Pill tint for one homepage zine theme (mirrors the body[data-theme] palettes in homepage.html). */
     private data class HatchPillPalette(
         val surface: Int,
@@ -315,12 +335,12 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
     // reports it again over the fulguris: apex-theme console channel. null => design default:
     // the fixed white paper card with black ink from the original mock.
     private val hatchPillPalettes: Map<String, HatchPillPalette> = mapOf(
-        "Paper" to HatchPillPalette(Color.WHITE, Color.BLACK, Color.parseColor("#888888"), Color.parseColor("#E6000000")),
-        "Ivory" to HatchPillPalette(Color.parseColor("#F7F4EC"), Color.parseColor("#1C1917"), Color.parseColor("#78716C"), Color.parseColor("#E61C1917")),
-        "Ice" to HatchPillPalette(Color.parseColor("#F1F5F9"), Color.parseColor("#0F172A"), Color.parseColor("#64748B"), Color.parseColor("#E60F172A")),
-        "Forest" to HatchPillPalette(Color.parseColor("#E9EEE4"), Color.parseColor("#1A2E1A"), Color.parseColor("#526652"), Color.parseColor("#E61A2E1A")),
-        "Midnight" to HatchPillPalette(Color.parseColor("#221258"), Color.parseColor("#EDE7FF"), Color.parseColor("#C8BDEB"), Color.parseColor("#59EDE7FF")),
-        "Ember" to HatchPillPalette(Color.parseColor("#271E1C"), Color.parseColor("#FAFAF9"), Color.parseColor("#A8A29E"), Color.parseColor("#40FFFFFF"))
+        "Paper" to HatchPillPalette(Color.WHITE, Color.BLACK, Color.parseColor("#5A5750"), Color.parseColor("#E6000000")),
+        "Blush" to HatchPillPalette(Color.WHITE, Color.parseColor("#1B1214"), Color.parseColor("#6B5257"), Color.parseColor("#E6000000")),
+        "Sky" to HatchPillPalette(Color.WHITE, Color.parseColor("#0E1A2B"), Color.parseColor("#4C5D72"), Color.parseColor("#E6000000")),
+        "Midnight" to HatchPillPalette(Color.parseColor("#221258"), Color.parseColor("#EDE7FF"), Color.parseColor("#C8BDEB"), Color.parseColor("#47EDE7FF")),
+        "Ember" to HatchPillPalette(Color.parseColor("#271E1C"), Color.parseColor("#FAF4EC"), Color.parseColor("#C4B3A6"), Color.parseColor("#33FFFFFF")),
+        "Moss" to HatchPillPalette(Color.parseColor("#14251A"), Color.parseColor("#E8F5EC"), Color.parseColor("#A9C4B4"), Color.parseColor("#33FFFFFF")),
     )
     private var hatchPillPalette: HatchPillPalette? = hatchPillPalettes[userPreferences.homepageZineTheme]
 
@@ -331,6 +351,10 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
     private var hatchPillTintAnimator: ValueAnimator? = null
     private val hatchPillTintEvaluator = ArgbEvaluator()
     private val hatchPillTintAnimMs: Long = 250
+
+    // Homepage immersive mode (full-screen pack editor): the page told us over the
+    // console.debug channel that the native tool bar must stay hidden while it is up.
+    private var iHomepageImmersive = false
     private lateinit var buttonSessions: ImageButton
 
     // State for the "Hide tool bar after" timeout (0 = disabled). The countdown starts when the
@@ -460,6 +484,22 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
             WindowInsetsCompat.CONSUMED
         }
 
+        // On some ROMs (e.g. Android 16 OxygenOS, edge-to-edge) the insets listener is
+        // not re-dispatched when the IME shows, leaving the layout under the keyboard.
+        // Watch the root insets on every layout pass and re-apply when the IME state
+        // changes; cheap (no allocation when nothing changed). Removed in onDestroy.
+        iImeLayoutListener = ViewTreeObserver.OnGlobalLayoutListener {
+            val ime = ViewCompat.getRootWindowInsets(iBinding.root)
+                ?.getInsets(WindowInsetsCompat.Type.ime())?.bottom ?: 0
+            if (ime != iLastImeHeight) {
+                iLastImeHeight = ime
+                ViewCompat.getRootWindowInsets(iBinding.root)?.let {
+                    applyWindowInsets(iBinding.root, it)
+                }
+            }
+        }
+        iBinding.root.viewTreeObserver.addOnGlobalLayoutListener(iImeLayoutListener)
+
         iTabViewContainerBack = iBinding.tabViewContainerOne
         iTabViewContainerFront = iBinding.tabViewContainerTwo
 
@@ -525,6 +565,21 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
         // Setup our presenter
         tabsManager.iWebBrowser = this
         tabsManager.closedTabs = RecentTabsModel()
+
+        // Swipe between tabs: the WebView hands horizontal flings to the activity,
+        // which walks to the neighbour tab in tab-list order. See onWebViewSwipeToSwitchTab.
+        iWebViewSwipeDetector = GestureDetectorCompat(this, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onFling(event1: MotionEvent?, event2: MotionEvent, velocityX: Float, velocityY: Float): Boolean {
+                if (event1 == null || event2 == null) return false
+                val dX = abs(event1.x - event2.x)
+                val dY = abs(event1.y - event2.y)
+                // Direction gate like the tool bar detector: mostly horizontal
+                if (dX < kMinSwipeDistance || dY > kMaxSwipeDistance) return false
+                // Honour the user's tab-change animation duration so the slide feels consistent
+                if (userPreferences.onTabChangeAnimationDuration <= 0) return false
+                return onWebViewSwipeToSwitchTab(swipeLeft = velocityX < 0)
+            }
+        })
 
 
         initialize(savedInstanceState)
@@ -736,6 +791,10 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
 
     // Set whenever a menu was just closed
     private var iJustClosedMenu = false
+
+    /** IME insets watcher (see onCreate); kept so onDestroy can remove it. */
+    private var iImeLayoutListener: ViewTreeObserver.OnGlobalLayoutListener? = null
+    private var iLastImeHeight = -1
 
     /**
      * Used to avoid processing back commands when we just closed a menu.
@@ -1182,6 +1241,36 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
     val kMaxSwipeTime = 800
 
     /**
+     * Address field focus cross-fade, in ms. Restrained on purpose: the field only shifts
+     * its fill and ring, and the transition has to finish before the keyboard's own
+     * animation so the two read as one gesture rather than two competing ones.
+     */
+    private val kAddressFocusFadeInMs = 180
+    private val kAddressFocusFadeOutMs = 160
+
+    /**
+     * Reload/stop morph timings. Two halves of [kReloadMorphHalfMs] make the full turn
+     * ~200 ms, and the visibility fade is a touch shorter so an appearing button has
+     * settled by the time its icon finishes turning.
+     */
+    private val kReloadMorphHalfMs = 100L
+    private val kReloadVisibilityMs = 160L
+
+    /** Bar control show/hide fade, and the clear control's reveal. */
+    private val kBarControlMs = 180L
+    private val kSearchClearMs = 160L
+    private val kSearchClearFromScale = 0.7f
+
+    /** Drawable currently on the reload button; 0 until the first update paints it. */
+    private var iReloadIconRes = 0
+
+    /** Last requested visibility per bar control, so a fade can settle on the newest intent. */
+    private val iBarControlWanted = HashMap<View, Boolean>()
+
+    /** (surface, ink) the address field's background was last built for, or null if never. */
+    private var iAddressFieldPalette: Pair<Int, Int>? = null
+
+    /**
      *
      */
     private fun createToolbar() {
@@ -1250,6 +1339,58 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
             }
             false
         }
+    }
+
+    // Tab swipe: gesture detector fed from each tab's TouchListener (see WebPageTab).
+    private var iWebViewSwipeDetector: GestureDetectorCompat? = null
+    /** True while a tab change triggered by a swipe animation is settling. */
+    @Volatile
+    private var iTabSwipeInProgress = false
+
+    /**
+     * Called from [WebPageTab] when the user flings horizontally on page content.
+     * Walks one tab right (swipe left) or left (swipe right) in tab-list order.
+     * 
+     * @return true if the fling was consumed as a tab switch.
+     */
+    fun onWebViewSwipeToSwitchTab(swipeLeft: Boolean): Boolean {
+        // One gesture at a time, same guard as the easy tab switcher session
+        if (iTabSwipeInProgress || tabSwitchInProgress()) return false
+        // Never swipe while an HTML5 fullscreen custom view is showing — the page owns the screen
+        if (customView != null) return false
+        // Don't fight a tab animation already in flight
+        if (iTabAnimator != null) return false
+        // Don't switch tabs while the user is editing the address field
+        if (searchView.hasFocus()) return false
+        // Don't swipe while the search overlay (find in page style) is up
+        if (iSearchOverlay?.isShowing == true) return false
+        val current = tabsManager.currentTab ?: return false
+        val index = tabsManager.indexOfTab(current)
+        if (index < 0) return false
+        val target = when {
+            swipeLeft && index < tabsManager.size() - 1 -> index + 1
+            !swipeLeft && index > 0 -> index - 1
+            else -> return false
+        }
+        iTabSwipeInProgress = true
+        mainHandler.post {
+            iTabSwipeInProgress = false
+            tabsManager.switchToTab(target)?.let {
+                // Slide animation direction: swipe left -> next tab slides in from the right,
+                // swipe right -> previous tab slides in from the left (setTabView's aGoingBack flags).
+                tabsManager.onTabChangedForSwipe(it, swipeLeft)
+            }
+        }
+        return true
+    }
+
+    /**
+     * Feed a touch event from a tab's WebView into our swipe detector.
+     * Called on the UI thread from [WebPageTab]'s TouchListener after the page
+     * had its chance to handle the event (listener returns false there as before).
+     */
+    fun dispatchWebViewSwipeEvent(event: MotionEvent): Boolean {
+        return iWebViewSwipeDetector?.onTouchEvent(event) ?: false
     }
 
     /**
@@ -1409,8 +1550,63 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
             initializeSearchSuggestions(this)
         }
 
-        // initialize search background color
-        setSearchBarColors(primaryColor)
+        // Full-screen search overlay. It replaces the address bar's suggestion popup:
+        // it shows on edit start and presents everything ABOVE the address pill —
+        // grouped results, the engine chips row and the empty state. The overlay has
+        // NO field of its own: the address pill in the floating toolbar stays at the
+        // bottom of the screen, directly above the keyboard, and remains the only
+        // search field; the activity feeds its text in.
+        iSearchOverlay = SearchOverlayController(
+            host = iBinding.root as ViewGroup,
+            toolbar = iBinding.toolbarInclude.root,
+            engineIcon = iBindingToolbarContent.addressBarInclude.searchEngineIcon,
+            isIncognito = isIncognito(),
+            onNavigate = { value, engine ->
+                searchView.isSuggestionPopupSuppressed = false
+                searchTheWeb(value, engine)
+            },
+            onFill = { value ->
+                // ↖ fill / Edit: put the text into the field without opening it.
+                searchView.setText(value)
+                searchView.setSelection(value.length)
+            },
+            onDismiss = { cancelSearchOverlay() },
+            onEnginePicked = {
+                // Typed suggestions follow the picked engine (per-engine suggestion
+                // support); re-resolve the toolbar's suggestions repository now.
+                suggestionsAdapter?.refreshPreferences()
+                // Also refresh the cached search URL used by the IME "go"/Enter path
+                // (searchTheWeb without an explicit engine). Without this, changing
+                // the chip and pressing Enter kept using the previous engine.
+                searchText = searchEngineProvider.provideSearchEngine().queryUrl
+            }
+        )
+
+        // Cancel closes the search screen and shows the normal bar again.
+        iBindingToolbarContent.searchCancel.setOnClickListener { cancelSearchOverlay() }
+        // ✕ clears the field while the search screen is open.
+        iBindingToolbarContent.addressBarInclude.searchClear.setOnClickListener { searchView.setText("") }
+        // A session restored after a kill can carry saved view state from when the
+        // search screen was up; put the bar back into its normal shape.
+        setSearchModeChrome(false)
+
+        // The overlay has no field of its own, so push the address field's text into
+        // it as the user types to keep the result list in sync.
+        searchView.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: android.text.Editable?) {
+                iSearchOverlay?.setQuery(s?.toString().orEmpty())
+                // The ✕ clear button shows only while searching with text in the field.
+                if (iSearchOverlay?.isShowing == true) {
+                    setSearchClearVisible(s?.isNotEmpty() == true)
+                }
+            }
+        })
+
+        // Paint the bar's chrome up front (surface, hairline, ink and the address field's
+        // two states) so the bar is never shown in its bare XML default state.
+        applyHatchPillChrome()
 
         // Wierd stuff?
         var intent: Intent? = if (savedInstanceState == null) {
@@ -1637,6 +1833,13 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
             //iBinding.leftDrawer.isVisible = true
             //iBinding.rightDrawer.isVisible = true
         }
+
+        // The search screen hides the tab count and the bolt. This method also runs
+        // on configuration changes (the keyboard opening is one), so re-apply the
+        // search chrome or those buttons pop back while the search screen is open.
+        if (iSearchOverlay?.isShowing == true) {
+            setSearchModeChrome(true)
+        }
     }
 
     /**
@@ -1754,6 +1957,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
                             doSearchSuggestionAction(it, it.listSelection)
                         }
                     }
+                    searchView.cancelEditing()
                     tabsManager.currentTab?.requestFocus()
                     return true
                 }
@@ -1777,6 +1981,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
                     searchTheWeb(it.text.toString())
                 }
 
+                searchView.cancelEditing()
                 tabsManager.currentTab?.requestFocus()
                 return true
             }
@@ -1819,10 +2024,12 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
             showUrl()
             iBindingToolbarContent.addressBarInclude.searchSslStatus.visibility = GONE
             postEditStartGuard()
+            showSearchOverlay()
         }
 
         override fun onEditEnd() {
             // Leaving edit mode: show the label and restore the SSL icon.
+            hideSearchOverlay()
             showLabel()
             iBindingToolbarContent.addressBarInclude.searchSslStatus.updateVisibilityForContent()
         }
@@ -1848,6 +2055,187 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
         return currentView.url
     }
 
+    // ── Full-screen search overlay ────────────────────────────────────────────
+
+    /**
+     * Open the full-screen search overlay, seeded with whatever the address field is
+     * showing (the decoded URL or the page's search query, per [showUrl]). It
+     * replaces the field's suggestion popup, so that popup is suppressed for as long
+     * as the overlay is up. The tab count, bolt and reload buttons hide while it is
+     * up; Cancel and the engine circle take their place on the bar.
+     */
+    private fun showSearchOverlay() {
+        val overlay = iSearchOverlay ?: return
+        if (overlay.isShowing) return
+        searchView.isSuggestionPopupSuppressed = true
+        searchView.dismissDropDown()
+        setSearchModeChrome(true)
+        overlay.show(searchView.text.toString(), searchOverlayPage())
+    }
+
+    /** Dismiss the overlay and restore the field's own suggestion popup. */
+    private fun hideSearchOverlay() {
+        searchView.isSuggestionPopupSuppressed = false
+        iSearchOverlay?.hide()
+        setSearchModeChrome(false)
+    }
+
+    /**
+     * The bar changes while the search screen is up: Cancel replaces the tab count
+     * and the bolt, reload steps aside, and the engine circle appears (spec §2).
+     */
+    private fun setSearchModeChrome(searchMode: Boolean) {
+        with(iBindingToolbarContent) {
+            animateBarControl(searchCancel, searchMode)
+            animateBarControl(tabsButton, !searchMode)
+            animateBarControl(buttonMore, !searchMode)
+            animateBarControl(addressBarInclude.searchEngineIcon, searchMode)
+            if (searchMode) {
+                animateBarControl(buttonReload, false)
+                // ✕ shows whenever the field carries text, including the URL/query
+                // the field was seeded with on open.
+                setSearchClearVisible(searchView.text?.isNotEmpty() == true)
+            } else {
+                // Reload has its own rule (pull-to-refresh hides it unless loading):
+                // hand control back to it instead of forcing it visible.
+                updateReloadButton()
+                // The ✕ belongs to the search screen and to nothing else. Leaving it up
+                // here is what left a stray close glyph sitting in the address field while
+                // browsing — the bar kept showing a control that no longer did anything.
+                setSearchClearVisible(false)
+            }
+            // Search mode changes WHICH controls the bar shows, never the bar's chrome:
+            // the surface, hairline and ink are owned by applyHatchPillChrome() in both
+            // modes, so the bar does not lose its surface the moment the keyboard opens.
+            floatingToolbarCard.cardElevation = 0f
+        }
+    }
+
+    /**
+     * Fade a bar control in or out, and settle its definitive visibility when the fade ends.
+     *
+     * The end listener is the ONLY thing that sets GONE, and it reconciles against the latest
+     * *requested* state rather than the state captured when the fade started. That distinction
+     * matters: the reload button's visibility depends on whether the current page can scroll,
+     * which changes underneath the animation. Deciding from the captured state left the button
+     * visible-but-transparent — still reserving its 48dp in the row while drawing nothing, so
+     * the bar had a mysterious empty hole where the reload icon should be.
+     */
+    private fun fadeBarControl(view: View, visible: Boolean, duration: Long, shrinkTo: Float? = null) {
+        iBarControlWanted[view] = visible
+        // Publish the new intent BEFORE cancelling: cancelling runs the previous end listener,
+        // which must see the new state or it will collapse a control we are about to show.
+        view.animate().cancel()
+
+        if (visible) {
+            if (view.visibility != View.VISIBLE) {
+                view.alpha = 0f
+                if (shrinkTo != null) {
+                    view.scaleX = shrinkTo
+                    view.scaleY = shrinkTo
+                }
+                view.isVisible = true
+            }
+            view.animate().alpha(1f)
+                .apply { if (shrinkTo != null) scaleX(1f).scaleY(1f) }
+                .setDuration(duration)
+                .setInterpolator(DecelerateInterpolator())
+                .setListener(null)
+                .start()
+        } else {
+            view.animate().alpha(0f)
+                .apply { if (shrinkTo != null) scaleX(shrinkTo).scaleY(shrinkTo) }
+                .setDuration(duration)
+                .setInterpolator(AccelerateInterpolator())
+                .setListener(object : AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: Animator) {
+                        if (iBarControlWanted[view] == true) {
+                            // A show request landed mid-fade: finish showing, don't hide.
+                            view.alpha = 1f
+                            if (shrinkTo != null) {
+                                view.scaleX = 1f
+                                view.scaleY = 1f
+                            }
+                            view.isVisible = true
+                        } else {
+                            view.isVisible = false
+                            // Reset alpha/scale on the way out. A GONE view is neither laid
+                            // out nor drawn, so these cost nothing visually — but several
+                            // call sites flip a control straight back to VISIBLE without
+                            // going through this helper (setupPullToRefresh does exactly
+                            // that for the reload button). Leaving alpha at 0 meant those
+                            // showed an invisible button, and it also added `alpha=0.0` to
+                            // the `dumpsys activity top` view line that the device tests
+                            // parse to read the button's state.
+                            view.alpha = 1f
+                            if (shrinkTo != null) {
+                                view.scaleX = 1f
+                                view.scaleY = 1f
+                            }
+                        }
+                    }
+                })
+                .start()
+        }
+    }
+
+    /** Fade a bar control in or out (no scaling). */
+    private fun animateBarControl(view: View, visible: Boolean) =
+        fadeBarControl(view, visible, kBarControlMs)
+
+    /**
+     * Show or hide the address field's clear control. It lives inside the field, so it has
+     * to fade and shrink in place: appearing instantly shifted the URL text sideways under
+     * the user's eyes the moment they started typing.
+     */
+    private fun setSearchClearVisible(visible: Boolean) =
+        fadeBarControl(
+            iBindingToolbarContent.addressBarInclude.searchClear,
+            visible,
+            kSearchClearMs,
+            kSearchClearFromScale
+        )
+
+    /** What the overlay should know about the current page, or null when there is none. */
+    private fun searchOverlayPage(): SearchOverlayController.CurrentPage? {
+        val tab = tabsManager.currentTab ?: return null
+        val url = tab.url
+        if (url.isNullOrEmpty() || url.isSpecialUrl()) return null
+        return SearchOverlayController.CurrentPage(
+            url = url,
+            title = tab.title.orEmpty(),
+            displayText = AddressInput.displayFor(url)
+        )
+    }
+
+    /**
+     * The overlay asked to be dismissed (close button, scrim tap, cancel): put the
+     * field back into navigation mode on the page label, like a normal cancel.
+     */
+    private fun cancelSearchOverlay() {
+        searchView.isSuggestionPopupSuppressed = false
+        searchView.cancelEditing()
+    }
+
+    /**
+     * Handle BACK while the overlay is up, mirroring the address field's two-stage
+     * model: the first press only hides the keyboard, the second cancels the edition.
+     * Returns true when the press was consumed.
+     */
+    private fun handleSearchOverlayBack(): Boolean {
+        val overlay = iSearchOverlay ?: return false
+        if (!overlay.isShowing) return false
+        // Stage 1 hides the keyboard, stage 2 cancels. Use the overlay's real IME
+        // visibility: the overlay's field keeps focus once the keyboard is gone, so
+        // isAcceptingText() would stay true and swallow every further BACK.
+        if (overlay.isKeyboardVisible) {
+            overlay.hideKeyboard()
+        } else {
+            cancelSearchOverlay()
+        }
+        return true
+    }
+
     /**
      *
      */
@@ -1864,7 +2252,10 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
         val currentView = tabsManager.currentTab ?: return
         val url = currentView.url
         if (!url.isSpecialUrl()) {
-            searchView.setText(url)
+            // Show the page's own URL, percent-decoded. A search-results page used
+            // to surface its previous query here, which made opening a fresh search
+            // look pre-filled with a stale query.
+            searchView.setText(AddressInput.decodeForDisplay(url))
         }
         else {
             // Special URLs like home page and history just show search field then
@@ -1873,11 +2264,19 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
     }
 
     /**
-     * Show the toolbar label (per user settings) in the address field, even while it is focused
-     * for navigation. The URL is only shown once the edition starts.
+     * Show the address bar idle text: the site name (e.g. "anilist.co"), or the user's chosen
+     * toolbar label for special URLs (home page, history, ...). The full URL is only shown
+     * once the edition starts (see onEditStart / showUrl).
      */
     private fun showLabel() {
-        searchView.setText(getHeaderInfoText(userPreferences.toolbarLabel), false)
+        val tab = tabsManager.currentTab
+        if (tab == null || tab.url.isSpecialUrl()) {
+            // No tab or special URL: fall back to the user's configured label.
+            searchView.setText(getHeaderInfoText(userPreferences.toolbarLabel), false)
+        } else {
+            // Web page: show just the site name so the address bar stays compact.
+            searchView.setText(Utils.getDisplayDomainName(tab.url), false)
+        }
     }
 
     /**
@@ -1890,16 +2289,194 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
         // 400 ms clears two problems in one shot:
         //   touch — super.onTouchEvent places the cursor at the tap point; we run after it.
         //   TV    — the leanback IME fires onShown at ~288 ms and can wipe the URL; we run after it.
-        mainHandler.postDelayed({
-            if (searchView.isEditing) {
-                if (searchView.text.isNullOrEmpty()) {
-                    val url = tabsManager.currentTab?.url ?: return@postDelayed
-                    if (!url.isSpecialUrl()) showUrl()
+        mainHandler.postDelayed({                if (searchView.isEditing) {
+                    if (searchView.text.isNullOrEmpty()) {
+                        val url = tabsManager.currentTab?.url ?: return@postDelayed
+                        if (!url.isSpecialUrl()) showUrl()
+                    }
+                    searchView.selectAll()
+                    // Select everything but keep the cursor at the START, so the URL
+                    // shows from its beginning and typing replaces it (spec §3).
+                    searchView.text?.let { searchView.setSelection(it.length, 0) }
                 }
-                searchView.selectAll()
-            }
             searchView.isEditGuarded = false
         }, 400)
+    }
+
+    // ── Download progress pill (Hatch design) ──────────────────────────────────
+    // While a file is downloading, a small mint pill sits at the end of the address
+    // bar showing live progress ("42%", or the filename when the size is unknown).
+    // Tapping it opens the downloads list. DownloadManager has no progress callback,
+    // so a 400 ms ticker polls its status; the pill retires on completion, failure
+    // or removal (see hideDownloadProgressForId). Multiple concurrent downloads
+    // share the pill (latest wins), mirroring DownloadHandler's single iDownloadId.
+
+    private val iSystemDownloadManager by lazy {
+        getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+    }
+
+    /** Download id currently shown in the pill, -1 when hidden. */
+    private var iDownloadProgressId: Long = -1
+
+    /** Short label shown when the total size is unknown. */
+    private var iDownloadProgressLabel: String = ""
+
+    private var iDownloadProgressTicker: Runnable? = null
+
+    /**
+     * Start showing download progress for [aId] in the address bar.
+     * Called from [apex.browser.download.DownloadHandler] once a download is enqueued.
+     */
+    fun showDownloadProgressForId(aId: Long, aFilename: String) {
+        if (aId <= 0) {
+            return
+        }
+        iDownloadProgressId = aId
+        // Keep the pill small: truncate long names.
+        iDownloadProgressLabel = if (aFilename.length > 14) aFilename.take(11) + "…" else aFilename
+        iBindingToolbarContent.addressBarInclude.downloadProgressPill.let { pill ->
+            pill.text = iDownloadProgressLabel
+            pill.visibility = View.VISIBLE
+            pill.setOnClickListener { openDownloads() }
+        }
+        // Dynamic notification: same id the completion/failed notification uses, so the
+        // progress panel is replaced in place when the download settles.
+        iNotifiedProgressPercent = -1
+        postDownloadProgressNotification(true, 0)
+        startDownloadProgressTicker()
+    }
+
+    /**
+     * Retire the pill when the download identified by [aId] finished (success or
+     * failure). No-op for any other id so unrelated completions don't hide a live one.
+     */
+    fun hideDownloadProgressForId(aId: Long) {
+        if (aId != iDownloadProgressId) {
+            return
+        }
+        stopDownloadProgressTicker()
+        iDownloadProgressId = -1
+        iBindingToolbarContent.addressBarInclude.downloadProgressPill.visibility = View.GONE
+        // Completion (or failure) broadcasts post the final notification with the same id,
+        // replacing this ongoing progress one in place. Just reset our throttle.
+        iNotifiedProgressPercent = -1
+    }
+
+    private fun startDownloadProgressTicker() {
+        if (iDownloadProgressTicker != null) {
+            return
+        }
+        val ticker = object : Runnable {
+            override fun run() {
+                val id = iDownloadProgressId
+                if (id < 0) {
+                    iDownloadProgressTicker = null
+                    return
+                }
+                updateDownloadProgressPill(id)
+                if (iDownloadProgressId == id) {
+                    mainHandler.postDelayed(this, 400)
+                } else {
+                    iDownloadProgressTicker = null
+                }
+            }
+        }
+        iDownloadProgressTicker = ticker
+        mainHandler.postDelayed(ticker, 400)
+    }
+
+    private fun stopDownloadProgressTicker() {
+        iDownloadProgressTicker?.let { mainHandler.removeCallbacks(it) }
+        iDownloadProgressTicker = null
+    }
+
+    /**
+     * Poll DownloadManager for our download's status and reflect it in BOTH the dynamic
+     * notification and the pill: a percentage when the total size is known, the filename
+     * otherwise. Hides the pill when the download completes, fails or is no longer tracked.
+     */
+    private fun updateDownloadProgressPill(aId: Long) {
+        val pill = iBindingToolbarContent.addressBarInclude.downloadProgressPill
+        val query = DownloadManager.Query().setFilterById(aId)
+        iSystemDownloadManager.query(query).use { cursor ->
+            if (!cursor.moveToFirst()) {
+                hideDownloadProgressForId(aId)
+                return
+            }
+            when (cursor.getInt(cursor.getColumnIndex(DownloadManager.COLUMN_STATUS))) {
+                DownloadManager.STATUS_SUCCESSFUL, DownloadManager.STATUS_FAILED ->
+                    hideDownloadProgressForId(aId)
+                DownloadManager.STATUS_PENDING, DownloadManager.STATUS_PAUSED -> {
+                    pill.text = iDownloadProgressLabel
+                    // Waiting on connectivity/storage: keep the notification indeterminate.
+                    postDownloadProgressNotification(true, 0)
+                }
+                DownloadManager.STATUS_RUNNING -> {
+                    val total = cursor.getLong(cursor.getColumnIndex(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
+                    val done = cursor.getLong(cursor.getColumnIndex(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
+                    if (total > 0) {
+                        val percent = (done * 100 / total).toInt()
+                        pill.text = "$percent%"
+                        postDownloadProgressNotification(false, percent)
+                    } else {
+                        // Unknown total size: indeterminate phase until the server reports it.
+                        pill.text = iDownloadProgressLabel
+                        postDownloadProgressNotification(true, 0)
+                    }
+                }
+            }
+        }
+    }
+
+    /** Last percent we posted to the notification; -1 when nothing posted (throttle). */
+    private var iNotifiedProgressPercent = -1
+
+    /**
+     * Update the in-place download progress notification. Ongoing, silent (no re-alert on
+     * update), mint accent, progress category. Indeterminate while the total size is unknown
+     * or the transfer is waiting, a determinate bar once bytes flow. The throttle keeps us
+     * from reposting an identical state every 400 ms tick.
+     */
+    private fun postDownloadProgressNotification(aIndeterminate: Boolean, aPercent: Int) {
+        if (!aIndeterminate && aPercent == iNotifiedProgressPercent) {
+            return
+        }
+        iNotifiedProgressPercent = if (aIndeterminate) -1 else aPercent
+        val contentText = if (aIndeterminate) iDownloadProgressLabel else "$aPercent%"
+        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            PendingIntent.FLAG_IMMUTABLE
+        } else {
+            PendingIntent.FLAG_UPDATE_CURRENT
+        }
+        val downloadsIntent = Utils.getIntentForDownloads(this, userPreferences.downloadDirectory)
+        val pendingIntent = try {
+            PendingIntent.getActivity(this, 0, downloadsIntent, flags)
+        } catch (ex: Exception) {
+            Timber.w(ex, "Download progress notification intent")
+            null
+        }
+        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
+            // Brand bolt on the app's dark panel tint reads right on every API level.
+            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setContentTitle(getString(R.string.download_pending))
+            .setContentText(contentText)
+            .setProgress(100, aPercent, aIndeterminate)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setSilent(true)
+            // Unified notification design: launcher monochrome + hatch mint accent.
+            .setColor(ContextCompat.getColor(this, R.color.md_theme_dark_primary))
+            .setCategory(NotificationCompat.CATEGORY_PROGRESS)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setContentIntent(pendingIntent)
+            .setAutoCancel(false)
+            .build()
+        try {
+            NotificationManagerCompat.from(this).notify(0, notification)
+        } catch (ex: SecurityException) {
+            // Notification permission revoked mid-download: the pill keeps working.
+            Timber.w(ex, "Download progress notification")
+        }
     }
 
     var drawerOpened : Boolean = false
@@ -2166,18 +2743,17 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
      *
      */
     private fun setupToolBar() {
-        // Check if our tool bar is long enough to display extra buttons
-        val threshold = (iBindingToolbarContent.buttonActionBack.width?:3840)*10
-        // If our tool bar is longer than 10 action buttons then we show extra buttons
-        (iBinding.toolbarInclude.toolbar.width>threshold).let{
-            iBindingToolbarContent.buttonActionBack.isVisible = it
-            iBindingToolbarContent.buttonActionForward.isVisible = it
-            // Hide tab bar action buttons if no room for them
-            if (tabsView is TabsDesktopView) {
-                (tabsView as TabsDesktopView).iBinding.actionButtons.isVisible = it
-            }
+        // The floating pill toolbar (toolbar_content.xml) has no room for back/forward
+        // buttons: those views are DataBinding-compat stubs and must stay hidden.
+        // (They were originally re-shown here when the toolbar was wide enough, but a
+        // 0x0 visible ImageButton still draws its icon bleeding outside its bounds —
+        // the stray arrow artifacts behind the bolt button and before the page title.)
+        iBindingToolbarContent.buttonActionBack.isVisible = false
+        iBindingToolbarContent.buttonActionForward.isVisible = false
+        // Hide tab bar action buttons if no room for them
+        if (tabsView is TabsDesktopView) {
+            (tabsView as TabsDesktopView).iBinding.actionButtons.isVisible = false
         }
-
     }
 
     private fun initializePreferences() {
@@ -2203,12 +2779,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
-        if (keyCode == KeyEvent.KEYCODE_ENTER) {
-            if (searchView.hasFocus() == true) {
-                searchView.let { searchTheWeb(it.text.toString()) }
-            }
-        }
-        else if (keyCode == KeyEvent.KEYCODE_BACK) {
+        if (keyCode == KeyEvent.KEYCODE_BACK) {
             keyDownStartTime = System.currentTimeMillis()
             mainHandler.postDelayed(longPressBackRunnable, ViewConfiguration.getLongPressTimeout().toLong())
         }
@@ -2779,8 +3350,6 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
             }
             R.id.action_settings -> {
                 startActivity(Intent(this, SettingsActivity::class.java))
-                // Was there just for testing it
-                //onMaxTabReached()
                 return true
             }
             R.id.action_history -> {
@@ -2981,13 +3550,72 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
     }
 
     /**
+     * Drive the reload/stop button from the current tab's real loading state.
      *
+     * The glyph morphs rather than snapping (see [animateReloadIcon]), and the button fades
+     * rather than popping. With pull-to-refresh on, an idle scrollable page hides this
+     * button and the address field takes the freed width; a hard visibility flip made that
+     * reflow read as the bar glitching.
      */
     private fun updateReloadButton() {
-        // Don't show reload button if pull-to-refresh is enabled and once we are not loading
-        iBindingToolbarContent.buttonReload.isVisible = !iTabViewContainerFront.isEnabled || isLoading()
-        iBindingToolbarContent.buttonReload.setImageResource(if (isLoading()) R.drawable.ic_action_delete else R.drawable.ic_action_refresh);
+        val button = iBindingToolbarContent.buttonReload
+        val loading = isLoading()
+        val shouldShow = !iTabViewContainerFront.isEnabled || loading
+
+        // The icon always tracks the real state, whatever the visibility ends up being.
+        animateReloadIcon(if (loading) R.drawable.ic_action_delete else R.drawable.ic_action_refresh)
+
+        // fadeBarControl keeps the shared bookkeeping and settles visibility from the latest
+        // request, so a page whose scrollability flips mid-fade cannot strand the button at
+        // alpha 0 while it still holds its slot in the row.
+        fadeBarControl(button, shouldShow, kReloadVisibilityMs)
     }
+
+    /**
+     * Morph the reload/stop glyph: a quarter turn away from the viewer, the icon swap hidden
+     * at 90 degrees, then a quarter turn back. Only the drawable changes, so the button's hit
+     * area, ripple and colour filter are untouched, and the two halves total ~200 ms — a
+     * state change the user reads as one motion.
+     *
+     * The previous attempt at this used a legacy [android.view.animation.Animation] and was
+     * abandoned because the button became unresponsive. A view Animation keeps driving the
+     * view's transform while the surrounding LinearLayout runs its own layout-change
+     * animations, and the two fight. ViewPropertyAnimator is driven by the render thread, is
+     * cancelled and restarted safely, and never intercepts touch dispatch.
+     */
+    private fun animateReloadIcon(@DrawableRes target: Int) {
+        val button = iBindingToolbarContent.buttonReload
+        if (iReloadIconRes == target) return
+        // First paint, or the system has animations off: nothing to morph from, just set it.
+        val first = iReloadIconRes == 0
+        iReloadIconRes = target
+        if (first || !animationsEnabled()) {
+            button.animate().cancel()
+            button.rotationY = 0f
+            button.setImageResource(target)
+            return
+        }
+
+        button.animate().cancel()
+        button.animate()
+            .rotationY(90f)
+            .setDuration(kReloadMorphHalfMs)
+            .setInterpolator(AccelerateInterpolator())
+            .withEndAction {
+                button.setImageResource(target)
+                button.rotationY = -90f
+                button.animate()
+                    .rotationY(0f)
+                    .setDuration(kReloadMorphHalfMs)
+                    .setInterpolator(DecelerateInterpolator())
+                    .start()
+            }
+            .start()
+    }
+
+    /** Whether the system's animator duration scale allows animations at all. */
+    private fun animationsEnabled(): Boolean =
+        Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) != 0f
 
     /**
      * Reset our tab bar if needed.
@@ -3097,6 +3725,16 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
     }
 
     /**
+     * Called when a standalone bottom sheet (e.g. the link long-press menu shown by
+     * [apex.browser.dialog.LightningDialogBuilder.showLinkMenuSheet]) is dismissed.
+     * A sheet steals window focus, which suspends the cursor; its own dismissal is the
+     * reliable "closed" signal. Mirrors the iBottomSheet.observers hook in onCreate.
+     */
+    fun onSheetDismissed() {
+        if (::iCursorController.isInitialized) iCursorController.resumeCursor()
+    }
+
+    /**
      *
      */
     override fun onPageStarted(aTab: WebPageTab) {
@@ -3161,10 +3799,16 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
         intent?.let {
             // Make sure we don't go recursive by clearing our intent before calling doOnNewIntent
             intent = null
+            // Check for fullscreen shortcut flag before the intent reference is lost
+            val isFullscreenShortcut = it.getBooleanExtra(apex.browser.utils.Utils.EXTRA_FULLSCREEN_SHORTCUT, false)
             // Without post the intent tab was still opened below the current tab on start-up and the recycler list view was showing two current tabs
             // It would work fine without delay but adding the delay makes sure user gets a glimpse at the tab animation
             mainHandler.postDelayed( {
                 doOnNewIntent(it, isIncognito())
+                // Enter app mode if launched from a home-screen shortcut
+                if (isFullscreenShortcut) {
+                    mainHandler.postDelayed({ enterAppMode() }, 300)
+                }
             // Even with half second extra delay animation would not trigger on HONOR Magic V2 so we settled for 1 second
             // Largish delay is fine here as this is only the edge case where a tab is opened from external app while Fulguris is not running
             }, if (userPreferences.onTabChangeShowAnimation) userPreferences.onTabChangeAnimationDuration.toLong()+1000 else 0)
@@ -3751,8 +4395,28 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
 
     protected fun handleNewIntent(aIntent: Intent) {
         doOnNewIntent(aIntent)
+        // If this intent was fired from a home-screen shortcut, enter app mode
+        if (aIntent.getBooleanExtra(apex.browser.utils.Utils.EXTRA_FULLSCREEN_SHORTCUT, false)) {
+            // Short delay so the tab/webview is ready before we collapse the chrome
+            mainHandler.postDelayed({ enterAppMode() }, 300)
+        }
     }
 
+    /**
+     * Enter standalone "app mode": hides the toolbar and status bar so the
+     * web page fills the entire screen, like a native app.  Used when
+     * launching a URL from a pinned home-screen shortcut.
+     *
+     * The user can press Back to navigate and eventually exit, and the
+     * existing swipe / scroll re-show logic will bring the toolbar back
+     * when needed.
+     */
+    fun enterAppMode() {
+        isFullScreen = true
+        doHideToolBar()
+        setFullscreen(enabled = true, immersive = false)
+        currentTabView?.requestFocus()
+    }
 
     protected fun performExitCleanUp() {
         exitCleanup.cleanUp(tabsManager.currentTab?.webView, this)
@@ -3936,6 +4600,12 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
             return
         }
 
+        // The full-screen search overlay owns the first two BACK presses while it is
+        // up (hide keyboard, then cancel) — the same two-stage model as the field.
+        if (handleSearchOverlayBack()) {
+            return
+        }
+
         if (showingTabs()) {
             closePanelTabs()
         } else if (showingBookmarks()) {
@@ -3996,6 +4666,18 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
     override fun onDestroy() {
         Timber.d("onDestroy")
 
+        // Detach the search overlay: cancel its pending suggestion/favicon requests
+        // and drop the view so the activity's tree can be collected.
+        searchView.isSuggestionPopupSuppressed = false
+        iSearchOverlay?.release()
+        iSearchOverlay = null
+
+        // Remove our IME watcher so it never outlives this view tree.
+        iImeLayoutListener?.let { listener ->
+            iBinding.root.viewTreeObserver.removeOnGlobalLayoutListener(listener)
+            iImeLayoutListener = null
+        }
+
         // Break cycling references that would trip GC
         // Must be needed since View holds a reference to this as a context
         // Though I'm pretty sure this activity is locked in some other ways, probably a lost cause at this stage...
@@ -4004,6 +4686,9 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
         queue.cancelAll(TAG)
 
         incognitoNotification?.hide()
+
+        // Stop the download progress poller before nuking all pending messages.
+        stopDownloadProgressTicker()
 
         mainHandler.removeCallbacksAndMessages(null)
 
@@ -4145,14 +4830,40 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
      * searches the web for the query fixing any and all problems with the input
      * checks if it is a search, url, etc.
      */
-    private fun searchTheWeb(query: String) {
+    private fun searchTheWeb(query: String, engine: BaseSearchEngine? = null) {
         val currentTab = tabsManager.currentTab
         if (query.isEmpty()) {
             return
         }
-        val searchUrl = "$searchText$QUERY_PLACE_HOLDER"
 
-        val (url, isSearch) = smartUrlFilter(query.trim(), true, searchUrl)
+        // The text is still the current page URL (the field was seeded with it and
+        // never edited): reload instead of searching the URL as text (spec §4).
+        val trimmed = query.trim()
+        val currentUrl = currentUrl()
+        // Only an implicit search (nothing explicitly picked) may fall back to a
+        // reload. An explicitly picked engine means the user just changed it and
+        // expects the query to run on it — otherwise changing the engine looked like
+        // it did nothing and kept using the previous site.
+        if (engine == null && currentTab != null && !currentUrl.isSpecialUrl() &&
+            (trimmed == currentUrl || trimmed == AddressInput.displayFor(currentUrl))
+        ) {
+            hideSearchOverlay()
+            currentTab.reload()
+            return
+        }
+
+        // Navigating always tears the search overlay down, whoever triggered it
+        // (the overlay's own field, the toolbar field, a menu action, an intent).
+        hideSearchOverlay()
+        val searchUrl = "${engine?.queryUrl ?: searchText}$QUERY_PLACE_HOLDER"
+
+        val (url, isSearch) = smartUrlFilter(trimmed, true, searchUrl)
+
+        // Only real queries go into recent searches — never URLs and never a
+        // stealth/incognito session (spec §8).
+        if (isSearch && !isIncognito()) {
+            recentSearches.add(trimmed)
+        }
 
         // JavaScript URLs should always execute in current tab, not open in new tab
         val isJavaScript = url.startsWith("javascript:", ignoreCase = true)
@@ -4219,9 +4930,16 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
     private fun applyHatchPillChrome() {
         val palette = hatchPillPalette
         val blend = hatchPillBlend
+        val themePalette = pillPaletteFromTheme()
         val ink = (blend?.get(1) as? Int)
             ?: palette?.ink
-            ?: ContextCompat.getColor(this, R.color.hatch_ink)
+            ?: themePalette.ink
+        val surface = (blend?.get(0) as? Int)
+            ?: palette?.surface
+            ?: themePalette.surface
+        val border = (blend?.get(2) as? Int)
+            ?: palette?.border
+            ?: themePalette.border
         // The cream circle chips keep BLACK ink in every theme (design element, like the
         // mock) — themed ink is light on dark zines and would wash out on cream.
         val circleInk = ContextCompat.getColor(this, R.color.hatch_ink)
@@ -4231,18 +4949,21 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
             // theme's muted tone; when idle use the palette's own muted color.
             (blend?.get(1) as? Int)?.let { live -> (live and 0x00FFFFFF) or 0x88000000.toInt() }
                 ?: palette?.inkMuted
-                ?: ContextCompat.getColor(this, R.color.hatch_text_muted)
+                ?: themePalette.inkMuted
         )
-        iBindingToolbarContent.floatingToolbarCard.setCardBackgroundColor(
-            (blend?.get(0) as? Int)
-                ?: palette?.surface
-                ?: ContextCompat.getColor(this, R.color.hatch_paper)
-        )
-        iBindingToolbarContent.floatingToolbarCard.setStrokeColor(
-            (blend?.get(2) as? Int)
-                ?: palette?.border
-                ?: ContextCompat.getColor(this, R.color.hatch_ink)
-        )
+        // The bar is a real surface again — never transparent. Themed ink over whatever
+        // page happened to be behind the bar was unreadable the moment that page was
+        // light (the URL is themed from the zine palette, the page is not), and a bare
+        // row of floating glyphs never read as a designed object either. Surface, hairline
+        // and ink all come from the same palette, so contrast is guaranteed by construction.
+        iBindingToolbarContent.floatingToolbarCard.setCardBackgroundColor(surface)
+        iBindingToolbarContent.floatingToolbarCard.strokeWidth =
+            resources.getDimensionPixelSize(R.dimen.settings_stroke_width)
+        iBindingToolbarContent.floatingToolbarCard.setStrokeColor(border)
+        // The address field sits on that surface and follows the same palette, so the
+        // focused and unfocused field states stay on-theme in all four app themes and in
+        // every zine. Building it here keeps one source of truth for the bar's colours.
+        applyAddressFieldChrome(surface, ink)
         // Change tab counter color (cream circle: black ink always)
         iBindingToolbarContent.tabsButton.apply {
             textColor = circleInk
@@ -4257,6 +4978,20 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
         // Toolbar buttons: bolt sits in a cream circle (black ink), reload on the pill surface (themed ink)
         iBindingToolbarContent.buttonMore.setColorFilter(circleInk)
         iBindingToolbarContent.buttonReload.setColorFilter(ink)
+        // Controls that sit directly ON the pill (rather than on a cream chip) must take the
+        // palette ink. They used to be pinned to the fixed hatch_ink, which is only correct
+        // on a light pill: on a dark zine pill "Cancel" and the clear glyph were rendered
+        // near-black on near-black — the same contrast failure the URL text had.
+        iBindingToolbarContent.searchCancel.setTextColor(ink)
+        iBindingToolbarContent.addressBarInclude.searchClear.setColorFilter(ink)
+
+        // Press feedback: the one helper, applied to every control on the bar so
+        // they all answer a touch identically. It layers on top of each view's own
+        // ripple and is skipped entirely when the system disables animations.
+        iBindingToolbarContent.tabsButton.pressScale()
+        iBindingToolbarContent.buttonMore.pressScale()
+        iBindingToolbarContent.buttonReload.pressScale()
+        iBindingToolbarContent.searchCancel.pressScale()
     }
 
     /**
@@ -4432,25 +5167,21 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
             }
         }
 
-        // No animation for now
-        // Toolbar background color
-        iBinding.toolbarInclude.toolbarLayout.setBackgroundColor(color)
-        iBinding.toolbarInclude.progressView.mProgressColor = color
-        // Search text field color
-        setSearchBarColors(color)
+        // The toolbar wrapper keeps NO background. Painting it put an opaque band behind
+        // and beside the floating pill, which defeated the whole point of the bar floating
+        // over the page — the pill card owns the bar's surface (see applyHatchPillChrome).
+        //
+        // The load line is the bar's own accent, not a page colour: it sits on the pill's
+        // top edge, so it has to contrast with the pill, and it must not change shade every
+        // time a site reports a different theme colour.
+        iBinding.toolbarInclude.progressView.mProgressColor =
+            ThemeUtils.getColor(this, R.attr.settingsTileIcon).takeIf { it != 0 }
+                ?: ContextCompat.getColor(this, R.color.tab_primary)
+        iBinding.toolbarInclude.progressView.setBackgroundColor(Color.TRANSPARENT)
 
-        // Progress bar background color
-        DrawableUtils.mixColor(0.5f, color, Color.WHITE).let {
-            // Set progress bar background color making sure it isn't too bright
-            // That's notably making it more visible on lequipe.fr and bbc.com/sport
-            // We hope this is going to work with most white themed website too
-            if (ColorUtils.calculateLuminance(it)>0.75) {
-                iBinding.toolbarInclude.progressView.setBackgroundColor(Color.BLACK)
-            }
-            else {
-                iBinding.toolbarInclude.progressView.setBackgroundColor(it)
-            }
-        }
+        // The address field's colours are owned by applyHatchPillChrome() above. They must
+        // follow the bar's palette; deriving them from the page's theme colour is what made
+        // the field fade into the background on sites with an extreme theme colour.
 
         // Then the color of the status bar itself
         setStatusBarColor(color, currentToolBarTextColor == Color.BLACK)
@@ -4534,17 +5265,77 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
 
 
     /**
-     * Set our search bar color for focused and non focused state
+     * Pill palette derived from the app theme, used whenever no homepage zine theme is
+     * known (an unknown theme name, or a session that never reported one).
+     *
+     * This replaced a hardcoded white-paper fallback — the exact "hardcoded colour that
+     * breaks dark mode" case. Dark and Black now get the graphite card surface with light
+     * ink, Light and White the card surface with dark ink, so the bar is intentional in
+     * every theme even before any zine is known.
      */
-    private fun setSearchBarColors(aColor: Int) {
-        val bg = iBindingToolbarContent.addressBarInclude.root.background
-            ?: (iBindingToolbarContent.addressBarInclude.root.parent as? View)?.background
-        (bg as? StateListDrawable)?.apply {
-            // Order may matter depending of states declared in our background drawable
-            // See: [R.drawable.card_bg_elevate]
-            drawableForState(android.R.attr.state_focused).tint(ThemeUtils.getSearchBarFocusedColor(aColor))
-            drawableForState(android.R.attr.state_enabled).tint(ThemeUtils.getSearchBarColor(aColor))
+    private fun pillPaletteFromTheme(): HatchPillPalette = HatchPillPalette(
+        surface = ThemeUtils.getColor(this, R.attr.settingsCard),
+        ink = ThemeUtils.getColor(this, R.attr.settingsTitleColor),
+        inkMuted = ThemeUtils.getColor(this, R.attr.settingsSummaryColor),
+        border = ThemeUtils.getColor(this, R.attr.settingsStroke)
+    )
+
+    /**
+     * The address field's surface: two states on the pill's own palette, cross-faded by the
+     * StateListDrawable's enter/exit durations.
+     *
+     * - resting: the pill surface nudged 6% toward the ink with a 1dp hairline, so the field
+     *   reads as recessed into the bar. The radius is the 14dp row radius — deliberately far
+     *   below the bar's 24dp so this never becomes a pill floating inside a pill.
+     * - focused: a 12% wash toward the theme accent plus a 1.5dp accent ring.
+     *
+     * That cross-fade IS the focus animation: nothing moves, nothing resizes, no layout pass
+     * runs, so opening the keyboard cannot shift the bar or the surrounding views.
+     */
+    private fun applyAddressFieldChrome(surface: Int, ink: Int) {
+        // applyToolbarColor() runs on every page theme-colour report and usually carries the
+        // same colours, so skip rebuilding the drawables when nothing changed. During a zine
+        // blend the surface does change per frame, and then we do want to rebuild.
+        val wanted = surface to ink
+        if (iAddressFieldPalette == wanted) return
+        iAddressFieldPalette = wanted
+
+        val accent = ThemeUtils.getColor(this, R.attr.settingsTileIcon)
+            .takeIf { it != 0 }
+            ?: ContextCompat.getColor(this, R.color.tab_primary)
+        val radius = resources.getDimension(R.dimen.settings_radius_row)
+        val hairline = resources.getDimensionPixelSize(R.dimen.settings_stroke_width)
+        val focusRing = (hairline * 1.5f).toInt().coerceAtLeast(hairline + 1)
+
+        fun field(fill: Int, stroke: Int, strokeWidth: Int): GradientDrawable =
+            GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = radius
+                setColor(fill)
+                setStroke(strokeWidth, stroke)
+            }
+
+        val states = StateListDrawable().apply {
+            // Setters only: DrawableContainer exposes no getters, so these are not Kotlin
+            // properties. The durations mirror bg_search_field_focus.xml.
+            setEnterFadeDuration(kAddressFocusFadeInMs)
+            setExitFadeDuration(kAddressFocusFadeOutMs)
+            addState(
+                intArrayOf(android.R.attr.state_focused),
+                field(DrawableUtils.mixColor(0.12f, surface, accent), accent, focusRing)
+            )
+            addState(
+                intArrayOf(),
+                field(
+                    DrawableUtils.mixColor(0.06f, surface, ink),
+                    DrawableUtils.mixColor(0.30f, surface, ink),
+                    hairline
+                )
+            )
         }
+        // AddressBarLayout publishes its children's focus through addStatesFromChildren,
+        // which is what makes state_focused reach this drawable.
+        iBindingToolbarContent.addressBarInclude.root.background = states
     }
 
 
@@ -4560,7 +5351,13 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
 
         if (!searchView.hasFocus()) {
 
-            val text = getHeaderInfoText(userPreferences.toolbarLabel)
+            val tab = tabsManager.currentTab
+            val text = if (tab == null || tab.url.isSpecialUrl()) {
+                getHeaderInfoText(userPreferences.toolbarLabel)
+            } else {
+                // Web page: show just the site name, consistent with showLabel().
+                Utils.getDisplayDomainName(tab.url)
+            }
             Timber.i("updateToolBarText: $text")
 
             // Set our text but don't perform filtering
@@ -4684,7 +5481,21 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
             return
         }
 
-        historyModel.visitHistoryEntry(url, title)
+        // Never save blank or error pages (spec §8): they are noise in history.
+        if (url == "about:blank" || url.startsWith("about:")) {
+            return
+        }
+        val cleanTitle = title?.trim().orEmpty()
+        if (cleanTitle.isEmpty() ||
+            cleanTitle == getString(R.string.request_blocked) ||
+            cleanTitle.equals("Request blocked", ignoreCase = true) ||
+            cleanTitle.equals("Webpage not available", ignoreCase = true) ||
+            cleanTitle.equals("Page not found", ignoreCase = true)
+        ) {
+            return
+        }
+
+        historyModel.visitHistoryEntry(url, cleanTitle)
                 .subscribeOn(databaseScheduler)
                 .subscribe()
     }
@@ -5287,12 +6098,32 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
         tabsManager.deleteTab(tabsManager.positionOf(tab))
     }
 
+    override val tabsCount: Int
+        get() = tabsManager.size()
+
     /**
      * Hide the ActionBar if we are in full-screen
      */
     override fun hideActionBar() {
         if (isFullScreen) {
             doHideToolBar()
+        }
+    }
+
+    /**
+     * The homepage asked for immersive mode (full-screen pack editor): the native tool bar
+     * must stay hidden while it is up. [showActionBar] honors this flag so focus/scroll/
+     * load re-show edges can't pop the bar back over the editor; the page releases it when
+     * the editor closes.
+     */
+    override fun onHomepageImmersive(active: Boolean) {
+        Timber.d("Homepage immersive: %s", active)
+        iHomepageImmersive = active
+        if (active) {
+            cancelHideToolBarTimeout()
+            doHideToolBar()
+        } else {
+            showActionBar()
         }
     }
 
@@ -5307,6 +6138,8 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
      * not by the timeout).
      */
     override fun showActionBar() {
+        // Homepage immersive mode (full-screen pack editor) keeps the native tool bar hidden
+        if (iHomepageImmersive) return
         Timber.d("showActionBar")
         iBinding.toolbarInclude.toolbarLayout.visibility = View.VISIBLE
         if (tabsManager.currentTab?.isLoading != true && currentTabView?.hasFocus() == true)

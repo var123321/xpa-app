@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Cream circle for the floating bar's chip buttons (tab count, bolt).
+     Fixed cream fill in every theme per the zine design, with a warm 35% ink hairline
+     instead of a solid black ring so the chip keeps its sticker read without the hard
+     outline. Used through hatch_chip_ripple, which insets it inside a 48dp target. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="oval">
+    <solid android:color="@color/hatch_cream" />
+    <stroke
+        android:width="@dimen/settings_stroke_width"
+        android:color="@color/hatch_chip_stroke" />
+</shape>

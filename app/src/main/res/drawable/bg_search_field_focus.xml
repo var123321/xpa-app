@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The address field's surface, in two states.
+
+     This is the XML default; setSearchBarColors() rebuilds the same two states at
+     runtime from the active pill palette, because the floating bar's surface comes from
+     the zine palette rather than from theme attributes. Both versions key on
+     state_focused, which AddressBarLayout publishes through addStatesFromChildren="true"
+     — so the transition runs whenever the field gains or loses focus, whether that came
+     from a tap, the D-pad or the keyboard.
+
+     enter/exitFadeDuration cross-fade the two shapes. That is the whole focus
+     animation: no layout change, no jump, nothing moves around the field. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:enterFadeDuration="180"
+    android:exitFadeDuration="160">
+    <item android:state_focused="true">
+        <shape android:shape="rectangle">
+            <solid android:color="?attr/settingsTile" />
+            <stroke
+                android:width="1.5dp"
+                android:color="@color/tab_primary" />
+            <corners android:radius="@dimen/settings_radius_row" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="?attr/settingsBackground" />
+            <stroke
+                android:width="@dimen/settings_stroke_width"
+                android:color="?attr/settingsStroke" />
+            <corners android:radius="@dimen/settings_radius_row" />
+        </shape>
+    </item>
+</selector>

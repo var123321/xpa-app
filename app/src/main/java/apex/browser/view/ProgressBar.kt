@@ -66,6 +66,9 @@ class ProgressBar : View {
         } finally {
             array.recycle()
         }
+        // Start hidden so the first real progress report fades the line in instead of
+        // flashing a zero-width sliver at the bar's top edge.
+        alpha = 0f
     }
 
     /**
@@ -121,13 +124,29 @@ class ProgressBar : View {
             }
         }
 
-    private val mPaint = Paint()
+    private val mPaint = Paint().apply { isAntiAlias = true }
     private val mRect = Rect()
+
+    /**
+     * Rounded ends so the line reads as a deliberate hairline on the floating bar
+     * rather than a raw rectangle butted against the screen edge. Radius is half the
+     * view height, i.e. a fully rounded cap.
+     */
     override fun onDraw(canvas: Canvas) {
+        if (mDrawWidth <= 0) return
         mPaint.color = mProgressColor
         mPaint.strokeWidth = 10f
         mRect.right = mRect.left + mDrawWidth
-        canvas.drawRect(mRect, mPaint)
+        val radius = (bottom - top) / 2f
+        canvas.drawRoundRect(
+            mRect.left.toFloat(),
+            mRect.top.toFloat(),
+            mRect.right.toFloat(),
+            mRect.bottom.toFloat(),
+            radius,
+            radius,
+            mPaint
+        )
     }
 
     /**

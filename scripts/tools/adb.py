@@ -77,6 +77,29 @@ def apk_path(build_type: str = DEFAULT_BUILD_TYPE) -> str | None:
     return max(matches, key=os.path.getmtime)
 
 
+# Gradle unit-test task per Agent variant (the JVM/Robolectric suite in app/src/test).
+AGENT_UNIT_TEST_TASKS = {
+    "agentDebug": ":app:testSlionsFullAgentDebugUnitTest",
+    "agentRelease": ":app:testSlionsFullAgentReleaseUnitTest",
+}
+
+
+def gradle_unit_test(build_type: str = DEFAULT_BUILD_TYPE, tests: list[str] | None = None) -> int:
+    """Run the JVM unit-test suite for the given build type. Returns the exit code.
+
+    ``tests`` optionally restricts the run to classes/methods Gradle's ``--tests``
+    filter matches (e.g. ``app/src/test/.../FooTest.kt`` -> ``*FooTest``).
+    """
+    root = repo_root()
+    gradlew = os.path.join(root, "gradlew.bat" if os.name == "nt" else "gradlew")
+    task = AGENT_UNIT_TEST_TASKS[build_type]
+    cmd = [gradlew, task]
+    for t in tests or []:
+        cmd += ["--tests", t]
+    print("Running " + " ".join(cmd[1:]) + " ...")
+    return subprocess.run(cmd, cwd=root).returncode
+
+
 def install_apk(serial: str, apk: str) -> bool:
     result = subprocess.run(
         [_get_adb_bin(), "-s", serial, "install", "-r", "-t", apk],
@@ -520,6 +543,12 @@ def tap(serial: str, x: int, y: int, wait: float = 0.7) -> None:
     time.sleep(wait)
 
 
+def swipe(serial: str, x1: int, y1: int, x2: int, y2: int, ms: int = 300, wait: float = 0.8) -> None:
+    """Drag from ``(x1, y1)`` to ``(x2, y2)`` over ``ms`` milliseconds (scroll/fling)."""
+    _adb(serial, ["shell", "input", "swipe", str(x1), str(y1), str(x2), str(y2), str(ms)])
+    time.sleep(wait)
+
+
 def cursor_teleport(serial: str, package: str, x: float, y: float, wait: float = 0.6) -> None:
     """Teleport the on-screen cursor to screen point ``(x, y)`` (debug builds only).
 
@@ -681,6 +710,9 @@ class Node:
     desc: str
     focused: bool
     bounds: tuple[int, int, int, int] | None
+    checked: bool = False
+    selected: bool = False
+    clickable: bool = False
 
 
 def _parse_bounds(value: str) -> tuple[int, int, int, int] | None:
@@ -706,6 +738,9 @@ def nodes(serial: str) -> list[Node]:
                 desc=el.get("content-desc", ""),
                 focused=el.get("focused", "false") == "true",
                 bounds=_parse_bounds(el.get("bounds", "")),
+                checked=el.get("checked", "false") == "true",
+                selected=el.get("selected", "false") == "true",
+                clickable=el.get("clickable", "false") == "true",
             )
         )
     return result
@@ -718,8 +753,64 @@ def find_node(serial: str, id_suffix: str) -> Node | None:
     return None
 
 
+#: Resource ids of the app's address/search fields.
+#:
+#: There is only one: the toolbar pill's field. The full-screen search overlay
+#: (search_overlay.xml) has no field of its own — the toolbar field stays the single
+#: search field and the host pushes its text into the overlay — so the overlay being
+#: up makes no difference to field_text() / field_focused().
+FIELD_IDS = (":id/search",)
+
+
 def field_node(serial: str) -> Node | None:
-    return find_node(serial, ":id/search")
+    """The address/search field.
+
+    Kept as a lookup over FIELD_IDS (and preferring a focused match) so a second
+    field can be added here without touching any caller.
+    """
+    found = [n for n in nodes(serial) if any(n.resource_id.endswith(i) for i in FIELD_IDS)]
+    if not found:
+        return None
+    return next((n for n in found if n.focused), found[0])
+
+
+#: A line of `dumpsys activity top`'s view tree looks like::
+#:
+#:   android.widget.FrameLayout{dfc9c7e V.E...... ........ 0,0-1240,1665 #7f0a028a app:id/search_overlay_root aid=...
+#:
+#: The character right after the ``{hash`` is the visibility: V visible, I invisible,
+#: G gone. The rest of the token is the focus/attached bitfield Android prints.
+def view_visible_in_activity_top(serial: str, id_suffix: str) -> bool:
+    """True if a view with this resource id is VISIBLE in the top activity's view tree.
+
+    Unlike ``uiautomator dump``, ``dumpsys activity top`` also lists views that are
+    currently GONE, so mere presence is not enough — the visibility flag is checked.
+    Used as a fallback when uiautomator returns an empty hierarchy.
+    """
+    pattern = re.compile(r"\{[0-9a-f]+ V[^}]*app:id/%s(?![\w])" % re.escape(id_suffix.lstrip(":")))
+    out = _adb(serial, ["shell", "dumpsys", "activity", "top"], timeout=60)
+    return bool(pattern.search(out))
+
+
+def search_overlay_present(serial: str) -> bool:
+    """True if the full-screen search overlay is on screen.
+
+    The overlay is a plain view in the activity hierarchy (not a separate window), so
+    uiautomator normally sees it directly: GONE views are omitted from the dump, so the
+    mere presence of the card is the signal.
+
+    Some devices/ROMs return an empty hierarchy from ``uiautomator dump`` (0 nodes) no
+    matter which app is in front, which would make this report "not present" forever and
+    silently fail every overlay test. When that happens, fall back to
+    ``dumpsys activity top``, which reports each view's visibility flag.
+
+    The fallback keys on ``search_overlay_root`` rather than the card: Android visibility
+    is per-view and NOT inherited, so the card keeps reporting VISIBLE while its parent
+    root is GONE. Only the root is toggled.
+    """
+    if find_node(serial, ":id/search_overlay_card") is not None:
+        return True
+    return view_visible_in_activity_top(serial, "search_overlay_root")
 
 
 def field_focused(serial: str) -> bool:
@@ -950,10 +1041,22 @@ def _button_view_flag(serial: str, view_id: str) -> str | None:
 
     V=visible, I=invisible, G=gone. Returns None if the view is not in the dump.
     Much faster than a uiautomator dump (~0.2s vs several seconds).
+
+    The view line does not end at the id: newer Android versions append
+    ``alpha=… viewInfo = `` before the closing brace, e.g.
+
+        AppCompatImageButton{14fb68b GFED..C.. ......I. 1974,14-2142,182
+                             #7f0a00a6 app:id/button_reload alpha=1.0 viewInfo = }
+
+    This used to require ``app:id/<id>}``, which matched on older dumps but returned
+    None for *every* view on Android 16 — silently turning the whole reload/stop test
+    family into NOTFOUND. Match any non-id character after the id instead, which also
+    stops ``button_reload`` from matching a hypothetical ``button_reload_x``.
     """
     out = _adb(serial, ["shell", "dumpsys", "activity", "top"])
     m = re.search(
-        r"\{[0-9a-f]+ ([VIG])[A-Z.]* [A-Z.]* \d+,\d+-\d+,\d+ #[0-9a-f]+ app:id/" + re.escape(view_id) + r"\}",
+        r"\{[0-9a-f]+ ([VIG])[A-Z.]* [A-Z.]* \d+,\d+-\d+,\d+ #[0-9a-f]+ app:id/"
+        + re.escape(view_id) + r"(?:[\s}])",
         out,
     )
     return m.group(1) if m else None

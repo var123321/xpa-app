@@ -1,39 +1,77 @@
 <?xml version="1.0" encoding="utf-8"?>
 <layout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto">
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!--
-      Inner address bar content.
-      Now sits FLAT in the floating toolbar row (no inner pill background in the
-      parent): [ssl icon] [search field]. Reload lives in toolbar_content.xml
-      right after this include so DataBinding can reference it directly.
+      The address field: the visual centre of the floating bar.
+
+      AddressBarLayout IS the field. It carries the rounded surface (44dp tall, 14dp
+      radius) and holds the leading engine mark / lock, the URL, and the clear control.
+      Keeping the lock INSIDE the field is what makes the composition read as one
+      object instead of a glyph floating next to some text.
+
+      The focused/unfocused surface is animated: bg_search_field_focus is a state
+      selector with enter/exit fade durations, and setSearchBarColors() rebuilds it at
+      runtime from the active pill palette so it follows the zine and every app theme.
     -->
     <apex.browser.view.AddressBarLayout
         android:orientation="horizontal"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="@null"
+        android:background="@drawable/bg_search_field_focus"
         android:gravity="center_vertical"
-        android:paddingStart="0dp"
-        android:paddingEnd="0dp"
+        android:paddingStart="@dimen/settings_space_m"
+        android:paddingEnd="@dimen/settings_space_xs"
         android:descendantFocusability="beforeDescendants"
         android:addStatesFromChildren="true">
+
+        <!-- Engine circle (search screen only): the picked engine's favicon in a
+             36dp circle. Tapping it expands or collapses the engine chips row. -->
+        <apex.browser.view.ImageView
+            android:id="@+id/search_engine_icon"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:layout_marginEnd="@dimen/settings_space_s"
+            android:background="@drawable/hatch_circle_cream"
+            android:clickable="true"
+            android:contentDescription="@string/title_search_engine"
+            android:focusable="false"
+            android:padding="7dp"
+            android:scaleType="fitCenter"
+            android:visibility="gone"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintBottom_toBottomOf="parent" />
 
         <!-- SSL / lock icon -->
         <apex.browser.view.ImageView
             android:id="@+id/search_ssl_status"
             android:layout_width="18dp"
             android:layout_height="18dp"
-            android:layout_marginEnd="10dp"
+            android:layout_marginEnd="@dimen/settings_space_s"
             android:focusable="false"
-            android:scaleType="centerInside" />
+            android:scaleType="centerInside"
+            app:layout_constraintStart_toEndOf="@id/search_engine_icon"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintBottom_toBottomOf="parent" />
+
+        <!-- Right edge of whichever leading icon is actually showing, so the
+             field never draws underneath the engine mark or the lock. -->
+        <androidx.constraintlayout.widget.Barrier
+            android:id="@+id/search_leading_barrier"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            app:barrierDirection="end"
+            app:constraint_referenced_ids="search_engine_icon,search_ssl_status" />
 
         <!-- URL / search text field -->
         <apex.browser.view.SearchView
+            android:defaultFocusHighlightEnabled="false"
             android:id="@+id/search"
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_weight="1"
+            android:layout_marginStart="@dimen/settings_space_s"
             android:background="@null"
             android:completionThreshold="1"
             android:dropDownAnchor="@id/toolbar_include"
@@ -41,18 +79,70 @@
             android:ellipsize="middle"
             android:focusable="true"
             android:focusableInTouchMode="true"
-            android:clickable="true"                        android:gravity="center_vertical"
-                        android:hint="@string/search_hint"
+            android:clickable="true"
+            android:gravity="center_vertical"
+            android:hint="@string/search_field_hint"
+            android:fontFamily="@font/plus_jakarta_sans"
+            android:textSize="@dimen/settings_text_field"
             android:imeOptions="actionGo"
             android:importantForAutofill="no"
             android:inputType="textUri"
             android:nextFocusDown="@id/web_view"
-            android:scrollHorizontally="true"
             android:singleLine="true"
             android:textColor="@color/hatch_ink"
             android:textColorHint="@color/hatch_text_muted"
             android:popupBackground="@drawable/suggestion_popup_bg"
-            android:textCursorDrawable="@null" />
+            android:textCursorDrawable="@null"
+            app:layout_constraintStart_toEndOf="@id/search_leading_barrier"
+            app:layout_constraintEnd_toStartOf="@id/download_progress_pill"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constrainedWidth="true" />
+
+        <!-- Download progress pill: appears while a file is downloading (see
+             WebBrowserActivity.startDownloadProgress). Fixed mint fill with ink
+             stroke; tapping it opens the downloads list. -->
+        <TextView
+            android:id="@+id/download_progress_pill"
+            android:layout_width="wrap_content"
+            android:layout_height="22dp"
+            android:layout_marginStart="@dimen/settings_space_s"
+            android:layout_marginEnd="2dp"
+            android:background="@drawable/bg_download_progress_pill"
+            android:gravity="center"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:minWidth="44dp"
+            android:singleLine="true"
+            android:ellipsize="end"
+            android:textSize="@dimen/settings_text_micro"
+            android:textStyle="bold"
+            android:fontFamily="@font/plus_jakarta_sans"
+            android:textColor="@color/hatch_ink_on_mint"
+            android:visibility="gone"
+            tools:text="42%"
+            app:layout_constraintEnd_toStartOf="@id/search_clear"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintBottom_toBottomOf="parent" />
+
+        <!-- Clear (✕) button: search screen only, and only while the field has text.
+             Visibility is owned by setSearchModeChrome()/setSearchClearVisible(),
+             which animate it in and out instead of popping. -->
+        <ImageView
+            android:id="@+id/search_clear"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:layout_marginStart="@dimen/settings_space_xs"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:clickable="true"
+            android:contentDescription="@string/search_overlay_clear_field"
+            android:padding="7dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_close"
+            android:visibility="gone"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintBottom_toBottomOf="parent" />
 
     </apex.browser.view.AddressBarLayout>
 </layout>

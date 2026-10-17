@@ -3,13 +3,20 @@
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
     <!--
-      Hatch floating bottom toolbar (design: white full pill, 1dp ink border, flat):
-      [ address row: lock + url ]  [ reload ]  [ tabs cream circle + count ]  [ bolt cream circle ]
-      - The address row is FLAT — no inner gray pill; the white container is the card.
-      - Tabs button: 36dp circle (hatch_circle_cream) with the count text inside;
-        keeps the tabs_button id on the TabCountView (DataBinding calls updateCount()).
-      - Bolt (menu) button: 36dp cream circle.
-      - Floats OVER web content; bottom margin keeps it above gesture nav.
+      Hatch floating bottom toolbar.
+
+      Composition, left to right:
+          [ address field: lock + url + clear ]  [ reload ]  [ tabs chip ]  [ bolt chip ]
+
+      The bar is a real surface again: a 56dp card with the 24dp "grouped" radius and a
+      1dp hairline. The XML values below are the defaults; applyHatchPillChrome() repaints
+      the surface, hairline and ink from the active zine palette (or, when no zine is
+      known, from the app theme's own settings* tokens). The bar is deliberately never
+      transparent — themed ink over an unknown page was unreadable on light pages.
+
+      Geometry: controls are 48dp touch targets (settings_control_size) so every action
+      meets the platform minimum; the chip circles inside are inset to 44dp
+      (hatch_chip_ripple) so they stay optically calm in the 56dp bar.
     -->
 
     <!-- Transparent root so content bleeds through around the pill -->
@@ -25,15 +32,16 @@
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/floating_toolbar_card"
             android:layout_width="match_parent"
-            android:layout_height="54dp"
-            android:layout_marginStart="14dp"
-            android:layout_marginEnd="14dp"
+            android:layout_height="@dimen/settings_toolbar_height"
+            android:layout_marginStart="@dimen/settings_toolbar_inset"
+            android:layout_marginEnd="@dimen/settings_toolbar_inset"
             android:layout_marginTop="0dp"
-            android:layout_marginBottom="12dp"
-            app:cardCornerRadius="27dp"
+            android:layout_marginBottom="@dimen/settings_space_m"
+            android:defaultFocusHighlightEnabled="false"
+            app:cardCornerRadius="@dimen/settings_radius_grouped"
             app:cardElevation="0dp"
             app:cardMaxElevation="0dp"
-            app:strokeWidth="1dp"
+            app:strokeWidth="@dimen/settings_stroke_width"
             app:strokeColor="@color/hatch_ink"
             app:cardBackgroundColor="@color/hatch_paper">
 
@@ -42,34 +50,61 @@
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:orientation="horizontal"
-                android:paddingStart="16dp"
-                android:paddingEnd="6dp"
+                android:paddingStart="@dimen/settings_space_s"
+                android:paddingEnd="@dimen/settings_space_xs"
                 android:gravity="center_vertical"
                 android:clipChildren="false">
 
-                <!-- Forward button (hidden stub for DataBinding compatibility) -->
+                <!-- Forward button (hidden stub for DataBinding compatibility).
+                     Kept view-less: no src drawable, forced gone in setupToolBar(),
+                     otherwise the arrow icon bleeds through as a stray artifact. -->
                 <ImageButton
                     android:id="@+id/button_action_forward"
                     android:layout_width="0dp"
                     android:layout_height="0dp"
-                    android:visibility="gone"
-                    app:srcCompat="@drawable/ic_action_back" />
+                    android:visibility="gone" />
 
-                <!-- Address bar: flat row [ssl icon] [search field] from @layout/search -->
+                <!-- Address field: the visual centre of the bar. A 44dp rounded field
+                     (14dp radius, well under the bar's 24dp so it never reads as a pill
+                     inside a pill) holding the lock, the URL and the clear control. -->
                 <include
                     android:id="@+id/address_bar_include"
                     layout="@layout/search"
                     android:layout_width="0dp"
-                    android:layout_height="match_parent"
+                    android:layout_height="@dimen/settings_address_height"
+                    android:layout_gravity="center_vertical"
                     android:layout_weight="1" />
 
-                <!-- Reload / stop button right after the address field (design: inline).
-                     Ink pinned black so it stays visible on the white pill at night. -->
+                <!-- Cancel (search screen): shown only while the full-screen search
+                     overlay is up; the tab count, bolt and reload hide for that time.
+                     Closes the search screen and restores the normal bar. -->
+                <TextView
+                    android:id="@+id/search_cancel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="@dimen/settings_control_size"
+                    android:layout_marginStart="@dimen/settings_space_xs"
+                    android:layout_gravity="center_vertical"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/search_overlay_cancel"
+                    android:fontFamily="@font/plus_jakarta_sans"
+                    android:gravity="center"
+                    android:paddingStart="@dimen/settings_space_s"
+                    android:paddingEnd="@dimen/settings_space_s"
+                    android:text="@string/search_overlay_cancel"
+                    android:textColor="@color/hatch_ink"
+                    android:textSize="@dimen/settings_text_body"
+                    android:textStyle="bold"
+                    android:visibility="gone"
+                    android:nextFocusDown="@id/web_view" />
+
+                <!-- Reload / stop. Deliberately plain (borderless circular ripple) so it
+                     does not compete with the chip buttons: field > chips > this. The
+                     icon morphs between refresh and stop, see animateReloadIcon(). -->
                 <ImageButton
                     android:id="@+id/button_reload"
-                    android:layout_width="36dp"
-                    android:layout_height="36dp"
-                    android:layout_marginStart="4dp"
+                    android:layout_width="@dimen/settings_control_size"
+                    android:layout_height="@dimen/settings_control_size"
+                    android:layout_marginStart="@dimen/settings_space_xs"
                     android:layout_gravity="center_vertical"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:scaleType="centerInside"
@@ -79,54 +114,50 @@
                     app:tint="@color/hatch_ink"
                     app:tooltipText="@{@string/action_reload}" />
 
-                <!-- Tab counter: cream circle with the count inside (design).
+                <!-- Tab counter: cream chip with the count inside.
                      Keeps the tabs_button id on the TabCountView: the activity calls
-                     updateCount() / sets textColor on this binding directly.
-                     Fixed ink color: the pill stays white with black ink in dark mode
-                     too, matching the zine design. -->
+                     updateCount() / sets textColor on this binding directly. -->
                 <apex.browser.icon.TabCountView
                     android:id="@+id/tabs_button"
-                    android:layout_width="36dp"
-                    android:layout_height="36dp"
-                    android:layout_marginStart="8dp"
+                    android:layout_width="@dimen/settings_control_size"
+                    android:layout_height="@dimen/settings_control_size"
+                    android:layout_marginStart="@dimen/settings_space_xs"
                     android:layout_gravity="center_vertical"
-                    android:background="@drawable/hatch_circle_cream"
+                    android:background="@drawable/hatch_chip_ripple"
                     android:clickable="true"
                     android:focusable="true"
                     android:contentDescription="@string/tabs"
                     android:nextFocusDown="@id/web_view"
                     app:tabIconColor="@color/hatch_ink"
                     app:tabIconBorderWidth="0dp"
-                    app:tabIconTextSize="13dp" />
+                    app:tabIconTextSize="@dimen/settings_text_label" />
 
-                <!-- Bolt (menu) button: cream circle (design). Ink pinned black. -->
+                <!-- Bolt (menu) button: cream chip. -->
                 <ImageButton
                     android:id="@+id/button_more"
-                    android:layout_width="36dp"
-                    android:layout_height="36dp"
-                    android:layout_marginStart="6dp"
+                    android:layout_width="@dimen/settings_control_size"
+                    android:layout_height="@dimen/settings_control_size"
+                    android:layout_marginStart="@dimen/settings_space_xs"
                     android:layout_gravity="center_vertical"
-                    android:background="@drawable/hatch_circle_cream"
+                    android:background="@drawable/hatch_chip_ripple"
                     android:scaleType="centerInside"
                     android:contentDescription="@string/action_menu"
                     app:srcCompat="@drawable/ic_lightning"
                     app:tint="@color/hatch_ink"
                     app:tooltipText="@{@string/action_menu}" />
 
-                <!-- Invisible DataBinding stubs -->
+                <!-- Invisible DataBinding stubs (see forward button note above) -->
                 <ImageButton
                     android:id="@+id/button_action_back"
                     android:layout_width="0dp"
                     android:layout_height="0dp"
-                    android:visibility="gone"
-                    app:srcCompat="@drawable/ic_action_back" />
+                    android:visibility="gone" />
 
                 <ImageButton
                     android:id="@+id/home_button"
                     android:layout_width="0dp"
                     android:layout_height="0dp"
-                    android:visibility="gone"
-                    app:srcCompat="@drawable/ic_home_outline" />
+                    android:visibility="gone" />
 
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>

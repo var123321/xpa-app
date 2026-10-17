@@ -5407,7 +5407,16 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
                 HeaderInfo.Url -> tab.url
                 HeaderInfo.ShortUrl -> Utils.trimmedProtocolFromURL(tab.url)
                 HeaderInfo.Domain -> Utils.getDisplayDomainName(tab.url)
-                HeaderInfo.Title -> tab.title.ifBlank { getString(R.string.untitled) }
+                HeaderInfo.Title ->
+                    // Our own homepage has the HTML title "Quick Access — Apex Browser",
+                    // which is longer than the address field's text area and used to clip
+                    // mid-word with no ellipsis. The bar is showing the app's own page, so
+                    // read the app name — short, unambiguous, and always fits.
+                    if (tab.url.endsWith("/homepage.html")) {
+                        getString(R.string.app_name)
+                    } else {
+                        tab.title.ifBlank { getString(R.string.untitled) }
+                    }
                 HeaderInfo.Session -> sessionsManager.currentSessionName()
                 HeaderInfo.AppName -> getString(R.string.app_name)
             }

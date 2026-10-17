@@ -61,7 +61,6 @@ import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import androidx.core.graphics.ColorUtils
 import androidx.core.net.toUri
 import androidx.core.view.GestureDetectorCompat
 import androidx.core.view.ViewCompat
@@ -1798,6 +1797,11 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
 
         verticalTabBar = configPrefs.verticalTabBar
         tabBarInDrawer = configPrefs.tabBarInDrawer
+        // Which configuration actually loaded. The config prefs live in a portrait- or
+        // landscape-specific file rather than the default one, so "my pref was ignored" is
+        // far more often "a different file was read" — say which.
+        Timber.d("createTabsView: verticalTabBar=$verticalTabBar tabBarInDrawer=$tabBarInDrawer "
+                + "prefs=${configPrefs.javaClass.simpleName}")
 
         // Was needed when resizing on Windows 11 and changing from horizontal to vertical tab bar
         mainHandler.postDelayed( {closePanels()},100)

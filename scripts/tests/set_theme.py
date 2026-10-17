@@ -69,6 +69,16 @@ def write_prefs(serial: str, package: str, prefs_file: str, xml: str) -> None:
     adb._adb(serial, ["shell", "rm", "-f", "/data/local/tmp/fulguris_prefs.xml"])
 
 
+def remove_key(xml: str, key: str) -> str:
+    """Drop a preference entry, whatever its type. The attribute form and the element-text
+    form both have to be handled because, historically, this tool wrote both."""
+    xml = re.sub(r'[ \t]*<(?:boolean|int|long|float|string) name="' + re.escape(key)
+                 + r'"[^>]*/>[ \t]*\n', "", xml)
+    xml = re.sub(r'[ \t]*<(?:boolean|int|long|float|string) name="' + re.escape(key)
+                 + r'">.*?</(?:boolean|int|long|float|string)>[ \t]*\n', "", xml)
+    return xml
+
+
 def patch(xml: str, key: str, value: str) -> str:
     return patch_typed(xml, key, value, "string")
 
@@ -76,15 +86,28 @@ def patch(xml: str, key: str, value: str) -> str:
 def patch_typed(xml: str, key: str, value: str, kind: str) -> str:
     """Replace (or add) a preference entry of the given element type.
 
-    Android's own writer emits a self-closing `<map />` for an empty preferences file, so
-    normalise that form first — otherwise there is no `</map>` to insert before and the
-    entry would be silently dropped.
+    Two things bite here, and both are silent:
+
+    - Android's writer emits a self-closing `<map />` for an empty preferences file, so
+      normalise that first — there is otherwise no `</map>` to insert before.
+    - The on-disk format differs by type. Strings are
+      `<string name="key">value</string>`, but booleans, ints, longs and floats are
+      `<boolean name="key" value="true" />` — an attribute, not element text. Writing
+      `<boolean name="key">true</boolean>` produces a file that *looks* right and survives
+      restarts, yet Android's parser skips the entry and the app quietly keeps its default.
     """
     xml = re.sub(r"<map\s*/>", "<map>\n</map>", xml)
-    pattern = re.compile(r'(<' + kind + r' name="' + re.escape(key) + r'">)(.*?)(</' + kind + r'>)')
+
+    if kind == "string":
+        pattern = re.compile(r'(<string name="' + re.escape(key) + r'">)(.*?)(</string>)')
+        if pattern.search(xml):
+            return pattern.sub(lambda m: m.group(1) + value + m.group(3), xml)
+        return xml.replace("</map>", f'    <string name="{key}">{value}</string>\n</map>')
+
+    pattern = re.compile(r'<' + kind + r' name="' + re.escape(key) + r'" value="[^"]*"\s*/>')
     if pattern.search(xml):
-        return pattern.sub(lambda m: m.group(1) + value + m.group(3), xml)
-    return xml.replace("</map>", f'    <{kind} name="{key}">{value}</{kind}>\n</map>')
+        return pattern.sub(f'<{kind} name="{key}" value="{value}" />', xml)
+    return xml.replace("</map>", f'    <{kind} name="{key}" value="{value}" />\n</map>')
 
 
 def main():
@@ -92,7 +115,14 @@ def main():
     parser.add_argument("--theme", choices=THEMES)
     parser.add_argument("--zine", choices=ZINES)
     parser.add_argument("--set", action="append", default=[], metavar="KEY=VALUE",
-                        help="set any preference (repeatable), e.g. --set pref_key_tab_bar_in_drawer=false")
+                        help="set a CONFIG preference (repeatable), e.g. --set pref_key_tab_bar_in_drawer=false")
+    parser.add_argument("--set-user", action="append", default=[], metavar="KEY=VALUE",
+                        help="set a preference in the default (user) prefs file, "
+                             "e.g. --set-user pref_key_logs=true")
+    parser.add_argument("--unset", action="append", default=[], metavar="KEY",
+                        help="remove a CONFIG preference (repeatable)")
+    parser.add_argument("--unset-user", action="append", default=[], metavar="KEY",
+                        help="remove a preference from the default (user) prefs file (repeatable)")
     parser.add_argument("--clear-config", action="store_true",
                         help="delete the config prefs file entirely, restoring built-in defaults")
     parser.add_argument("--show", action="store_true", help="print the current values only")
@@ -125,7 +155,7 @@ def main():
         else:
             xml = patch_typed(xml, key, value, "string")
 
-    if not (args.show or (not args.theme and not args.zine and not args.set)):
+    if not (args.show or (not args.theme and not args.zine and not args.set and not args.set_user)):
         adb.force_stop(serial, package)
         write_prefs(serial, package, CONFIG_PREFS_FILE, xml)
 
@@ -136,17 +166,29 @@ def main():
     print(f"current: theme={current_theme.group(1) if current_theme else '?'} "
           f"zine={current_zine.group(1) if current_zine else '?'}")
 
-    if args.show or (not args.theme and not args.zine and not args.set):
+    if args.show or (not args.theme and not args.zine and not args.set and not args.set_user and not args.unset):
         config_xml = read_prefs(serial, package, CONFIG_PREFS_FILE)
-        for key in ("pref_key_tab_bar_in_drawer", "pref_key_tab_bar_vertical"):
+        for key in ("pref_key_tab_bar_in_drawer", "pref_key_tab_bar_vertical", "pref_key_logs"):
             found = re.search(r'name="' + key + r'">(.*?)<', config_xml)
             print(f"config: {key}={found.group(1) if found else '(unset)'}")
+        found = re.search(r'name="pref_key_logs">(.*?)<', xml)
+        print(f"user: pref_key_logs={found.group(1) if found else '(unset)'}")
         return
 
     if args.theme:
         xml = patch(xml, "pref_key_theme", args.theme)
     if args.zine:
         xml = patch(xml, "pref_key_homepage_zine_theme", args.zine)
+    for assignment in args.set_user:
+        key, _, value = assignment.partition("=")
+        if not key or not _:
+            raise SystemExit(f"--set-user expects KEY=VALUE, got {assignment!r}")
+        if value.lower() in ("true", "false"):
+            xml = patch_typed(xml, key, value.lower(), "boolean")
+        else:
+            xml = patch_typed(xml, key, value, "string")
+    for key in args.unset_user:
+        xml = remove_key(xml, key)
 
     adb.force_stop(serial, package)
     write_prefs(serial, package, PREFS_FILE, xml)
@@ -154,6 +196,9 @@ def main():
     adb.launch(serial, package, wait=6)
     print(f"applied: theme={args.theme or '(unchanged)'} zine={args.zine or '(unchanged)'}")
     for assignment in args.set:
+        key, _, value = assignment.partition("=")
+        print(f"applied: {key}={value}")
+    for assignment in args.set_user:
         key, _, value = assignment.partition("=")
         print(f"applied: {key}={value}")
 

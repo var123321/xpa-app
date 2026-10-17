@@ -9,6 +9,7 @@ Run via run.py.
 from __future__ import annotations
 
 import os
+import re
 import sys
 import time
 
@@ -177,25 +178,93 @@ def test_down_from_navigation_returns_to_web(device, ctx: dict) -> None:
 
 
 def test_suggestions_navigable_without_touch(device, ctx: dict) -> None:
-    """Type, hide keyboard with back, navigate the popup with down and open with center."""
-    device.navigate(KNOWN_URL, reset=False)  # clean loaded state, no popup
+    """Type, hide the keyboard with back, then open a result with the D-pad only.
+
+    The full-screen search overlay replaced the address bar's suggestion popup, so
+    this drives the overlay: it must appear when editing starts, survive the
+    keyboard being hidden, and its rows must be reachable and actionable with
+    D-pad alone (no touch) — which is the only way to use it on a TV.
+    """
+    device.navigate(KNOWN_URL, reset=False)  # clean loaded state, no overlay
+    assert not device.search_overlay_present(), "precondition: no search overlay before editing"
+
     _enter_edit(device)
+    assert device.search_overlay_present(), "the search overlay should open when editing starts"
+
     # Entering edit selects the current URL; typing replaces it (emptying the field
     # would drop out of edit mode on the TV-style address bar and swallow the input).
-    device.type_text("wikipedia", wait=1.0)
-    assert device.dropdown_present(), "suggestions popup should appear while typing"
+    device.type_text("wikipedia", wait=1.2)
+    assert device.search_overlay_present(), "the search overlay must stay open while typing"
+    assert device.field_text().strip().lower() == "wikipedia", \
+        f"the typed query should reach the address field, got '{device.field_text()}'"
 
-    # First back hides the keyboard but the popup must remain.
+    # First back hides the keyboard but the overlay must remain.
     device.key(keys.BACK, wait=0.9)
     assert not device.ime_shown(), "back should hide the keyboard"
-    assert device.dropdown_present(), "the suggestions popup must remain after hiding keyboard"
+    assert device.search_overlay_present(), "the search overlay must remain after hiding keyboard"
 
-    # Navigate into the popup and open a suggestion.
+    # Navigate into the result list and open the focused row.
     device.key(keys.DPAD_DOWN, wait=0.6)
     device.key(keys.DPAD_CENTER, wait=3.0)
-    device.note_tab_opened()  # opening a suggestion opens a new tab (searchInNewTab)
-    assert not device.ime_shown(), "keyboard should be hidden after opening a suggestion"
-    assert device.webview_focused(), "opening a suggestion should navigate and focus the web view"
+    device.note_tab_opened()  # opening a result navigates (searchInNewTab)
+    assert not device.ime_shown(), "keyboard should be hidden after opening a result"
+    assert not device.search_overlay_present(), "the search overlay should close after navigating"
+    assert device.webview_focused(), "opening a result should navigate and focus the web view"
+
+
+def test_search_overlay_back_cancels_to_label(device, ctx: dict) -> None:
+    """Two-stage back inside the overlay: hide keyboard, then cancel back to the label."""
+    device.navigate(KNOWN_URL)
+    _focus_field_for_navigation(device)
+    expected = device.field_text()
+    device.key(keys.DPAD_CENTER, wait=0.9)
+    assert device.search_overlay_present(), "precondition: overlay is up while editing"
+
+    device.key(keys.BACK, wait=0.9)
+    assert not device.ime_shown(), "first back should hide the keyboard"
+    assert device.search_overlay_present(), "first back must keep the overlay open"
+
+    device.key(keys.BACK, wait=0.9)
+    assert not device.search_overlay_present(), "second back should close the search overlay"
+    assert device.field_focused(), "second back should keep the field focused for navigation"
+    assert device.field_text() == expected, \
+        f"cancel should return to the label '{expected}', got '{device.field_text()}'"
+
+
+def test_single_tap_after_navigation_focus_shows_keyboard(device, ctx: dict) -> None:
+    """ONE tap must be enough even when the field already holds the navigation focus.
+
+    A tap on an already-focused field does not change focus, so the framework never
+    shows the keyboard by itself; the field has to ask for it explicitly. Before that
+    fix the keyboard only appeared on a second tap.
+    """
+    device.navigate(KNOWN_URL, reset=False)  # leaves the web view focused
+    _focus_field_for_navigation(device)
+    assert device.field_focused(), "precondition: the field holds the navigation focus"
+    assert not device.ime_shown(), "precondition: navigation focus shows no keyboard"
+
+    center = device.field_center()
+    assert center, "could not locate the address field bounds"
+    device.tap(center[0], center[1], wait=1.2)
+    assert device.ime_shown(), "a single tap on the focused field must open the keyboard"
+
+
+def test_engine_chips_are_curated(device, ctx: dict) -> None:
+    """The search screen's engine bar offers only the quick-switch engines.
+
+    Settings lists every engine the app supports; this bar is a short switcher, so it
+    must not spell out the whole catalogue (and must not offer the engines the app does
+    not ship). Title strings live in donottranslate.xml.
+    """
+    device.navigate(KNOWN_URL, reset=False)
+    _enter_edit(device)
+    assert device.search_overlay_present(), "precondition: the search overlay is up"
+
+    labels = {n.text.strip() for n in device.nodes() if n.text and n.text.strip()}
+    for engine in ("Google", "DuckDuckGo", "Brave", "Bing"):
+        assert engine in labels, f"'{engine}' should be offered as an engine chip"
+    for other in ("Yahoo", "Yandex", "Ecosia", "Qwant", "StartPage", "Baidu", "Naver"):
+        assert other not in labels, f"'{other}' should not be offered as an engine chip"
 
 
 def test_touch_tap_enters_edit(device, ctx: dict) -> None:
@@ -448,6 +517,42 @@ def test_stop_button_click_stops_load(device, ctx: dict) -> None:
     assert s1 == s2, f"button state kept changing after stop ({s1} -> {s2}); load did not stop"
 
 
+def _tab_matching_label(entries, label: str):
+    """Find the tab drawer row whose title corresponds to the given address label.
+
+    The tab drawer shows the page TITLE ("Web browser - Wikipedia") while the address bar
+    shows the LABEL (the host, "en.wikipedia.org"). Those are different strings for all but a
+    handful of short-page cases, so matching them exactly can never succeed — which is why
+    this looked like "scrollable tab not found in tab list". Compare on a token of the label
+    appearing in the title instead, with the TLD and the usual www stripped.
+    """
+    tokens = {p for p in re.split(r"[^a-z0-9]+", label.lower()) if len(p) >= 4}
+    tokens -= {"www", "http", "https"}
+    for title, centre in entries:
+        lowered = title.lower()
+        if any(tok in lowered for tok in tokens):
+            return centre
+    return None
+
+
+def _wait_tabs(device, timeout: float = 12.0):
+    """Wait for the tab drawer to be populated.
+
+    Opening the drawer is animated, so `tab_entries()` read immediately afterwards finds no
+    `textTab` rows yet and returns an empty list — which the caller then reports as
+    "not found in tab list []". Poll until the rows exist rather than sleeping a fixed
+    time, so a slow device slows the wait rather than failing the test.
+    """
+    deadline = time.time() + timeout
+    entries: list = []
+    while time.time() < deadline:
+        entries = device.tab_entries()
+        if entries:
+            return entries
+        time.sleep(0.5)
+    return entries
+
+
 def test_short_page_shows_reload_button(device, ctx: dict) -> None:
     """On a short, non-scrollable page the reload button stays visible by design."""
     device.navigate(SHORT_URL)
@@ -492,9 +597,10 @@ def test_reload_button_tracks_tab_via_tab_menu(device, ctx: dict) -> None:
 
     # Open the tab drawer and tap the scrollable tab: button must hide.
     assert device.open_tab_switcher(), "tabs button not available"
-    entries = device.tab_entries()
-    target = next((c for (t, c) in entries if t == label_scroll), None)
-    assert target, f"scrollable tab '{label_scroll}' not found in tab list {[t for t,_ in entries]}"
+    entries = _wait_tabs(device)
+    target = _tab_matching_label(entries, label_scroll)
+    assert target, (f"no tab matching the label '{label_scroll}' in tab list "
+                    f"{[t for t, _ in entries]}")
     device.tap(target[0], target[1], wait=1.2)
     assert device.field_text() == label_scroll, "tapping the tab row should switch to it"
     assert _wait_reload_button(device, "GONE") == "GONE", \
@@ -518,6 +624,9 @@ ALL_TESTS = [
     test_back_from_navigation_returns_to_web,
     test_down_from_navigation_returns_to_web,
     test_suggestions_navigable_without_touch,
+    test_search_overlay_back_cancels_to_label,
+    test_single_tap_after_navigation_focus_shows_keyboard,
+    test_engine_chips_are_curated,
     test_touch_tap_enters_edit,
     test_retap_after_cancel_reenters_edit,
     test_pill_only_when_focused,
@@ -548,7 +657,10 @@ TEST_DESCRIPTIONS = {
     "test_back_two_stage_keyboard_then_cancel": "First back hides the keyboard, second back cancels back to the label",
     "test_back_from_navigation_returns_to_web": "Back from navigation focus returns to the web view",
     "test_down_from_navigation_returns_to_web": "D-pad down from navigation focus leaves the field for the web view",
-    "test_suggestions_navigable_without_touch": "Suggestions popup can be navigated and opened with D-pad only",
+    "test_suggestions_navigable_without_touch": "Search overlay results can be navigated and opened with D-pad only",
+    "test_search_overlay_back_cancels_to_label": "Back hides the keyboard, then cancels the search overlay back to the label",
+    "test_single_tap_after_navigation_focus_shows_keyboard": "A single tap opens the keyboard even when the field already has the navigation focus",
+    "test_engine_chips_are_curated": "The search screen offers only the quick-switch search engines",
     "test_touch_tap_enters_edit": "Touch tap on the field goes straight to edit mode with keyboard",
     "test_retap_after_cancel_reenters_edit": "Tapping again after a cancel re-enters edit mode",
     "test_pill_only_when_focused": "The focus pill is only drawn while the field is focused",

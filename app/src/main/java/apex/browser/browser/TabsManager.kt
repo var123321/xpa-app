@@ -28,8 +28,10 @@ import apex.browser.view.IncognitoPageInitializer
 import apex.browser.view.NoOpInitializer
 import apex.browser.view.TabInitializer
 import apex.browser.view.WebPageTab
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import timber.log.Timber
 
 import java.util.*
@@ -222,9 +224,11 @@ class TabsManager @Inject constructor(
     /**
      * Initialize the state of the [TabsManager] based on previous state of the browser.
      *
-     * TODO: See how you can offload IO to a background thread
+     * Restoring a session has to read and unmarshal the whole session file, so that half is
+     * dispatched to [Dispatchers.IO] (see [tryRestorePreviousTabs]). Only [newTab], which builds
+     * views, is left on the caller's thread, which is the main thread.
      */
-    fun initializeTabs(activity: Activity) : MutableList<WebPageTab> {
+    suspend fun initializeTabs(activity: Activity) : MutableList<WebPageTab> {
         Timber.d("initializeTabs")
 
         shutdown()
@@ -350,18 +354,29 @@ class TabsManager @Inject constructor(
     }
 
     /**
-     * Safely restore previous tabs
+     * Safely restore previous tabs.
+     *
+     * The session file read, its Parcel unmarshalling, the binary recovery fallback and the
+     * recovery session bookkeeping all touch the disk, so they run on [Dispatchers.IO]. The
+     * failure snackbar is posted back on the caller's thread, which is the main thread.
      */
-    private fun tryRestorePreviousTabs(activity: Activity): MutableList<TabInitializer>
+    private suspend fun tryRestorePreviousTabs(activity: Activity): MutableList<TabInitializer>
     {
-        return try {
-            restorePreviousTabs()
-        } catch (ex: Throwable) {
-            // TODO: report this using firebase or local crash logs
-            Timber.e(ex,"restorePreviousTabs failed")
-            activity.snackbar(R.string.error_recovery_session)
-            createRecoverySession()
+        var failed = false
+        val initializers = withContext(Dispatchers.IO) {
+            try {
+                restorePreviousTabs()
+            } catch (ex: Throwable) {
+                // TODO: report this using firebase or local crash logs
+                Timber.e(ex,"restorePreviousTabs failed")
+                failed = true
+                createRecoverySession()
+            }
         }
+        if (failed) {
+            activity.snackbar(R.string.error_recovery_session)
+        }
+        return initializers
     }
 
 
@@ -856,6 +871,20 @@ class TabsManager @Inject constructor(
         iWebBrowser.updateSslState(aTab.currentSslState() ?: SslState.None)
 
         currentTabFromPresenter = aTab
+    }
+
+    /**
+     * Tab switch driven by the swipe-between-tabs gesture.
+     * Same as [tabChanged] but with an explicit direction so the slide animation
+     * matches the swipe (next tab slides in from the right, previous from the left).
+     * The tab must already be current (via [switchToTab]).
+     */
+    fun onTabChangedForSwipe(aTab: WebPageTab, aSwipeLeft: Boolean) {
+        if (aTab != currentTab) {
+            Timber.w("onTabChangedForSwipe: tab is not current")
+            return
+        }
+        onTabChanged(aTab, false, false, aSwipeLeft)
     }
 
     /**

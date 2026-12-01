@@ -50,15 +50,39 @@ class SessionsManager @Inject constructor(
     private var iSessions: ArrayList<Session> = ArrayList()
     private var iCurrentSessionName: String = ""
 
-    init {
-        // Load sessions eagerly when singleton is created
-        loadSessions()
+    // Set once the cache has been filled from disk.
+    @Volatile
+    private var iLoaded = false
+
+    /**
+     * Fill the in-memory cache from disk on first access.
+     *
+     * This used to run from an `init` block, which made the whole SESSIONS bundle get read and
+     * unmarshalled on whichever thread first injected this singleton - the activity's creation
+     * thread, i.e. the main thread. That froze startup for as long as the bundle took to deserialize
+     * (see the ANR audit: startup session restore). Deferring it here lets the first caller do it
+     * from a background dispatcher: [TabsManager] restores tabs from [Dispatchers.IO] and touches
+     * this manager there, so a cold start primes the cache off the main thread.
+     */
+    fun ensureLoaded() {
+        if (iLoaded) {
+            return
+        }
+        synchronized(this) {
+            if (iLoaded) {
+                return
+            }
+            // Set before loading: a re-entrant access from loadSessions must not recurse.
+            iLoaded = true
+            loadSessions()
+        }
     }
 
     /**
      * Get the current list of sessions.
      */
     fun sessions(): ArrayList<Session> {
+        ensureLoaded()
         return iSessions
     }
 
@@ -66,6 +90,7 @@ class SessionsManager @Inject constructor(
      * Get the current session name.
      */
     fun currentSessionName(): String {
+        ensureLoaded()
         return iCurrentSessionName
     }
 
@@ -110,6 +135,7 @@ class SessionsManager @Inject constructor(
      * Useful when sessions may have been modified externally.
      */
     fun reloadSessions() {
+        iLoaded = true
         loadSessions()
     }
 
@@ -158,6 +184,7 @@ class SessionsManager @Inject constructor(
      * Returns -1 if not found.
      */
     fun currentSessionIndex(): Int {
+        ensureLoaded()
         return iSessions.indexOfFirst { s -> s.name == iCurrentSessionName }
     }
 
@@ -166,6 +193,7 @@ class SessionsManager @Inject constructor(
      * Returns an empty Session if not found.
      */
     fun currentSession(): Session {
+        ensureLoaded()
         return session(iCurrentSessionName)
     }
 
@@ -175,6 +203,7 @@ class SessionsManager @Inject constructor(
      * TODO: have a better implementation
      */
     fun session(aName: String): Session {
+        ensureLoaded()
         if (iSessions.isEmpty()) {
             // TODO: Return session with Default name
             return Session()
@@ -195,6 +224,8 @@ class SessionsManager @Inject constructor(
      * This marks the new current session and updates all session states.
      */
     fun setCurrentSession(sessionName: String) {
+        // Loading first matters: saving an unloaded cache would overwrite the file with nothing.
+        ensureLoaded()
         // Update the current session name in cache
         iCurrentSessionName = sessionName
         //
@@ -223,6 +254,9 @@ class SessionsManager @Inject constructor(
     fun saveSessions() {
         Timber.d("saveSessions")
 
+        // Never persist an empty cache over a good file just because nothing loaded it yet.
+        ensureLoaded()
+
         val bundle = Bundle(javaClass.classLoader)
         bundle.putString(KEY_CURRENT_SESSION, iCurrentSessionName)
         bundle.putParcelableArrayList(KEY_SESSIONS, iSessions)
@@ -240,6 +274,7 @@ class SessionsManager @Inject constructor(
      * @return true if the session was deleted, false if it couldn't be deleted (e.g., it's the current session).
      */
     fun deleteSession(aSessionName: String): Boolean {
+        ensureLoaded()
         // TODO: handle case where we delete current session
         if (aSessionName == iCurrentSessionName) {
             // Can't do that for now
@@ -269,6 +304,7 @@ class SessionsManager @Inject constructor(
      * Check if the given string is a valid session name
      */
     fun isValidSessionName(aName: String): Boolean {
+        ensureLoaded()
         // Empty strings are not valid names
         if (aName.isBlank()) {
             return false
@@ -296,6 +332,7 @@ class SessionsManager @Inject constructor(
     fun renameSession(aOldName: String, aNewName: String) {
         Timber.d("Try rename session $aOldName to $aNewName")
 
+        ensureLoaded()
         val index = iSessions.indexOf(session(aOldName))
         Timber.d("Session index $index")
 
@@ -348,6 +385,8 @@ class SessionsManager @Inject constructor(
         // Clear cache
         iSessions.clear()
         iCurrentSessionName = ""
+        // Nothing left to load: do not resurrect deleted data on the next access.
+        iLoaded = true
     }
 }
 

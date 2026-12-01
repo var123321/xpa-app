@@ -29,6 +29,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import java.lang.reflect.Method
+import timber.log.Timber
 
 /**
  * To fix issues with wrong edge-to-edge bottom sheet top padding and status bar icon color…
@@ -36,19 +37,31 @@ import java.lang.reflect.Method
  * See: https://github.com/material-components/material-components-android/issues/2165
  */
 fun adjustBottomSheet(aDialog : BottomSheetDialog) {
-    // Get our private class
-    val classEdgeToEdgeCallback = Class.forName("com.google.android.material.bottomsheet.BottomSheetDialog\$EdgeToEdgeCallback")
-    // Get our private method
-    val methodSetPaddingForPosition: Method = classEdgeToEdgeCallback.getDeclaredMethod("setPaddingForPosition", View::class.java)
-    methodSetPaddingForPosition.isAccessible = true
-    // Get private field containing our EdgeToEdgeCallback instance
-    val fieldEdgeToEdgeCallback = BottomSheetDialog::class.java.getDeclaredField("edgeToEdgeCallback")
-    fieldEdgeToEdgeCallback.isAccessible = true
-    // Get our bottom sheet view field
-    val fieldBottomField = BottomSheetDialog::class.java.getDeclaredField("bottomSheet")
-    fieldBottomField.isAccessible = true
-    // Eventually call setPaddingForPosition from EdgeToEdgeCallback instance passing bottom sheet view as parameter
-    methodSetPaddingForPosition.invoke(fieldEdgeToEdgeCallback.get(aDialog),fieldBottomField.get(aDialog))
+    try {
+        // Get our private class
+        val classEdgeToEdgeCallback = Class.forName("com.google.android.material.bottomsheet.BottomSheetDialog\$EdgeToEdgeCallback")
+        // Get our private method
+        val methodSetPaddingForPosition: Method = classEdgeToEdgeCallback.getDeclaredMethod("setPaddingForPosition", View::class.java)
+        methodSetPaddingForPosition.isAccessible = true
+        // Get private field containing our EdgeToEdgeCallback instance
+        val fieldEdgeToEdgeCallback = BottomSheetDialog::class.java.getDeclaredField("edgeToEdgeCallback")
+        fieldEdgeToEdgeCallback.isAccessible = true
+        // Get our bottom sheet view field
+        val fieldBottomField = BottomSheetDialog::class.java.getDeclaredField("bottomSheet")
+        fieldBottomField.isAccessible = true
+        // Eventually call setPaddingForPosition from EdgeToEdgeCallback instance passing bottom sheet view as parameter
+        methodSetPaddingForPosition.invoke(fieldEdgeToEdgeCallback.get(aDialog),fieldBottomField.get(aDialog))
+    } catch (e: Throwable) {
+        /*
+         * Best effort only. This reaches into Material's private BottomSheetDialog internals, and
+         * those names are not part of its API: a Material upgrade, a shrinker that renames or
+         * strips the class, or a future Android hiding setAccessible all make the lookup throw.
+         * Previously that exception escaped to the caller and took down whatever screen opened
+         * the sheet; the sheet's own inset handling is a perfectly good fallback, so swallow it
+         * and let the dialog show with Material's default padding.
+         */
+        Timber.d(e, "adjustBottomSheet: Material internals unavailable, keeping default padding")
+    }
 }
 
 /**

@@ -99,6 +99,10 @@ class Device(abc.ABC):
         """Tap absolute screen coordinates."""
 
     @abc.abstractmethod
+    def swipe(self, x1: int, y1: int, x2: int, y2: int, ms: int = 300, wait: float = 0.8) -> None:
+        """Drag from (x1, y1) to (x2, y2) over ``ms`` milliseconds (scroll/fling)."""
+
+    @abc.abstractmethod
     def type_text(self, text: str, wait: float = 0.5) -> None:
         """Type text into the focused field."""
 
@@ -125,8 +129,25 @@ class Device(abc.ABC):
         """Start the app's main activity with a custom intent action (app must be running)."""
 
     @abc.abstractmethod
-    def start_component(self, component: str, action: str | None = None, wait: float = 2.0) -> None:
-        """Start an activity by fully-qualified component (``package/.Activity``)."""
+    def start_component(self, component: str, action: str | None = None, wait: float = 2.0,
+                        extras: dict[str, str] | None = None) -> None:
+        """Start an activity by fully-qualified component (``package/.Activity``).
+
+        ``extras`` are string extras for activities that pick their content from one.
+        """
+
+    @abc.abstractmethod
+    def deliver_intent(self, action: str, data: str | None = None, wait: float = 2.5,
+                       component: str | None = None) -> str:
+        """Deliver an intent implicitly (as another app would) and return the launcher output.
+
+        Implicit delivery is the point: it proves a manifest intent filter claims the
+        action/scheme and that any installed app can reach the handler with no gesture.
+
+        ``component`` sends it to one named activity instead, for schemes that resolve to
+        several filters (the system would show a chooser first). Exported handlers are
+        reachable that way by any caller, so it proves the same absence of a guard.
+        """
 
     @abc.abstractmethod
     def force_stop(self) -> None:
@@ -166,7 +187,12 @@ class Device(abc.ABC):
     # --- UI state ----------------------------------------------------------
 
     @abc.abstractmethod
-    def nodes(self) -> list[Node]:
+    def nodes(self, skip_subtrees: tuple[str, ...] = (), attempts: int = 8) -> list[Node]:
+        """Every on-screen node; ``skip_subtrees`` drops whole subtrees by class.
+
+        ``attempts`` caps uiautomator dump retries: polling loops inside a test want 1,
+        because a dump that is failing retries for a minute and eats the whole wait.
+        """
         ...
 
     @abc.abstractmethod
@@ -185,6 +211,22 @@ class Device(abc.ABC):
     def field_text(self) -> str:
         ...
 
+    def page_status(self, prefix: str = "status: ") -> str | None:
+        """The status the page under test reports through a sentinel DOM node.
+
+        Debug pages render a visible ``prefix + value`` text node and update it
+        alongside ``document.title``. This scans the UI hierarchy for the first
+        text starting with ``prefix`` and returns the rest — or ``None`` when no
+        such node exists (e.g. the wrong page is on screen). Deliberately rides
+        on plain page content instead of the toolbar label: the label shows the
+        site name in the pill design, so it is not a general readback channel.
+        """
+        for node in self.nodes():
+            text = (node.text or "").strip()
+            if text.startswith(prefix):
+                return text[len(prefix):].strip() or ""
+        return None
+
     @abc.abstractmethod
     def field_center(self) -> tuple[int, int] | None:
         ...
@@ -200,6 +242,10 @@ class Device(abc.ABC):
     @abc.abstractmethod
     def dropdown_present(self) -> bool:
         """True if a suggestions/autocomplete popup is present."""
+
+    @abc.abstractmethod
+    def search_overlay_present(self) -> bool:
+        """True if the full-screen search overlay is on screen."""
 
     @abc.abstractmethod
     def ssl_icon_visible(self) -> bool:

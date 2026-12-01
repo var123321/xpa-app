@@ -12,13 +12,24 @@
         android:layout_height="@dimen/desktop_tab_height"
         tools:parentTag="androidx.constraintlayout.widget.ConstraintLayout">
 
+        <!--
+          The horizontal (desktop-style) tab shelf, floating above the tool bar.
+
+          No band behind it: the strip is transparent, the tab chips are paper cards and
+          the action cluster is one paper card — the same surface language as the floating
+          pill below. Painting an opaque full-width strip here made the shelf read as a
+          second, welded-on bar stacked on the floating one.
+        -->
         <com.google.android.material.appbar.AppBarLayout
             android:layout_width="match_parent"
-            android:layout_height="match_parent">
+            android:layout_height="match_parent"
+            android:background="@android:color/transparent"
+            app:elevation="0dp">
 
             <LinearLayout android:orientation="horizontal"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent">
+
                 <!--
                 See: https://stackoverflow.com/questions/35681433/previewing-horizontal-recyclerview-in-android-studio/55128308
                 Apparently tools namespace is only for design time, cool stuff
@@ -33,6 +44,9 @@
                     android:layout_weight="1"
                     android:layout_width="0dp"
                     android:layout_height="@dimen/desktop_tab_height"
+                    android:paddingStart="@dimen/settings_toolbar_inset"
+                    android:paddingEnd="@dimen/settings_space_xs"
+                    android:clipToPadding="false"
                     android:requiresFadingEdge="horizontal|vertical"
                     android:overScrollMode="never"
                     android:scrollbars="none"
@@ -42,77 +56,103 @@
                     />
 
                 <!--
-                That layout is used to hide all action buttons when we have no room for them.
+                The tab actions, grouped in one paper card so their glyphs never sit
+                bare over an unknown page. Hidden by TabsDesktopView when the strip is
+                too narrow for them (phones in portrait); shown on tablets/TV.
                 -->
-                <LinearLayout
-                    android:id="@+id/action_buttons"
-                    android:visibility="visible"
-                    android:orientation="horizontal"
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/action_buttons_card"
                     android:layout_width="wrap_content"
-                    android:layout_height="match_parent">
+                    android:layout_height="48dp"
+                    android:layout_gravity="center_vertical"
+                    android:layout_marginVertical="4dp"
+                    android:layout_marginEnd="@dimen/settings_toolbar_inset"
+                    android:visibility="gone"
+                    app:cardCornerRadius="@dimen/settings_radius_row"
+                    app:cardElevation="0dp"
+                    app:cardBackgroundColor="@color/tab_surface"
+                    app:strokeColor="@color/tab_border"
+                    app:strokeWidth="@dimen/settings_stroke_width">
 
-                    <ImageButton
-                        android:id="@+id/action_close_all_tabs"
-                        style="?android:attr/actionButtonStyle"
+                    <LinearLayout
+                        android:id="@+id/action_buttons"
+                        android:visibility="visible"
+                        android:orientation="horizontal"
                         android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:contentDescription="@string/action_close_all_other_tabs"
-                        app:tooltipText="@{@string/action_close_all_other_tabs}"
-                        android:scaleType="center"
-                        app:srcCompat="@drawable/ic_delete_sweep"
-                        android:onClick="@{(view) -> uiController.executeAction(view.id)}"
-                        />
+                        android:layout_height="match_parent">
 
-                    <ImageButton
-                        android:id="@+id/action_restore_all_pages"
-                        style="?android:attr/actionButtonStyle"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:contentDescription="@string/action_restore_all_tabs"
-                        app:tooltipText="@{@string/action_restore_all_tabs}"
-                        android:scaleType="center"
-                        app:srcCompat="@drawable/ic_recycling"
-                        android:onClick="@{(view) -> uiController.executeAction(view.id)}"
-                        />
+                        <ImageButton
+                            android:id="@+id/action_close_all_tabs"
+                            android:layout_width="@dimen/settings_control_size"
+                            android:layout_height="@dimen/settings_control_size"
+                            android:background="?attr/selectableItemBackgroundBorderless"
+                            android:contentDescription="@string/action_close_all_other_tabs"
+                            android:scaleType="center"
+                            android:padding="12dp"
+                            app:srcCompat="@drawable/ic_delete_sweep"
+                            app:tint="@color/tab_text_foreground"
+                            app:tooltipText="@{@string/action_close_all_other_tabs}"
+                            android:onClick="@{(view) -> uiController.executeAction(view.id)}"
+                            />
 
-                    <ImageButton
-                        android:id="@+id/action_restore_page"
-                        style="?android:attr/actionButtonStyle"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:contentDescription="@string/action_restore_tab"
-                        app:tooltipText="@{@string/action_restore_tab}"
-                        android:scaleType="center"
-                        app:srcCompat="@drawable/ic_restore_from_trash"
-                        android:onClick="@{(view) -> uiController.executeAction(view.id)}"
-                        />
+                        <ImageButton
+                            android:id="@+id/action_restore_all_pages"
+                            android:layout_width="@dimen/settings_control_size"
+                            android:layout_height="@dimen/settings_control_size"
+                            android:background="?attr/selectableItemBackgroundBorderless"
+                            android:contentDescription="@string/action_restore_all_tabs"
+                            android:scaleType="center"
+                            android:padding="12dp"
+                            app:srcCompat="@drawable/ic_recycling"
+                            app:tint="@color/tab_text_foreground"
+                            app:tooltipText="@{@string/action_restore_all_tabs}"
+                            android:onClick="@{(view) -> uiController.executeAction(view.id)}"
+                            />
 
-                    <ImageButton
-                        android:id="@+id/action_new_tab"
-                        style="?android:attr/actionButtonStyle"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:contentDescription="@string/action_new_tab"
-                        app:tooltipText="@{@string/action_new_tab}"
-                        android:scaleType="center"
-                        app:srcCompat="@drawable/ic_action_plus"
-                        android:onClick="@{(view) -> uiController.executeAction(view.id)}"
-                        />
+                        <ImageButton
+                            android:id="@+id/action_restore_page"
+                            android:layout_width="@dimen/settings_control_size"
+                            android:layout_height="@dimen/settings_control_size"
+                            android:background="?attr/selectableItemBackgroundBorderless"
+                            android:contentDescription="@string/action_restore_tab"
+                            android:scaleType="center"
+                            android:padding="12dp"
+                            app:srcCompat="@drawable/ic_restore_from_trash"
+                            app:tint="@color/tab_text_foreground"
+                            app:tooltipText="@{@string/action_restore_tab}"
+                            android:onClick="@{(view) -> uiController.executeAction(view.id)}"
+                            />
 
-                    <ImageButton
-                        android:id="@+id/action_sessions"
-                        style="?android:attr/actionButtonStyle"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:contentDescription="@string/action_sessions"
-                        app:tooltipText="@{@string/action_sessions}"
-                        android:scaleType="center"
-                        app:srcCompat="@drawable/ic_tab_group_outline"
-                        android:onClick="@{(view) -> uiController.executeAction(view.id)}"
-                        />
-                </LinearLayout>
+                        <ImageButton
+                            android:id="@+id/action_new_tab"
+                            android:layout_width="@dimen/settings_control_size"
+                            android:layout_height="@dimen/settings_control_size"
+                            android:background="?attr/selectableItemBackgroundBorderless"
+                            android:contentDescription="@string/action_new_tab"
+                            android:scaleType="center"
+                            android:padding="12dp"
+                            app:srcCompat="@drawable/ic_add_rounded"
+                            app:tint="@color/tab_text_foreground"
+                            app:tooltipText="@{@string/action_new_tab}"
+                            android:onClick="@{(view) -> uiController.executeAction(view.id)}"
+                            />
+
+                        <ImageButton
+                            android:id="@+id/action_sessions"
+                            android:layout_width="@dimen/settings_control_size"
+                            android:layout_height="@dimen/settings_control_size"
+                            android:background="?attr/selectableItemBackgroundBorderless"
+                            android:contentDescription="@string/action_sessions"
+                            android:scaleType="center"
+                            android:padding="12dp"
+                            app:srcCompat="@drawable/ic_tab_group_outline"
+                            app:tint="@color/tab_text_foreground"
+                            app:tooltipText="@{@string/action_sessions}"
+                            android:onClick="@{(view) -> uiController.executeAction(view.id)}"
+                            />
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
             </LinearLayout>
         </com.google.android.material.appbar.AppBarLayout>
     </merge>
 </layout>
-

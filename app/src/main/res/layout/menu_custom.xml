@@ -39,61 +39,66 @@
 
         <LinearLayout
             android:id="@+id/header"
-            android:layout_width="250dp"
+            android:layout_width="280dp"
             android:layout_height="56dp"
             android:gravity="center"
             android:orientation="horizontal">
 
             <ImageButton
                 android:id="@+id/menuShortcutRefresh"
-                style="?android:attr/actionButtonStyle"
+                style="@style/MenuShortcutButton"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:contentDescription="@string/action_reload"
                 app:tooltipText="@{@string/action_reload}"
-                app:srcCompat="@drawable/ic_action_refresh" />
+                app:tint="?attr/settingsTileIcon"
+                app:srcCompat="@drawable/ic_refresh_rounded" />
 
             <ImageButton
                 android:id="@+id/menuShortcutBack"
-                style="?android:attr/actionButtonStyle"
+                style="@style/MenuShortcutButton"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:contentDescription="@string/action_back"
                 app:tooltipText="@{@string/action_back}"
-                app:srcCompat="@drawable/ic_action_back" />
+                app:tint="?attr/settingsTileIcon"
+                app:srcCompat="@drawable/ic_arrow_back_rounded" />
 
             <ImageButton
                 android:id="@+id/menuShortcutForward"
-                style="?android:attr/actionButtonStyle"
+                style="@style/MenuShortcutButton"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:contentDescription="@string/action_forward"
                 app:tooltipText="@{@string/action_forward}"
-                app:srcCompat="@drawable/ic_action_forward" />
+                app:tint="?attr/settingsTileIcon"
+                app:srcCompat="@drawable/ic_arrow_forward_rounded" />
 
             <ImageButton
                 android:id="@+id/menuShortcutBookmarks"
-                style="?android:attr/actionButtonStyle"
+                style="@style/MenuShortcutButton"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:contentDescription="@string/action_bookmarks"
                 app:tooltipText="@{@string/action_bookmarks}"
+                app:tint="?attr/settingsTileIcon"
                 app:srcCompat="@drawable/round_star_border_24"
                 android:visibility="gone"
                 />
 
             <ImageButton
                 android:id="@+id/menuShortcutHome"
-                style="?android:attr/actionButtonStyle"
+                style="@style/MenuShortcutButton"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:contentDescription="@string/action_show_homepage"
                 app:tooltipText="@{@string/action_show_homepage}"
+                app:tint="?attr/settingsTileIcon"
                 app:srcCompat="@drawable/ic_home_outline" />
 
         </LinearLayout>
@@ -106,19 +111,12 @@
             android:layout_height="0dp"
             android:layout_weight="1">
 
-            <View
-                android:layout_width="match_parent"
-                android:layout_marginHorizontal="8dp"
-                android:layout_height="2dp"
-                android:background="?android:attr/listDivider"
-                />
-
             <ScrollView
                 android:id="@+id/scrollViewItems"
-                android:layout_width="250dp"
+                android:layout_width="280dp"
                 android:layout_height="0dp"
                 android:layout_weight="1"
-                android:paddingBottom="10dp"
+                android:paddingBottom="@dimen/settings_space_s"
                 android:requiresFadingEdge="vertical">
 
                 <LinearLayout
@@ -185,17 +183,8 @@
                         style="@style/BrowserTextMenuItem"
                         android:visibility="gone"
                         tools:visibility="visible"
-                        app:drawableStartCompat="@drawable/ic_action_plus"
+                        app:drawableStartCompat="@drawable/ic_add_rounded"
                         android:text="@string/action_new_tab" />
-
-                    <TextView
-                        android:id="@+id/menuItemIncognito"
-                        style="@style/BrowserTextMenuItem"
-                        android:visibility="gone"
-                        tools:visibility="visible"
-                        app:drawableStartCompat="@drawable/ic_incognito"
-                        android:text="@string/action_incognito"
-                        android:enabled="true" />
 
                     <TextView
                         android:id="@+id/menuItemOptions"
@@ -339,7 +328,6 @@
                         style="@style/BrowserTextMenuItem"
                         android:visibility="gone"
                         tools:visibility="visible"
-                        android:background="?attr/selectableItemBackground"
                         app:drawableStartCompat="@drawable/ic_translate"
                         android:text="@string/action_translate" />
 
@@ -390,7 +378,7 @@
                         style="@style/BrowserTextMenuItem"
                         android:visibility="gone"
                         tools:visibility="visible"
-                        app:drawableStartCompat="@drawable/ic_action_refresh"
+                        app:drawableStartCompat="@drawable/ic_refresh_rounded"
                         android:text="@string/action_force_reload"
                         />
 

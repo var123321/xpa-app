@@ -4,12 +4,24 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!--
+      One chip in the horizontal (desktop-style) tab shelf. Same card language as the
+      vertical drawer card in tab_list_item.xml: tab_surface fill, 1dp tab_border
+      hairline, no elevation, row radius; the foreground card gets the mint 2dp ring
+      (set at runtime by TabsDesktopAdapter). Margins are start/end so the bar mirrors
+      correctly in RTL, and 4dp vertical so a 48dp chip sits inside the 56dp strip.
+    -->
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/tab_item_background"
         android:layout_width="@dimen/desktop_tab_width"
         android:layout_height="match_parent"
-        android:layout_marginHorizontal="2dp"
-        android:layout_marginVertical="0dp"
+        android:layout_marginHorizontal="@dimen/settings_space_xs"
+        android:layout_marginVertical="@dimen/settings_space_xs"
+        app:cardCornerRadius="@dimen/settings_radius_row"
+        app:cardElevation="0dp"
+        app:cardBackgroundColor="@color/tab_surface"
+        app:strokeColor="@color/tab_border"
+        app:strokeWidth="@dimen/settings_stroke_width"
         android:clickable="true"
         android:focusable="true"
         android:checkable="false"
@@ -21,15 +33,15 @@
             android:clickable="false"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingHorizontal="6dp"
+            android:paddingHorizontal="@dimen/settings_space_xs"
             android:weightSum="1">
 
             <apex.browser.view.ImageView
                 android:id="@+id/faviconTab"
                 android:layout_width="20dp"
                 android:layout_height="20dp"
-                android:layout_marginLeft="7dp"
-                android:layout_marginRight="7dp"
+                android:layout_marginStart="@dimen/settings_space_s"
+                android:layout_marginEnd="@dimen/settings_space_s"
                 android:contentDescription="@null"
                 android:gravity="center_vertical" />
 
@@ -39,19 +51,20 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:ellipsize="end"
-                android:fontFamily="sans-serif"
+                android:fontFamily="@font/plus_jakarta_sans"
                 android:gravity="center_vertical"
                 android:maxLines="1"
                 android:minHeight="?android:attr/listPreferredItemHeightSmall"
                 android:singleLine="true"
-                android:textAppearance="?android:attr/textAppearanceSmall" />
+                android:textColor="@color/tab_text_foreground"
+                android:textSize="@dimen/settings_text_body" />
 
             <FrameLayout
                 android:id="@+id/deleteAction"
                 android:layout_width="@dimen/material_grid_touch_small"
                 android:layout_height="match_parent"
                 android:layout_gravity="center_vertical"
-                android:background="?attr/actionBarItemBackground"
+                android:background="?attr/selectableItemBackgroundBorderless"
                 android:gravity="center">
 
                 <apex.browser.view.ImageView

@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+iOS-style layouts on purpose: this screen is presented as an iOS sheet, so every row and section
+header uses preference_download_ios / preference_category_ios instead of the settings cards.
+-->
 <androidx.preference.PreferenceScreen xmlns:a="http://schemas.android.com/apk/res/android"
     xmlns:x="http://schemas.android.com/apk/res-auto"
     xmlns:t="http://schemas.android.com/tools">
@@ -11,25 +15,29 @@
         <Preference
             a:key="pref_explore_downloads"
             a:title="@string/pref_title_downloads_open_folder"
-            a:icon="@drawable/ic_folder_open_outline" />
+            a:icon="@drawable/ic_folder_open_outline"
+            a:layout="@layout/preference_download_ios" />
 
         <Preference
             a:key="pref_clean_downloads"
             a:title="@string/pref_title_downloads_clean"
             a:summary="@string/pref_summary_downloads_clean"
-            a:icon="@drawable/ic_cleaning_services_outline" />
+            a:icon="@drawable/ic_cleaning_services_outline"
+            a:layout="@layout/preference_download_ios" />
 
         <Preference
             a:key="pref_remove_all_downloads"
             a:title="@string/pref_title_downloads_remove_all"
             a:summary="@string/pref_summary_downloads_remove_all"
-            a:icon="@drawable/ic_delete_sweep_outline" />
+            a:icon="@drawable/ic_delete_sweep_outline"
+            a:layout="@layout/preference_download_ios" />
 
         <Preference
             a:key="pref_delete_all_downloads"
             a:title="@string/pref_title_downloads_delete_all"
             a:summary="@string/pref_summary_downloads_delete_all"
-            a:icon="@drawable/ic_delete_forever_outline" />
+            a:icon="@drawable/ic_delete_forever_outline"
+            a:layout="@layout/preference_download_ios" />
 
     </x.PreferenceCategory>
 
@@ -40,4 +48,3 @@
     </x.PreferenceCategory>
 
 </androidx.preference.PreferenceScreen>
-

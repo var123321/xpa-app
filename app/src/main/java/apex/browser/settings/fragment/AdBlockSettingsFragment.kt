@@ -26,6 +26,8 @@ import dagger.hilt.android.AndroidEntryPoint
 import jp.hazuki.yuzubrowser.adblock.repository.abp.AbpDao
 import jp.hazuki.yuzubrowser.adblock.repository.abp.AbpEntity
 import kotlinx.coroutines.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.io.File
 import java.io.IOException
@@ -47,16 +49,21 @@ class AdBlockSettingsFragment : AbstractSettingsFragment() {
     private lateinit var abpDao: AbpDao
     private val entityPrefs = mutableMapOf<Int, DetailSwitchPreference>()
 
+    // App-lifetime scope instead of GlobalScope: blocklist updates and the post-destroy reload
+    // must outlive this fragment, so use the structured SupervisorJob pattern from Component
+    // (main/immediate is never used here; per-launch dispatchers are passed explicitly below).
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
     // if blocklist changed, they need to be reloaded, but this should happen only once
     //  if reloadLists is true, list reload will be launched onDestroy
     private var reloadLists = false
 
-    // updater is launched in background, and lists should not be reloaded while updater is running
-    //  int since multiple lists could be updated at the same time
-    private var updatesRunning = 0
+    // Tracks in-flight update jobs so onDestroy can wait for them to finish without polling.
+    private val updateJobsMutex = Mutex()
+    private val updateJobs = mutableListOf<Job>()
 
-    // uri of temporary blocklist file
-    private var fileUri: Uri? = null
+    // Deferred resolved by onActivityResult; replaces the fileUri polling loop.
+    private var filePicker: CompletableDeferred<Uri?>? = null
 
     // Our preferences filters category, will contains our filters file entries
     private lateinit var filtersCategory: PreferenceGroup
@@ -228,12 +235,11 @@ class AdBlockSettingsFragment : AbstractSettingsFragment() {
     // update filter list and adjust displayed last update time
     //  update all lists if no entity provided
     private fun updateFilterList(abpEntity: AbpEntity?, forceUpdate: Boolean) {
-        GlobalScope.launch(Dispatchers.IO) {
+        val job = appScope.launch(Dispatchers.IO) {
             // do nothing if update not required
             if (!forceUpdate && abpEntity != null && !abpListUpdater.needsUpdate(abpEntity))
                 return@launch
 
-            ++updatesRunning
             activity?.runOnUiThread {
                 if (abpEntity != null)
                     entityPrefs[abpEntity.entityId]?.summary = resources.getString(R.string.blocklist_updating)
@@ -254,7 +260,11 @@ class AdBlockSettingsFragment : AbstractSettingsFragment() {
                 for (entity in abpDao.getAll())
                     updateSummary(entity)
             }
-            --updatesRunning
+        }
+        appScope.launch {
+            updateJobsMutex.withLock { updateJobs.add(job) }
+            job.join()
+            updateJobsMutex.withLock { updateJobs.remove(job) }
         }
     }
 
@@ -289,21 +299,21 @@ class AdBlockSettingsFragment : AbstractSettingsFragment() {
                 fileChooseButton.setOnClickListener {
                     // show file chooser
                     //  no storage permission necessary
-                    fileUri = null
+                    val picker = CompletableDeferred<Uri?>()
+                    filePicker = picker
                     val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                         addCategory(Intent.CATEGORY_OPENABLE)
                         type = TEXT_MIME_TYPE
                     }
                     startActivityForResult(intent, FILE_REQUEST_CODE)
 
-                    // wait until file was chosen
+                    // await the result without polling
                     lifecycleScope.launch {
-                        while (fileUri == null)
-                            delay(200)
+                        val uri = picker.await()
 
                         // don't update if it's the fake http uri provided on file chooser cancel
-                        if (fileUri?.scheme == "file") {
-                            entity.url = fileUri.toString()
+                        if (uri?.scheme == "file") {
+                            entity.url = uri.toString()
                             updateButton(dialog?.getButton(AlertDialog.BUTTON_POSITIVE), entity.url, entity.title)
                             fileChooseButton.text = getString(R.string.local_file_chosen)
                             needsUpdate = true
@@ -438,11 +448,12 @@ class AdBlockSettingsFragment : AbstractSettingsFragment() {
 
     override fun onDestroy() {
         super.onDestroy()
-        // reload lists after updates are done
-        if (reloadLists || updatesRunning > 0) {
-            GlobalScope.launch(Dispatchers.Default) {
-                while (updatesRunning > 0)
-                    delay(200)
+        // Wait for all in-flight updates to finish before reloading lists.
+        // Uses job.join() instead of polling so no CPU is wasted.
+        if (reloadLists || updateJobs.isNotEmpty()) {
+            appScope.launch(Dispatchers.Default) {
+                val snapshot = updateJobsMutex.withLock { updateJobs.toList() }
+                snapshot.forEach { it.join() }
                 if (reloadLists)
                     abpBlockerManager.loadLists()
             }
@@ -452,22 +463,23 @@ class AdBlockSettingsFragment : AbstractSettingsFragment() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         if (requestCode == FILE_REQUEST_CODE) {
             if (resultCode == Activity.RESULT_OK) {
-                val dataUri = data?.data ?: return
-                val cacheDir = activity?.externalCacheDir ?: return
-                val inputStream = activity?.contentResolver?.openInputStream(dataUri) ?: return
+                val dataUri = data?.data ?: run { filePicker?.complete(null); return }
+                val cacheDir = activity?.externalCacheDir ?: run { filePicker?.complete(null); return }
+                val inputStream = activity?.contentResolver?.openInputStream(dataUri) ?: run { filePicker?.complete(null); return }
                 try {
                     // copy file to temporary file, like done by lightning
                     val outputFile = File(cacheDir, BLOCK_LIST_FILE)
                     inputStream.copyTo(outputFile.outputStream())
-                    fileUri = Uri.fromFile(outputFile)
+                    filePicker?.complete(Uri.fromFile(outputFile))
                     return
                 } catch (exception: IOException) {
+                    filePicker?.complete(null)
                     return
                 }
             } else {
                 activity?.toast(R.string.action_message_canceled)
-                // set some fake uri to cancel wait-for-file loop
-                fileUri = Uri.parse("http://no.file")
+                // signal cancellation to the awaiting coroutine
+                filePicker?.complete(null)
             }
         }
         super.onActivityResult(requestCode, resultCode, data)

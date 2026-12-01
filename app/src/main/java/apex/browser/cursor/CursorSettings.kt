@@ -25,7 +25,7 @@ package apex.browser.cursor
 /**
  * Everything [CursorController] needs to read from the hosting app's settings.
  *
- * Kept as a tiny interface (rather than a dependency on Fulguris' `UserPreferences`) so the whole
+ * Kept as a tiny interface (rather than a dependency on Apex' `UserPreferences`) so the whole
  * `cursor` package stays free of app specifics and can be pulled into a standalone library.
  */
 interface CursorSettings {

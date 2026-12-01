@@ -13,7 +13,6 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.provider.Settings
 import android.text.format.Formatter
 import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
@@ -23,6 +22,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import apex.browser.R
 import apex.browser.extensions.copyToClipboard
 import apex.browser.extensions.toast
+import apex.browser.download.DownloadUtils
 import apex.browser.utils.Utils
 import timber.log.Timber
 import javax.inject.Inject
@@ -151,6 +151,7 @@ class DownloadsFragment : PreferenceFragmentCompat() {
         setPreferencesFromResource(R.xml.preference_downloads, rootKey)
 
         downloadsListCategory = findPreference("downloads_list_category")!!
+        // The iOS row/category layouts are declared in preference_downloads.xml.
 
         // Set up explore downloads folder action
         findPreference<Preference>("pref_explore_downloads")?.setOnPreferenceClickListener {
@@ -495,17 +496,11 @@ class DownloadsFragment : PreferenceFragmentCompat() {
         if (status == DownloadManager.STATUS_FAILED) {
             hasFailedOrOrphaned = true
             hasRemovable = true
-        } else if (status == DownloadManager.STATUS_SUCCESSFUL && localUri != null) {
-            val uri = android.net.Uri.parse(localUri)
-            val file = java.io.File(uri.path ?: "")
-            if (!file.exists()) {
+        } else if (status == DownloadManager.STATUS_SUCCESSFUL) {
+            if (!DownloadUtils.exists(requireContext(), localUri)) {
                 hasFailedOrOrphaned = true
-                hasRemovable = true
-            } else {
-                if (file.canRead() || file.canWrite()) {
-                    hasRemovable = true
-                }
             }
+            hasRemovable = true
         } else if (status != DownloadManager.STATUS_SUCCESSFUL) {
             hasRemovable = true
         }
@@ -554,19 +549,10 @@ class DownloadsFragment : PreferenceFragmentCompat() {
         // Try to get actual filename from local URI first, then fall back to title
         var displayTitle = downloadData.title ?: "Unknown"
 
-        // Extract filename from local URI if available
+        // Extract filename from local URI if available (content:// on Android 10+)
         val localUri = downloadData.localUri
         if (localUri != null) {
-            try {
-                val fileUri = android.net.Uri.parse(localUri)
-                val file = java.io.File(fileUri.path ?: "")
-                val filename = file.name
-                if (filename.isNotBlank()) {
-                    displayTitle = filename
-                }
-            } catch (e: Exception) {
-                Timber.d(e, "Failed to extract filename from local URI")
-            }
+            displayTitle = DownloadUtils.displayName(requireContext(), localUri, displayTitle)
         } else {
             // For failed/pending downloads, try to extract filename from original URI
             val originalUri = downloadData.uri
@@ -917,103 +903,12 @@ class DownloadsFragment : PreferenceFragmentCompat() {
     }
 
     /**
-     * Remove download entry from DownloadManager without deleting the file.
-     * This is a workaround since DownloadManager.remove() always deletes both entry and file.
-     *
-     * Strategy:
-     * 1. Rename the file to a temporary name
-     * 2. Call downloadManager.remove() - it won't find the original file to delete
-     * 3. Rename the file back to its original name
-     *
-     * @return true if successful, false otherwise
+     * Remove a DownloadManager entry without deleting the downloaded file.
+     * Delegates to [DownloadUtils.removeFromListOnly], which handles both the legacy
+     * `file://` paths and the `content://` MediaStore URIs used on Android 10+.
      */
-    private fun removeFromListOnly(downloadId: Long): Boolean {
-        val query = DownloadManager.Query().setFilterById(downloadId)
-        val cursor = downloadManager.query(query)
-
-        if (!cursor.moveToFirst()) {
-            cursor.close()
-            return false
-        }
-
-        val localUriString = cursor.getString(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_LOCAL_URI))
-        cursor.close()
-
-        if (localUriString == null) {
-            // No file to preserve, just remove
-            downloadManager.remove(downloadId)
-            return true
-        }
-
-        try {
-            val fileUri = localUriString.toUri()
-            val originalFile = java.io.File(fileUri.path ?: return false)
-
-            if (!originalFile.exists()) {
-                // File doesn't exist, just remove the entry
-                downloadManager.remove(downloadId)
-                return true
-            }
-
-            // Create temporary file with unique name
-            val tempFile = java.io.File(originalFile.parentFile, "tmp_${System.currentTimeMillis()}_${originalFile.name}")
-
-            // Try to rename first (fast, works if we have write permission)
-            if (originalFile.renameTo(tempFile)) {
-                // Rename succeeded - remove from DownloadManager (won't find file to delete)
-                downloadManager.remove(downloadId)
-
-                // Rename back to original
-                if (tempFile.renameTo(originalFile)) {
-                    Timber.d("Successfully removed download via rename")
-                    return true
-                } else {
-                    Timber.e("Failed to rename back! File is now: ${tempFile.absolutePath}")
-                    return false
-                }
-            }
-
-            // Rename failed (probably no write permission) - try copy approach
-            Timber.d("Rename failed, trying copy approach")
-
-            // Check if we at least have read permission
-            if (!originalFile.canRead()) {
-                Timber.w("Cannot read file, cannot preserve it")
-                return false
-            }
-
-            // Copy the file to temp location
-            originalFile.inputStream().use { input ->
-                tempFile.outputStream().use { output ->
-                    input.copyTo(output)
-                }
-            }
-
-            // Remove from DownloadManager (will fail to delete the file but will remove entry)
-            downloadManager.remove(downloadId)
-
-            // Verify the copy was successful
-            if (tempFile.exists() && tempFile.length() == originalFile.length()) {
-                Timber.d("Successfully removed download via copy (original file preserved)")
-                // Note: tempFile remains as a backup copy - we can't delete the original due to permissions
-                // Clean up temp file if it exists
-                try {
-                    tempFile.delete()
-                } catch (e: Exception) {
-                    Timber.d("Could not delete temp file: ${e.message}")
-                }
-                return true
-            } else {
-                // Copy failed, clean up and return false
-                tempFile.delete()
-                return false
-            }
-
-        } catch (e: Exception) {
-            Timber.e(e, "Error removing download from list")
-            return false
-        }
-    }
+    private fun removeFromListOnly(downloadId: Long): Boolean =
+        DownloadUtils.removeFromListOnly(requireContext(), downloadManager, downloadId)
 
     /**
      * Remove download from DownloadManager.
@@ -1184,14 +1079,6 @@ class DownloadsFragment : PreferenceFragmentCompat() {
             Timber.d("URI: $uri")
             Timber.d("MIME type: $mimeType")
 
-            // Check if this is an APK and if we need install permission
-            if (mimeType == "application/vnd.android.package-archive") {
-                if (!canInstallPackages()) {
-                    requestInstallPermission()
-                    return
-                }
-            }
-
             val openIntent = android.content.Intent(android.content.Intent.ACTION_VIEW)
             openIntent.setDataAndType(uri, mimeType)
             openIntent.flags = android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or
@@ -1218,44 +1105,6 @@ class DownloadsFragment : PreferenceFragmentCompat() {
         } else {
             Timber.e("URI is null for download ID: $downloadId")
         }
-    }
-
-    /**
-     * Check if the app has permission to install packages.
-     * Required for Android 8.0+ (API 26+) when opening APK files.
-     */
-    private fun canInstallPackages(): Boolean {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            requireContext().packageManager.canRequestPackageInstalls()
-        } else {
-            true // Permission not required before Android 8.0
-        }
-    }
-
-    /**
-     * Request install packages permission.
-     * Shows a dialog explaining why the permission is needed, then opens settings.
-     * User needs to manually grant permission and come back to open the APK.
-     */
-    private fun requestInstallPermission() {
-        MaterialAlertDialogBuilder(requireContext())
-            .setTitle(R.string.dialog_title_install_apk)
-            .setMessage(R.string.dialog_message_install_apk)
-            .setPositiveButton(R.string.action_open) { _, _ ->
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES).apply {
-                        data = Uri.parse("package:${requireContext().packageName}")
-                    }
-                    try {
-                        startActivity(intent)
-                    } catch (e: Exception) {
-                        Timber.e(e, "Failed to open install permission settings")
-                        activity?.toast(R.string.install_permission_denied)
-                    }
-                }
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
     }
 
     /**
@@ -1698,6 +1547,9 @@ class DownloadsFragment : PreferenceFragmentCompat() {
         private val speedWindowMs = 10000L // 10 seconds window
 
         init {
+            // iOS-style cell instead of the settings card: flat row, 15sp semibold title,
+            // 13sp secondary status, hairline separator. See preference_download_ios.xml.
+            layoutResource = R.layout.preference_download_ios
             // Set title to single line with ellipsis in the middle
             titleEllipsize = android.text.TextUtils.TruncateAt.MIDDLE
             // Workaround our dodgy line wraps

@@ -15,8 +15,12 @@ import androidx.lifecycle.LifecycleOwner
 import apex.browser.Component
 import apex.browser.utils.isBookmarkUrl
 import apex.browser.utils.isDownloadsUrl
+import apex.browser.utils.isBookmarkUri
+import apex.browser.utils.isHistoryUri
 import apex.browser.utils.isHistoryUrl
+import apex.browser.utils.isHomeUri
 import apex.browser.utils.isIncognitoPageUrl
+import apex.browser.utils.isIncognitoUri
 import apex.browser.utils.isSpecialUrl
 import apex.browser.utils.isStartPageUrl
 import apex.browser.view.BookmarkPageInitializer
@@ -405,12 +409,17 @@ class TabsManager @Inject constructor(
      * Provide a tab initializer for the given special URL
      */
     fun tabInitializerForSpecialUrl(url: String): TabInitializer {
+        // Each internal page is matched by both the generated file:// form (used
+        // when the page is already built) and the scheme+host form the tab model
+        // actually stores (`apex://home` etc). Matching only one of the two was
+        // the "History page restored as Home page" bug: every internal URL fell
+        // through to the `else`.
         return when {
-            url.isBookmarkUrl() -> bookmarkPageInitializer
+            url.isBookmarkUrl() || url.isBookmarkUri() -> bookmarkPageInitializer
             url.isDownloadsUrl() -> downloadPageInitializer
-            url.isStartPageUrl() -> homePageInitializer
-            url.isIncognitoPageUrl() -> incognitoPageInitializer
-            url.isHistoryUrl() -> historyPageInitializer
+            url.isStartPageUrl() || url.isHomeUri() -> homePageInitializer
+            url.isIncognitoPageUrl() || url.isIncognitoUri() -> incognitoPageInitializer
+            url.isHistoryUrl() || url.isHistoryUri() -> historyPageInitializer
             else -> homePageInitializer
         }
     }

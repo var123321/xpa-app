@@ -112,6 +112,17 @@
                             <include layout="@layout/touch_tab_switcher"
                                 android:id="@+id/fabInclude" />
 
+                            <FrameLayout
+                                android:id="@+id/home_compose_container"
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent"
+                                android:visibility="gone">
+                                <androidx.compose.ui.platform.ComposeView
+                                    android:id="@+id/home_compose_view"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="match_parent" />
+                            </FrameLayout>
+
                         </androidx.coordinatorlayout.widget.CoordinatorLayout>
                     </LinearLayout>
 
@@ -144,7 +155,7 @@
                 android:background="?android:attr/colorBackground"
                 android:fitsSystemWindows="true"
                 android:weightSum="1"
-                android:layout_marginLeft="-64dp"
+                android:layout_marginStart="-64dp"
                 android:clickable="true" >
 
                 <!--  We added the content for cutout support to be able to set margins conveniently -->
@@ -169,7 +180,7 @@
                 android:background="?android:attr/colorBackground"
                 android:fitsSystemWindows="true"
                 android:weightSum="1"
-                android:layout_marginLeft="-64dp"
+                android:layout_marginStart="-64dp"
                 android:clickable="true">
 
                 <!--  We added the content for cutout support to be able to set margins conveniently -->
@@ -184,18 +195,40 @@
         </androidx.drawerlayout.widget.DrawerLayout>
 
         <!--
+          The full-screen search overlay (search_overlay.xml) is NOT included here:
+          SearchOverlayController inflates it and appends it as the LAST child of this
+          CoordinatorLayout at runtime, making it the topmost view so it covers the page
+          and the floating toolbar. The toolbar is hidden while the overlay is up — the
+          overlay has its own search field, and leaving the pill visible would put two
+          address fields on screen at once. Adding it as a child from code keeps the
+          overlay out of the DataBinding tree (it has its own lifecycle).
+        -->
+
+        <!--
           Floating Safari-style bottom toolbar — overlays the web content.
           Placed as a direct CoordinatorLayout child with gravity=bottom so
           it truly floats above the page (zero space reserved in the layout flow).
           toolbar.xml contains the transparent wrapper; toolbar_content.xml
           inflates the actual floating pill card inside it.
         -->
+        <androidx.compose.ui.platform.ComposeView
+            android:id="@+id/search_compose_view"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone" />
+
         <include
             android:id="@+id/toolbar_include"
             layout="@layout/toolbar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_gravity="bottom" />
+
+        <androidx.compose.ui.platform.ComposeView
+            android:id="@+id/tabs_compose_view"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone" />
 
         <!-- Android TV cursor overlay, controlled by apex.cursor.CursorController.
              The CursorView is transparent and non-focusable and spans the WHOLE activity (toolbar
@@ -207,6 +240,8 @@
              "already has a parent"; a plain FrameLayout parent repars reliably. While an HTML5
              video is fullscreen the activity re-parents the CursorView into the fullscreen
              container (which sits on the decor view, above this one) instead. -->
+        
+
         <FrameLayout
             android:id="@+id/cursorOverlayHost"
             android:layout_width="match_parent"
@@ -219,6 +254,15 @@
                 android:alpha="0"
                 android:visibility="gone" />
         </FrameLayout>
+
+        <!-- First-run coach-mark tour (ApexIosUiController.showQuickTour). A full-screen
+             ComposeView kept GONE until the tour runs, so it never intercepts touches of
+             the page or the bar. Topmost child: it dims everything, bar included. -->
+        <androidx.compose.ui.platform.ComposeView
+            android:id="@+id/tour_compose_view"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone" />
 
 
 

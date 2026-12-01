@@ -36,7 +36,9 @@ import javax.inject.Singleton
  */
 @Singleton
 class UserScriptManager @Inject constructor(
-    @ApplicationContext private val context: Context
+    @ApplicationContext private val context: Context,
+    private val gmApi: apex.browser.js.GmApi,
+    private val documentStartJs: apex.browser.js.DocumentStart
 ) {
 
     private val scriptsDir = File(context.filesDir, "userscripts")
@@ -271,22 +273,61 @@ class UserScriptManager @Inject constructor(
             Timber.d("Injecting userscript: '${script.name}' (ID: ${script.id}, version: ${script.version})")
         }
 
-        // Combine all matching scripts with error handling
-        return scripts.joinToString("\n\n") { script ->
-            """
-            // === User Script: ${script.name} ===
-            // Version: ${script.version}
-            // ID: ${script.id}
-            (function() {
-                try {
-                    ${script.code}
-                    console.log('fulguris: ex: loaded "${script.name}"');
-                } catch (e) {
-                    console.error('fulguris: ex: "${script.name}" - ' + (e.stack || e.toString()));
-                }
-            })();
-            """.trimIndent()
+        // Combine all matching scripts with error handling.
+        // The Greasemonkey API prelude goes first: a script that calls GM_xmlhttpRequest on its
+        // first line would otherwise throw before doing anything. The prelude is idempotent, so
+        // prepending it to every batch is free.
+        return buildString {
+            append(gmApi.provideJs())
+            append("\n\n")
+            append(scripts.joinToString("\n\n") { script ->
+                """
+                // === User Script: ${script.name} ===
+                // Version: ${script.version}
+                // ID: ${script.id}
+                (function() {
+                    try {
+                        ${script.code}
+                        console.log('apex: ex: loaded "${script.name}"');
+                    } catch (e) {
+                        console.error('apex: ex: "${script.name}" - ' + (e.stack || e.toString()));
+                    }
+                })();
+                """.trimIndent()
+            })
         }
+    }
+
+    /**
+     * Build the script registered as a document-start script, or an empty string when no installed
+     * script asks for `@run-at document-start`.
+     *
+     * Matching has to happen inside the script rather than here: one registration serves every
+     * URL, and the URL is not known when the script is registered.
+     */
+    fun getDocumentStartCode(): String {
+        val scripts = getInstalledScripts()
+            .filter { it.enabled && it.runAt == RunAt.DOCUMENT_START }
+        if (scripts.isEmpty()) {
+            return ""
+        }
+
+        val payload = org.json.JSONArray().apply {
+            scripts.forEach { script ->
+                put(org.json.JSONObject().apply {
+                    put("name", script.name)
+                    put("code", script.code)
+                    put("match", org.json.JSONArray(script.matchUrls))
+                    put("include", org.json.JSONArray(script.includeUrls))
+                    put("exclude", org.json.JSONArray(script.excludeUrls))
+                })
+            }
+        }.toString()
+
+        Timber.d("Document-start userscripts: ${scripts.size}")
+
+        return gmApi.provideJs() + "\n" +
+            documentStartJs.provideJs().replace("__APEX_SCRIPTS__", payload)
     }
 }
 

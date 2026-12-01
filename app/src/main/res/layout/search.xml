@@ -12,8 +12,9 @@
       object instead of a glyph floating next to some text.
 
       The focused/unfocused surface is animated: bg_search_field_focus is a state
-      selector with enter/exit fade durations, and setSearchBarColors() rebuilds it at
-      runtime from the active pill palette so it follows the zine and every app theme.
+      selector with enter/exit fade durations, and applyAddressFieldChrome() rebuilds it
+      at runtime from the active pill palette so it follows the zine and every app theme.
+      Resting is a plain wash with no outline; focus adds the accent ring.
     -->
     <apex.browser.view.AddressBarLayout
         android:orientation="horizontal"

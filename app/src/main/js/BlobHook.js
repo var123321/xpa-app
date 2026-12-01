@@ -42,15 +42,15 @@
  */
 (function() {
     'use strict';
-    if (window._fulgurisBlobStore) return;
-    window._fulgurisBlobStore = {};
-    window._fulgurisBlobNames = {};
+    if (window._apexBlobStore) return;
+    window._apexBlobStore = {};
+    window._apexBlobNames = {};
     var origCreate = URL.createObjectURL.bind(URL);
     var origRevoke = URL.revokeObjectURL.bind(URL);
     URL.createObjectURL = function(obj) {
         var url = origCreate(obj);
         if (obj instanceof Blob) {
-            window._fulgurisBlobStore[url] = obj;
+            window._apexBlobStore[url] = obj;
         }
         return url;
     };
@@ -64,22 +64,34 @@
     var SIZE_THRESHOLD = 1048576; // 1 MB
     var confirmCounter = 0;
 
+    /**
+     * The per-page-load token is injected into the top document immediately before this
+     * script (see WebPageClient.onPageFinished). Only the document holding it may ask the
+     * user to confirm a download, and the native side checks it too.
+     *
+     * Read it at call time, not once at install time: a second onPageFinished for the
+     * same document refreshes the token but this script early-returns above.
+     */
+    function pageToken() {
+        return window._apexBlobToken || '';
+    }
+
     /** Read the response body with progress reporting. */
     function pumpWithProgress(resp, total) {
-        try { _fulgurisBlobDownload.onProgress(0, total); } catch(e) {}
+        try { _apexBlobDownload.onProgress(0, total); } catch(e) {}
         var reader = resp.body.getReader();
         var chunks = [];
         var loaded = 0;
         function pump() {
             return reader.read().then(function(result) {
                 if (result.done) {
-                    try { _fulgurisBlobDownload.onProgress(total, total); } catch(e) {}
+                    try { _apexBlobDownload.onProgress(total, total); } catch(e) {}
                     var type = resp.headers.get('content-type') || '';
                     return new Blob(chunks, type ? {type: type} : undefined);
                 }
                 chunks.push(result.value);
                 loaded += result.value.length;
-                try { _fulgurisBlobDownload.onProgress(loaded, total); } catch(e) {}
+                try { _apexBlobDownload.onProgress(loaded, total); } catch(e) {}
                 return pump();
             });
         }
@@ -124,6 +136,10 @@
 
         // Large response OR explicit attachment — show confirmation dialog
         // BEFORE the body is fetched so the user can cancel immediately.
+        // Only the top document of this page load may raise the dialog. A subframe has
+        // no token, so it never sees one here and downloads the normal way instead.
+        if (!pageToken()) return origBlob.call(resp);
+
         var filename = extractFilename(disp, resp.url);
         var contentType = resp.headers.get('content-type') || 'application/octet-stream';
 
@@ -139,7 +155,7 @@
                 }
                 pumpWithProgress(resp, total).then(resolve, reject);
             };
-            _fulgurisBlobDownload.onConfirmDownload(cbId, filename, '' + total, contentType);
+            _apexBlobDownload.onConfirmDownload(pageToken(), cbId, filename, '' + total, contentType);
         });
     };
 
@@ -151,10 +167,10 @@
     HTMLAnchorElement.prototype.click = function() {
         var href = this.href;
         if (href && href.indexOf('blob:') === 0 && this.download) {
-            window._fulgurisBlobNames[href] = this.download;
+            window._apexBlobNames[href] = this.download;
             // Notify native side so the download dialog can show the real filename.
             // This fires synchronously before the WebView download listener callback.
-            _fulgurisBlobDownload.onFilename(href, this.download);
+            _apexBlobDownload.onFilename(href, this.download);
         }
         return origClick.apply(this, arguments);
     };
@@ -165,8 +181,8 @@
         if (!el) return;
         var href = el.href;
         if (href && href.indexOf('blob:') === 0 && el.download) {
-            window._fulgurisBlobNames[href] = el.download;
-            _fulgurisBlobDownload.onFilename(href, el.download);
+            window._apexBlobNames[href] = el.download;
+            _apexBlobDownload.onFilename(href, el.download);
         }
     }, true);
 })();

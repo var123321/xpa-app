@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Same color as below but not overridden for debug -->
-    <color name="launcher_background">#1E3A6B</color>
-    <color name="ic_launcher_background">#1E3A6B</color>
+    <!-- Mint plate: the app's signature accent, and the only fill that stays
+         legible against both a white and a black launcher wall. The mark on top
+         is ink (#0B0B0B), which is where the contrast lives. -->
+    <color name="ic_launcher_background">#99FFCC</color>
 </resources>

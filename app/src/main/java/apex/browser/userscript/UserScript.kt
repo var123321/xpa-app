@@ -87,18 +87,41 @@ data class UserScript(
         return false
     }
 
-    //Match a URL against a pattern.
-//Supports wildcards: * and **
-//Example patterns:
-    //- *://example.com/*
-    //- https://www.example.com/path/*
-    //- *://*.example.com/*
+    /**
+     * Match a URL against a userscript pattern.
+     *
+     * Two forms are supported:
+     *  - Glob form, used by `@match` and most `@include` lines. The scheme and the path are
+     *    usually wildcards: an asterisk for the scheme, a host, then a slash and an asterisk
+     *    for the path. Everything is literal except the asterisk, which matches any run of
+     *    characters.
+     *  - Regex form, used by `@include` when the pattern is wrapped in slashes. The delimiters
+     *    are stripped and the body is used as a JavaScript-style regular expression, matched
+     *    anywhere in the URL.
+     *
+     * The previous implementation ran a blind `replace` chain over the whole pattern, which
+     * silently broke the regex form (a leading `/^https:` was treated as literal text, so the
+     * script never matched) and produced invalid regexes for URLs containing `(`, `+`, `$`, etc.
+     */
     private fun matchesPattern(url: String, pattern: String): Boolean {
-// Convert pattern to regex
-        val regexPattern = pattern
-            .replace(".", "\\.")
-            .replace("*", ".*")
-            .replace("?", "\\?")
+        // Regex form: @include /^https:\/\/example\.com\//
+        if (pattern.length > 2 && pattern.startsWith("/") && pattern.endsWith("/")) {
+            return try {
+                Regex(pattern.substring(1, pattern.length - 1)).containsMatchIn(url)
+            } catch (e: Exception) {
+                false
+            }
+        }
+
+        // Glob form: only `*` is special, everything else is escaped literal text.
+        val regexPattern = buildString {
+            append('^')
+            pattern.split('*').forEachIndexed { index, literal ->
+                if (index > 0) append(".*")
+                append(Regex.escape(literal))
+            }
+            append('$')
+        }
 
         return try {
             Regex(regexPattern).matches(url)

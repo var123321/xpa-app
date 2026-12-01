@@ -24,10 +24,10 @@
     </item>
     <item>
         <shape android:shape="rectangle">
-            <solid android:color="?attr/settingsBackground" />
-            <stroke
-                android:width="@dimen/settings_stroke_width"
-                android:color="?attr/settingsStroke" />
+            <!-- Resting: the wash alone, no outline. The pill around the field is already
+                 a rounded rectangle; a resting stroke here would nest a second one inside
+                 it and make the field look permanently focused. -->
+            <solid android:color="?attr/settingsTile" />
             <corners android:radius="@dimen/settings_radius_row" />
         </shape>
     </item>

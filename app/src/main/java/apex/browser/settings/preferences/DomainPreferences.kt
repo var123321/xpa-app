@@ -190,7 +190,6 @@ class DomainPreferences constructor(
     /**
      * Define what to do with incoming URLs
      * - NEW_TAB: Open in new tab
-     * - INCOGNITO_TAB: Open in incognito tab
      * - ASK: Ask the user what to do
      */
     var incomingUrlActionOverride by preferences.booleanPreference(R.string.pref_key_incoming_url_action_override, false)

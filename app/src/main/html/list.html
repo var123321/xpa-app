@@ -65,6 +65,44 @@
         -ms-text-overflow: ellipsis;
     }
 
+    /*
+      Empty state. Removed and re-appended by the page factory only when there are
+      no rows, so the page never shows a blank screen. Tile fill is the app's mint
+      (mint in every theme); the glyph is the fixed dark ink used on mint across
+      the native chrome.
+    */
+    .empty {
+        text-align: center;
+        padding: 48px 24px 20px;
+    }
+
+    .empty-tile {
+        width: 64px;
+        height: 64px;
+        border-radius: 16px;
+        background: #99FFCC;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: 0 auto 14px;
+    }
+
+    .empty-t {
+        font-size: 16px;
+        font-family: Arial;
+        font-weight: 700;
+        color: ${textColor};
+    }
+
+    .empty-s {
+        font-size: 13px;
+        line-height: 1.45;
+        font-family: Arial;
+        color: ${secondaryTextColor};
+        max-width: 38ch;
+        margin: 6px auto 0;
+    }
+
 </style>
 
 <body>
@@ -74,6 +112,14 @@
             <a href='${URL}'></a>
             <p id='title' class='entryTitle'>${TITLE}</p>
             <p id='url' class='entryUrl'>${URL}</p>
+        </div>
+
+        <div id="empty" class="empty">
+            <div class="empty-tile">
+                <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#06281B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" /></svg>
+            </div>
+            <div class="empty-t">${emptyTitle}</div>
+            <div class="empty-s">${emptyMessage}</div>
         </div>
 
     </div>

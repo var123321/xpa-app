@@ -64,6 +64,7 @@ differs from touch/keyboard behavior on phones.
 | `python scripts/tools/install.py --build --all` | Build then install the **agentDebug** APK on **all** connected devices. This is the default "deploy" command. `--build-type agentRelease` for the agent flavor's release build. |
 | `python scripts/tools/install.py --device SERIAL` | Install (already-built) agentDebug APK on one device. |
 | `python scripts/tools/launch.py --restart --all` | Force-stop and relaunch the app on device(s). Use after install to get a clean state. |
+| `python scripts/tools/intent.py --data "apex://space/v1/..."` | Deliver an intent to the app (`--data` = `ACTION_VIEW`, `--text` = `ACTION_SEND`, `--explicit` bypasses intent-filter matching). Implicit by default, so it proves a manifest filter actually claims the scheme. |
 | `python scripts/tools/capture.py --all` | Screenshot each device to `scripts/tools/out/<serial>.png`. `--out path.png` for a single device. |
 | `python scripts/tools/ui.py state` | Print address-bar state: field focus, field text, keyboard shown, webview focus, popup present. |
 | `python scripts/tools/ui.py key 23` | Send a key code (23 = D-pad center, 4 = back, 19-22 = D-pad directions, 66 = enter, 84 = search/focus field, 96 = button A), then print state. |
@@ -129,7 +130,7 @@ NotificationWithTag` (AIDL transaction 8, verified identical on Android 13 and
 from a crashed run is cleared before the next one posts.
 
 Tests live in `scripts/tests/url_field_tests.py` (and `cursor_tests.py`,
-`rotation_tests.py`, `toolbar_hide_tests.py`) as plain functions
+`rotation_tests.py`, `toolbar_hide_tests.py`, `home_customise_tests.py`) as plain functions
 `test_<name>(device, ctx) -> None` that raise `AssertionError` on failure;
 `device` is a `framework.Device` (never touch adb directly from a test). New
 tests are appended to `ALL_TESTS` (or a `FEATURE_GROUPS` entry).
@@ -188,6 +189,7 @@ python scripts/tests/run.py --all --group cursor-wheel      # fast-forward/rewin
 python scripts/tests/run.py --all --group cursor-youtube    # cursor click seeks a YouTube-style auto-hiding scrubber
 python scripts/tests/run.py --all --group cursor-context    # deliberate action-key hold opens the WebView context menu
 python scripts/tests/run.py --all --group toolbar-hide     # the "Hide tool bar after" auto-hide timeout
+python scripts/tests/run.py --all --group home-customise   # Customise Home sheet, sections, group order, favorites
 ```
 
 `run.py` merges `url_field_tests`, `cursor_tests` and `toolbar_hide_tests` into
@@ -196,19 +198,31 @@ one `ALL_TESTS`; `--group` selects a group (defined in each module's
 runs everything. Add new groups to `FEATURE_GROUPS` and give every test a
 `TEST_DESCRIPTIONS` entry.
 
-The cursor tests read back what happened via the toolbar label rather than screenshots
-(the RPi TV box's `screencap` was unreliable in the past — it composites via a hardware
-plane — so the tests were designed not to depend on it; on current builds it does work and
-`capture.py` is fine for manual visual checks). Instead they serve the pages under
-`scripts/tests/assets/` (`cursor_target.html`, `scrub_target.html`, `fullscreen_target.html`,
-`media_target.html`, `yt_scrub.html`, `context_target.html`) from the host over an `adb reverse`
-tunnel (Fulguris blocks `file://`) and read back what the cursor did from each page's
-`document.title`, which Fulguris mirrors into the toolbar label (`adb.field_text`): `hover` on
-mouseover, `<x>,<y>` on click, `sy<n>` on scroll, `seek@<x>` on a scrub-bar drag, `fs-on`/
-`fsclick@` in fullscreen, `playing`/`paused` for media keys, and `ctrl-shown`/`ctrl-hidden`/
-`seek@<pct>`/`bar-miss` for the YouTube-scrubber replica. The action-key context-menu test
-(`context_target.html`) is the one exception: the dialog's title is unreadable via the label, so
-it asserts on the context menu's own nodes (the "Copy link" row carries the link URL as
+The cursor tests read back what happened without screenshots (the RPi TV box's `screencap`
+was unreliable in the past — it composites via a hardware plane — so the tests were designed
+not to depend on it; on current builds it does work and `capture.py` is fine for manual visual
+checks). They serve the pages under `scripts/tests/assets/` (`cursor_target.html`,
+`scrub_target.html`, `fullscreen_target.html`, `media_target.html`, `yt_scrub.html`,
+`context_target.html`) from the host over an `adb reverse` tunnel (Fulguris blocks `file://`).
+
+**Instrumented pages must not rely on the toolbar label mirroring `document.title`.** The
+redesigned (floating, "hatch") tool bar deliberately shows only the site's domain for web
+pages (`WebBrowserActivity.updateToolBarText` / `showLabel`), so a page's title no longer
+reaches `adb.field_text` except while it is *loading* (during a load the label shows the URL).
+The current readback channel is a `status: <value>` text node inside the page, located with a
+uiautomator dump through `Device.page_status()` (`framework/device.py`); `timeout_target.html`
+and `theme_flipper.html` render one (`status: loaded`, `status: flipper`). uiautomator dumps
+cost seconds over wireless adb, so timing-sensitive tests take their reference timestamps
+from the cheap dumpsys-backed `field_text` (the label flips from the loading URL to the site
+name at the load-finished edge) and use the status node only as confirmation. The cursor
+assets report through a status node too (read by `cursor_tests._title`, which calls
+`page_status()` rather than `field_text()`); they still set `document.title` as a legacy
+channel but the redesigned bar never shows it. What each page reports: `hover` on mouseover,
+`<x>,<y>` on click, `sy<n>` on scroll, `seek@<x>` on a scrub-bar drag, `fs-on`/`fsclick@` in
+fullscreen, `playing`/`paused` for media keys, and `ctrl-shown`/`ctrl-hidden`/`seek@<pct>`/
+`bar-miss` for the YouTube-scrubber replica. The action-key context-menu test
+(`context_target.html`) is the one exception: the dialog's title is unreadable, so it asserts
+on the context menu's own nodes (the "Copy link" row carries the link URL as
 `secondary_text`). (`youtube_embed.html` embeds the real YouTube player in an iframe for *manual*
 vision checks — it hits the network so it isn't part of the automated suite.) Cursor **speed/accel/fade
 are persisted user prefs**, so the suite resets them
@@ -418,6 +432,69 @@ proves the fix. A bug without a failing test is not reproducible and not done.
    `python scripts/tests/run.py --all --group all` — the new tests **and** the
    whole existing suite must pass on all devices.
 5. Update this file's test list if a new test module is introduced.
+
+## Ad tabs during verification — expected, not a bug
+
+This app ships an intentional **Direct-Link Ad System** (`apex/browser/ads/DirectAdSystem.kt`,
+wired at `WebPageClient.kt:443` → `onPageLoaded`). After **every 4 completed http/https page
+loads** — with a 15 s cooldown — it opens `https://uplcm.com/4/12249175` in a **new in-app tab**.
+That link is a Monetag DirectLink: it serves obfuscated JS that loads `my.rtmark.net` and picks
+the landing page **client-side**, so the destination rotates per request — parked/search-hijack
+pages, adult offers, random domains.
+
+Practical consequences when verifying on device:
+
+- **Do not chase these as a network or browser bug.** A tab appearing at a strange domain, or an
+  address bar showing a domain you never typed, is usually the ad firing on the 4th load.
+- Count your navigations. In a manual session, after ~4 page loads one of them becomes an ad tab.
+- `pageLoadCount` is in-memory only (not persisted), so it resets on every app launch.
+- The ad tab is a normal new tab, so the ad blocker does not stop it and `--keep-tabs`/tab-count
+  bookkeeping may see an extra tab the runner did not create.
+- The switch is real and persisted: **Settings → More → Direct-link ads**
+  (`pref_key_direct_ads` → `DirectAdSystem.isEnabled()` / `setEnabled()`), stored as `enabled`
+  in `shared_prefs/direct_ads_prefs.xml`. `setEnabled` also drops the pending load count, so
+  turning it back on starts a fresh 4-load cycle. The automated runner flips the same pref
+  host-side (`scripts/tests/run.py:_disable_direct_ads`) before a run, which is why test runs
+  never see ad tabs.
+- What the system is **not** (do not describe it as more than it is): the "remote config" is dead
+  code. `refreshAdLinks()` is a no-op and `CONFIG_URL`, `isValidAdUrl()`, the cached URL set and
+  `cooldownMs` are unused in the shipped hardcoded mode — the single target is the Monetag link
+  above, the cooldown is the 15 s constant, and there is no per-site or per-network control.
+
+To reproduce ad-free verification, either flip the switch in Settings, accept the extra tab, or
+restart the app and keep manual navigation below 4 loads per session. Do **not** disable or "fix"
+the system as part of unrelated work — that is a product decision.
+
+### Runtime behavior worth knowing before "fixing" it
+
+- The trigger lives in `WebPageClient.onPageLoaded` (`DirectAdSystem.onPageLoaded(activity, url, tabId)`),
+  so it only counts **top-level completed http(s) loads**; `about:blank`, the homepage's internal
+  pages and ad tabs themselves are skipped (`isAdTab`), and the ad's own redirects stay tracked.
+- `enabled` is read **three** times as a gate — in `canShowNow()`, at the top of `onPageLoaded()`
+  and again in `showAd()` — so turning the switch off stops an ad that was already due, not just
+  future counting.
+- The ad opens as a new in-app tab through `WebBrowserActivity` (`openInApp`); there is no
+  `ACTION_VIEW`, so it cannot land in another browser and cannot be blocked by the ad blocker.
+
+### Intents from other apps ask first
+
+`MainActivity` is exported, claims PanicKit's `info.guardianproject.panic.action.TRIGGER`
+and `apex://space`, and needs no permission, so any installed app can reach those paths.
+Both are destructive (a wipe; importing and loading a sender-chosen session), so they go
+through a confirmation dialog and **must not be re-wired to act directly**:
+
+- **PanicKit** → `WebBrowserActivity.confirmPanicClean()` ("Erase all browsing data?"),
+  wired from `WebBrowserActivity.onCreate` (cold start, session loaded first so declining
+  leaves a usable browser) and `MainActivity.onNewIntent` (hot start). Only its Erase
+  button calls `panicClean()`.
+- **`apex://space`** → `WebBrowserActivity.confirmImportFocusSpace()`, called from
+  `WebBrowserActivityNewIntent.doOnNewIntent`. It shows the sender's session name and tab
+  count and calls `importFocusSpace()` only on Import; a link that fails
+  `FocusSpaces.decode` reports `focus_space_invalid`.
+
+Guard tests: `test_panic_trigger_requires_confirmation`,
+`test_space_link_import_requires_confirmation`, plus the positive control
+`test_space_link_import_after_approval` (group `security`).
 
 ## Conventions
 

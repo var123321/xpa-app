@@ -7,12 +7,14 @@ import apex.browser.database.HistoryEntry
 import apex.browser.database.databaseDelegate
 import apex.browser.extensions.firstOrNullMap
 import apex.browser.extensions.useMap
+import apex.browser.search.AddressInput
 import android.app.Application
 import android.content.ContentValues
 import android.database.Cursor
 import android.database.DatabaseUtils
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import android.net.Uri
 import androidx.annotation.WorkerThread
 import io.reactivex.Completable
 import io.reactivex.Single
@@ -63,28 +65,43 @@ class HistoryDatabase @Inject constructor(
     }
 
     override fun visitHistoryEntry(url: String, title: String?): Completable = Completable.fromAction {
-        val values = ContentValues().apply {
-            put(KEY_TITLE, title ?: "")
-            put(KEY_TIME_VISITED, System.currentTimeMillis())
+        // Legacy bad entries (spec §8): rows saved with a quoted URL as the title
+        // ("Search \"http…\"") or a percent-encoded curly quote in the URL.
+        database.delete(
+            TABLE_HISTORY,
+            "$KEY_TITLE LIKE ? OR $KEY_TITLE LIKE ? OR $KEY_URL LIKE ? OR $KEY_URL LIKE ?",
+            arrayOf("Search \"%", "Search “%", "%25E2%2580%259C%", "%25E2%2580%259D%")
+        )
+
+        // De-duplicate (spec §8): scheme, www., trailing slash and #hash are ignored,
+        // so example.com and https://www.example.com/ are the same page. The newest
+        // visit replaces all its duplicates.
+        val key = AddressInput.historyKey(url)
+        val host = Uri.parse(url).host
+        val duplicates = if (host != null) {
+            database.query(
+                TABLE_HISTORY,
+                arrayOf(KEY_URL),
+                "$KEY_URL LIKE ?",
+                arrayOf("%$host%"),
+                null,
+                null,
+                null
+            ).useMap { it.getString(0) }
+                .filter { AddressInput.historyKey(it) == key }
+        } else {
+            emptyList()
         }
 
-        database.query(
-            false,
-            TABLE_HISTORY,
-            arrayOf(KEY_ID),
-            "$KEY_URL = ?",
-            arrayOf(url),
-            null,
-            null,
-            null,
-            "1"
-        ).use {
-            if (it.count > 0) {
-                database.update(TABLE_HISTORY, values, "$KEY_URL = ?", arrayOf(url))
-            } else {
-                addHistoryEntry(HistoryEntry(url, title ?: ""))
-            }
+        if (duplicates.isNotEmpty()) {
+            database.delete(
+                TABLE_HISTORY,
+                "$KEY_URL IN (${duplicates.joinToString(",") { "?" }})",
+                duplicates.toTypedArray()
+            )
         }
+
+        addHistoryEntry(HistoryEntry(url, title ?: ""))
     }
 
     override fun findHistoryEntriesContaining(query: String): Single<List<HistoryEntry>> =

@@ -1,9 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+    Release trust anchors are the system CAs only.
+
+    A shipped browser must never accept a user-installed (or MDM-pushed) CA as
+    an anchor for its web traffic: that is exactly how a proxy on the same
+    network silently decrypts every page the user visits. User CAs are still
+    trusted in debuggable builds (<debug-overrides> is not merged into release),
+    so mitmproxy / Charles / Fiddler keep working during development.
+-->
 <network-security-config>
     <base-config cleartextTrafficPermitted="true">
         <trust-anchors>
             <certificates src="system" />
-            <certificates src="user" />
         </trust-anchors>
     </base-config>
+
+    <debug-overrides>
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </debug-overrides>
 </network-security-config>

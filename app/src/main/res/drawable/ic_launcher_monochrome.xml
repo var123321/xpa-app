@@ -7,31 +7,35 @@
  added to cover use of software over a computer network and provide for limited attribution for
  the Original Developer. In addition, Exhibit A has been modified to be consistent with Exhibit B.
 
- Software distributed under the License is distributed on an "AS IS" basis, WITHOUT WARRANTY OF
+ Software distributed under the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTY OF
  ANY KIND, either express or implied. See the License for the specific language governing rights
  and limitations under the License.
 
  The Original Code is Apex.
 
  The Original Developer is the Initial Developer.
+
  The Initial Developer of the Original Code is Stéphane Lenclud.
 
  All portions of the code written by Stéphane Lenclud are Copyright © 2020 Stéphane Lenclud.
+
  All Rights Reserved.
+-->
+<!--
+ Themed-icon layer (Android 13+): one flat silhouette, no ghost — the system
+ recolors this, so any second impression would just muddy the shape.
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-  <group android:scaleX="0.5"
-      android:scaleY="0.5"
-      android:translateX="6"
-      android:translateY="6">
+  <group android:scaleX="0.68"
+      android:scaleY="0.68"
+      android:translateX="3.84"
+      android:translateY="3.84">
     <path
-        android:pathData="M10.1337,2.4046L7.1587,5.4366L10.1517,8.3976L7.0987,11.4156L9.1357,14.4306L5.9277,22.4766L13.2347,15.3856L12.0797,12.5746L16.1747,9.3326L14.1667,6.4306L18.0717,1.5236L10.1337,2.4046Z"
-        android:strokeWidth="2"
-        android:fillColor="#00000000"
-        android:strokeColor="#000000"/>
+        android:fillColor="@android:color/black"
+        android:pathData="M13.4,2.2 L5.2,13.6 L10.6,13.6 L9.4,21.8 L18.6,9.9 L12.9,9.9 Z" />
   </group>
 </vector>

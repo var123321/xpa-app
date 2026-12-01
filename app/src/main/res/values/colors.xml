@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
+    <!-- Splash Screen Background (Adaptive: light matches ds_bg_app #F4F4F7) -->
+    <color name="splash_screen_background">#F4F4F7</color>
+
     <!-- #FFFFFF --> <color name="primaryTextColor">#ffffff</color>
     <!-- #FFFFFF --> <color name="secondaryTextColor">#ffffff</color>
 

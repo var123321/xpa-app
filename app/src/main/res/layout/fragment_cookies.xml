@@ -5,7 +5,7 @@
         android:id="@+id/fragmentContainerView"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:name="apex.settings.fragment.CookiesSettingsFragment"/>
+        android:name="apex.browser.settings.fragment.CookiesSettingsFragment"/>
 
 </layout>
 

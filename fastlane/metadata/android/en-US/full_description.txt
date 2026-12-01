@@ -1,70 +1,54 @@
-Features include:
-📑Sessions
-All your tabs belong to a session. You can have multiple named sessions to help you stay focused and organized. Switching between sessions is lightning fast. You can pack hundreds of tabs in every sessions.
+Apex is a fast, private Android web browser built for people who keep a lot of tabs open and want their browsing to stay organised.
 
-🌍 Address bar
-Smart address, title and search bar combined. You can put it at the top or at the bottom of your screen depending of your screen orientation.
+It is a hard fork of the open-source Fulguris browser, rebuilt around a floating tool bar, a quick-access home screen and named sessions.
 
-🚦Vertical tab panel
-Reorder your tabs using long tap to drag and drop. Swipe right to move a tab to the trash. Recover tabs from the trash using panel tool bar.
+📑 SESSIONS — the core idea
+Every tab belongs to a session. Create "Work", "Research", "News" or "Weekend" and switch between them instantly. Each session keeps its own tabs, so hundreds of open pages never turn into one unmanageable list.
 
-🚥Horizontal tab bar
-Much like on your classic PC web browser. Most useful when using tablets and desktop modes such as Samsung Dex and Huawei EMUI Desktop. You can put it at the top or at the bottom of your screen.
+🌍 SMART ADDRESS BAR
+One bar for addresses, page titles and search. Place it at the top or the bottom of the screen, independently for portrait and landscape.
 
-⚙Tabs management
-By default you should never need to push the new tab button. New tabs are spawned as you do searches or input addresses. However, if you like to have fewer tabs, you can adjust those settings to your liking.
+🗂 TABS THAT FIT YOUR SCREEN
+• Vertical tab panel with long-press drag and drop reordering
+• Swipe a tab to send it to the trash, restore it from the panel tool bar
+• Optional PC-style horizontal tab bar, ideal on tablets, Samsung DeX and desktop modes
+• New tabs open automatically as you search or type an address
 
-🏞Screen orientations
-Specific look and feel settings for portrait and landscape allowing optimal use of your screen real estate. Includes optional pull-to-refresh.
+⛔ BUILT-IN AD BLOCKER
+Use filter lists from local files or URLs. Supports hosts lists and most Adblock Plus syntax, so you can import almost any common community filter list.
 
-🔖Bookmarks
-Import, export, group them in folders and organise your bookmarks using drag and drop. Backup and restore your bookmarks directly from any Cloud services.
+🧩 USERSCRIPTS
+Extend any site with custom JavaScript. Install from Greasy Fork or write your own to hide clutter, add shortcuts or automate repetitive tasks.
 
-⌚History
-Review the pages you visited. Clear it any time you want.
+🏠 QUICK ACCESS HOME
+Group the sites you actually use into collections and open them full screen with one tap. Import a Community Pack to fill a whole group at once, or build and share your own.
 
-🌗Force dark mode
-For your late night reading sessions you can force any web page to display in dark mode.
+📺 BUILT FOR TV AND GAMEPADS
+An on-screen mouse cursor driven by the D-pad or the right thumbstick of a controller. Hover, click, drag, scroll the page with the shoulder buttons and open the context menu with a deliberate hold — no touchscreen required. This is the feature most Android TV browsers are missing.
 
-🎨Themes
-Tool bar and status bar colour theme integrates gracefully with your favourite web sites. Supports black, dark and light themes. Fulguris is not just fast, secure and efficient, it looks good too.
+🎨 APPEARANCE
+• Force dark mode on any page for late-night reading
+• Black, dark and light themes
+• Tool bar and status bar colours follow the site you are on
+• Reader mode strips pages down to the article
+• Inverted, high-contrast and grayscale rendering modes
 
-⛔Ad blocker
-Use ad blocker definitions from local and online files. Suppports hosts files and most of Adblock Plus syntax, so you can use almost any common filter list.
+🔖 BOOKMARKS AND HISTORY
+Import and export bookmarks, organise them in folders with drag and drop, and back them up to a file wherever you keep your files.
 
-🧩Extensions
-Extend your browser's functionality with userscripts. Install from Greasy Fork or create your own custom scripts to modify web pages, automate tasks, and enhance your browsing experience.
+🔎 SEARCH
+Multiple search engines including Google, Bing, Yahoo, Startpage and DuckDuckGo. Search suggestions, find-in-page, and per-orientation settings.
 
-🔒Privacy
-Fulguris protects and respects your privacy. Incognito mode. Can discard tracking cookies. Clear tabs, history, cookies and caches functionalities. Third-party apps management.
+⌨ KEYBOARD AND REMOTE
+Keyboard shortcuts and deliberate focus management, plus a persistent recent-tab list for CTRL+TAB switching. Tool bar auto-hide for Android TV.
 
-🔎Search
-Multiple search engines (Google, Bing, Yahoo, StartPage, DuckDuckGo, etc.). Find text in page. Google search suggestion.
+🔒 PRIVACY
+Incognito mode, one-tap clearing of tabs, history, cookies and caches, cookie and permission control, and third-party app management. The browser sends no analytics unless you switch it on.
 
-♿Accessibility
-Reader mode. Various rendering mode: inverted, high contrast, grayscale.
+⚡ PERFORMANCE
+Hardware accelerated rendering, a compact single-activity UI and per-orientation configuration so phone and tablet layouts stay fast.
 
-⌨Keyboard support
-Keyboard shortcuts and focus management. Persistent recent tab list enabling tab switching using CTRL+TAB. Visit our web site for a complete list of keyboard shortcuts.
+📱 OPEN SOURCE
+Apex is free software released under the CPAL-1.0 licence. Source, issue tracker and build instructions are public.
 
-⚡Hardware accelerated
-Makes the most of your hardware processing power.
-
-🔧Settings
-Lots of settings options to fine tune your browser to your liking. That includes configuration settings specific to your screen orientation.
-
-👆Touch control
-Long press to drag and organize your tabs.
-Swipe right on a tab in the list to close it.
-Long press to drag and organize your bookmarks.
-Long press on icon buttons to show tooltips.
-
-📱Devices
-The following devices have had at least minimum testing with some version of Fulguris:
-Huawei P30 Pro - Android 10
-Samsung Galaxy Tab S6 - Android 10
-F(x)tec Pro¹ - Android 9
-LG G8X ThinQ - Android 9
-Samsung Galaxy S7 Edge - Android 8
-HTC One M8 - Android 6
-LG Leon - Android 6
+Apex is an independent fork and is not affiliated with, endorsed by or supported by the Fulguris project.

@@ -5,6 +5,7 @@
 
 package apex.browser.activity
 
+
 import android.animation.*
 import android.view.animation.AccelerateInterpolator
 import android.view.animation.DecelerateInterpolator
@@ -89,9 +90,12 @@ import apex.browser.*
 import apex.browser.BuildConfig
 import apex.browser.R
 import apex.browser.adblock.AbpUserRules
+import apex.browser.animation.PremiumAnimations
+import apex.browser.animation.SpringInterpolators
 import apex.browser.browser.*
 import apex.browser.browser.bookmarks.BookmarksDrawerView
 import apex.browser.browser.cleanup.ExitCleanup
+import apex.browser.browser.sessions.FocusSpaces
 import apex.browser.browser.sessions.SessionsPopupWindow
 import apex.browser.browser.tabs.TabsDesktopView
 import apex.browser.browser.tabs.TabsDrawerView
@@ -109,6 +113,8 @@ import apex.browser.di.*
 import apex.browser.dialog.BrowserDialog
 import apex.browser.dialog.DialogItem
 import apex.browser.dialog.LightningDialogBuilder
+import apex.browser.download.DownloadProgressController
+import apex.browser.download.DownloadUtils
 import apex.browser.enums.HeaderInfo
 import apex.browser.extensions.*
 import apex.browser.html.bookmark.BookmarkPageFactory
@@ -121,6 +127,7 @@ import apex.browser.search.AddressInput
 import apex.browser.search.RecentSearches
 import apex.browser.search.SearchEngineProvider
 import apex.browser.search.SearchOverlayController
+import android.view.KeyEvent
 import apex.browser.search.SuggestionsAdapter
 import apex.browser.search.engine.BaseSearchEngine
 import apex.browser.settings.Config
@@ -134,13 +141,14 @@ import apex.browser.settings.preferences.ConfigurationCustomPreferences
 import apex.browser.ssl.SslState
 import apex.browser.ssl.createSslDrawableForState
 import apex.browser.ssl.showSslDialog
+import apex.browser.ui.ToolbarAutoHideController
+import apex.browser.ui.ToolbarLabel
 import apex.browser.utils.*
 import apex.browser.view.*
 import apex.browser.view.SearchView
 import io.reactivex.Completable
 import io.reactivex.Scheduler
 import io.reactivex.rxkotlin.subscribeBy
-import junit.framework.Assert.assertNull
 import org.json.JSONObject
 import timber.log.Timber
 import java.io.IOException
@@ -250,6 +258,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
         updateConfiguration()
     }
 
+
     // HTTP
     private lateinit var queue: RequestQueue
 
@@ -267,7 +276,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
     private lateinit var tabsDialog: BottomSheetDialog
     private lateinit var bookmarksDialog: BottomSheetDialog
 
-    // Android TV cursor. All the logic lives in the self-contained fulguris.cursor package;
+    // Android TV cursor. All the logic lives in the self-contained apex.browser.cursor package;
     // this activity only forwards input events and wires the overlay / menu / settings.
     private lateinit var iCursorController: CursorController
     private var iInputManager: InputManager? = null
@@ -317,8 +326,11 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
     // is set up; isShowing tells whether it is currently on screen.
     private var iSearchOverlay: SearchOverlayController? = null
 
+    /** True while the panic-trigger confirmation is up, so a repeat intent cannot stack it. */
+    private var iPanicDialogShowing = false
+
     /** Recent search queries, shown as chips and suggestion rows on the search screen. */
-    private val recentSearches: RecentSearches by lazy { RecentSearches(this) }
+    val recentSearches: RecentSearches by lazy { RecentSearches(this) }
 
     /** Pill tint for one homepage zine theme (mirrors the body[data-theme] palettes in homepage.html). */
     private data class HatchPillPalette(
@@ -331,9 +343,13 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
     // Hatch zine-theme pill tinting: the pill card takes the theme's surface color, ink flips
     // light on the dark themes, the 1dp border follows each palette's border color. Seeded
     // from the persisted theme so the pill is already tinted at startup, before the homepage
-    // reports it again over the fulguris: apex-theme console channel. null => design default:
+    // reports it again over the apex: apex-theme console channel. null => design default:
     // the fixed white paper card with black ink from the original mock.
     private val hatchPillPalettes: Map<String, HatchPillPalette> = mapOf(
+        // "Comet" is a retired name: no homepage palette emits it (see homepage.html)
+        // and nothing selects it any more. Kept so a preference stored by an older build
+        // still gets a sane tint; the live vocabulary is Paper/Blush/Sky/Midnight/Ember/Moss.
+        "Comet" to HatchPillPalette(Color.parseColor("#0F1020"), Color.parseColor("#D9FFFFFF"), Color.parseColor("#8CFFFFFF"), Color.parseColor("#3300E5FF")),
         "Paper" to HatchPillPalette(Color.WHITE, Color.BLACK, Color.parseColor("#5A5750"), Color.parseColor("#E6000000")),
         "Blush" to HatchPillPalette(Color.WHITE, Color.parseColor("#1B1214"), Color.parseColor("#6B5257"), Color.parseColor("#E6000000")),
         "Sky" to HatchPillPalette(Color.WHITE, Color.parseColor("#0E1A2B"), Color.parseColor("#4C5D72"), Color.parseColor("#E6000000")),
@@ -351,9 +367,11 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
     private val hatchPillTintEvaluator = ArgbEvaluator()
     private val hatchPillTintAnimMs: Long = 250
 
-    // Homepage immersive mode (full-screen pack editor): the page told us over the
+    // Homepage immersive mode (full-screen pack editor): the tab that told us over the
     // console.debug channel that the native tool bar must stay hidden while it is up.
-    private var iHomepageImmersive = false
+    // Tracking the tab keeps the flag from leaking onto other tabs, and the page load
+    // edge drops it when the editor's document goes away.
+    private var iHomepageImmersiveTab: WebPageTab? = null
     private lateinit var buttonSessions: ImageButton
 
     // State for the "Hide tool bar after" timeout (0 = disabled). The countdown starts when the
@@ -361,8 +379,21 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
     // editing the search field). It is never reset by other user interaction; it is cancelled by a
     // new page load, HTML5 video fullscreen and app stop. The tool bar only ever hides while the
     // web view has input focus, so it is never yanked out while the user is editing the address
-    // field.
-    private var iHideToolBarTimeoutRunnable: Runnable? = null
+    // field. The timer and the guard evaluation live in ToolbarAutoHideController.
+    private val toolbarAutoHide: ToolbarAutoHideController by lazy {
+        ToolbarAutoHideController(
+            handler = mainHandler,
+            timeoutMillis = {
+                if (::searchView.isInitialized) configPrefs.hideToolBarTimeout.toInt() * 1000L else 0L
+            },
+            isToolBarVisible = { isToolBarVisible() },
+            canAutoHide = { canAutoHideToolBarNow() },
+            onHide = {
+                doHideToolBar()
+                currentTabView?.requestFocus()
+            }
+        )
+    }
 
     // Settings
     private var crashReport = true
@@ -472,6 +503,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
         }
 
         iBinding = DataBindingUtil.setContentView(this, R.layout.activity_main)
+
 
         // Setup a callback when we need to apply window insets
         ViewCompat.setOnApplyWindowInsetsListener(iBinding.root) { view, windowInsets ->
@@ -603,6 +635,10 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
 
         // Hook in buttons with onClick handler
         iBindingToolbarContent.buttonReload.setOnClickListener(this)
+        // Press feedback for the reload button is installed by pressScale() in
+        // applyHatchPillChrome(), together with the rest of the bar. Do NOT also call
+        // setOnTouchListener here: the slot holds one listener, so whichever runs last
+        // silently wins and the other feedback disappears.
     }
 
     /**
@@ -703,6 +739,8 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
         dialog.behavior.isDraggable = !userPreferences.lockedDrawers
         // Fix for https://github.com/Slion/Fulguris/issues/226
         dialog.behavior.maxWidth = -1 // We want fullscreen width
+        // Shared drag-release physics, so both drawers settle the same way.
+        dialog.behavior.applyPremiumSheetPhysics()
 
         // Make sure dialog top padding and status bar icons color are updated whenever our dialog is resized
         // Since we keep recreating our dialogs every time we open them we should not accumulate observers here
@@ -820,7 +858,6 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
             // Main menu items
             onMenuItemClicked(iBinding.menuItemSessions) { dismiss(); executeAction(R.id.action_sessions) }
             onMenuItemClicked(iBinding.menuItemNewTab) { dismiss(); executeAction(R.id.action_new_tab) }
-            onMenuItemClicked(iBinding.menuItemIncognito) { dismiss(); executeAction(R.id.action_incognito) }
             onMenuItemClicked(iBinding.menuItemHistory) { dismiss(); executeAction(R.id.action_history) }
             onMenuItemClicked(iBinding.menuItemDownloads) { dismiss(); executeAction(R.id.action_downloads) }
             onMenuItemClicked(iBinding.menuItemBookmarks) { dismiss(); executeAction(R.id.action_bookmarks) }
@@ -887,7 +924,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
 
     /**
      * Create the Android TV cursor controller and hook it up to the overlay view.
-     * See the fulguris.cursor package for the actual implementation.
+     * See the apex.browser.cursor package for the actual implementation.
      */
     private fun createCursorController() {
         iCursorController = CursorController(
@@ -1255,6 +1292,10 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
     private val kReloadMorphHalfMs = 100L
     private val kReloadVisibilityMs = 160L
 
+    /** Navigation button enabled/disabled fade, and the tab-count pop on a real change. */
+    private val kNavButtonStateMs = 140L
+    private val kTabCountPopMs = 180L
+
     /** Bar control show/hide fade, and the clear control's reveal. */
     private val kBarControlMs = 180L
     private val kSearchClearMs = 160L
@@ -1266,8 +1307,12 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
     /** Last requested visibility per bar control, so a fade can settle on the newest intent. */
     private val iBarControlWanted = HashMap<View, Boolean>()
 
+    /** Last tab count painted on the chip; -1 until the first update, so it never pops on load. */
+    private var iLastTabCount = -1
+
     /** (surface, ink) the address field's background was last built for, or null if never. */
     private var iAddressFieldPalette: Pair<Int, Int>? = null
+    var apexIosUiController: apex.browser.ui.ios.ApexIosUiController? = null
 
     /**
      *
@@ -1275,6 +1320,22 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
     private fun createToolbar() {
         // Create our toolbar and hook it to its parent
         iBindingToolbarContent = ToolbarContentBinding.inflate(layoutInflater, iBinding.toolbarInclude.toolbar, true)
+        iBinding.toolbarInclude.toolbar.isVisible = false
+        homePageFactory.createHomePage().delete()
+        val controller = apex.browser.ui.ios.ApexIosUiController(this)
+        apexIosUiController = controller
+        controller.setupViews(
+            iBinding.homeComposeView,
+            iBinding.toolbarInclude.toolbarComposeView,
+            iBinding.searchComposeView,
+            iBinding.tabsComposeView,
+            iBinding.tourComposeView
+        )
+        // The coach-mark tour ends any way the user can end it; record that so it never
+        // comes back on its own. Settings has a "Show the tour again" entry that clears it.
+        controller.onQuickTourFinished = {
+            userPreferences.quickTourShown = true
+        }
 
         // Stop the "Hide tool bar after" timer once the app is stopped / backgrounded.
         (this as LifecycleOwner).lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
@@ -1451,8 +1512,12 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
         // Handle release of tabs button after long press
         iBindingToolbarContent.tabsButton.setOnTouchListener{ v, event ->
             when (event.action) {
-                MotionEvent.ACTION_DOWN -> {}
+                MotionEvent.ACTION_DOWN -> {
+                    // Premium spring press feedback
+                    PremiumAnimations.applySpringFeedback(v, true)
+                }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    PremiumAnimations.applySpringFeedback(v, false)
                     if (iTabsButtonLongPressed) {
                         iTabsButtonLongPressed = false
                         if (iEasyTabSwitcherWasUsed) {
@@ -1616,18 +1681,27 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
 
         val launchedFromHistory = intent != null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
 
+        // A panic trigger is destructive and arrives from another app, so it must not
+        // erase anything on its own: it asks first (see confirmPanicClean). The session is
+        // loaded as usual, so declining leaves the browser exactly as it was.
+        var panicTriggerPending = false
         if (intent?.action == INTENT_PANIC_TRIGGER) {
             setIntent(null)
-            panicClean()
-        } else {
-            if (launchedFromHistory) {
-                intent = null
-            }
-            // Load our tabs
-            // TODO: Consider not reloading our session if it is already loaded.
-            // That could be the case notably when the activity is restarted after theme change in settings
-            // However that would require we careful setup our UI anew from an already loaded session
-            tabsManager.setupTabs()
+            intent = null
+            panicTriggerPending = true
+        }
+        if (launchedFromHistory) {
+            intent = null
+        }
+        // Load our tabs
+        // TODO: Consider not reloading our session if it is already loaded.
+        // That could be the case notably when the activity is restarted after theme change in settings
+        // However that would require we careful setup our UI anew from an already loaded session
+        tabsManager.setupTabs()
+        if (panicTriggerPending) {
+            // Once the window exists, so the dialog has something to attach to and the
+            // tabs behind it are already restored.
+            window.decorView.post { confirmPanicClean() }
         }
 
         // Enable swipe to refresh
@@ -1710,6 +1784,14 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
         })
 
         iBindingToolbarContent.buttonMore.setOnTouchListener { v, event ->
+            // Press feedback lives here rather than via pressScale(): that helper installs
+            // its own touch listener, which would replace this one and take the
+            // swipe-down-to-open-menu gesture with it.
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> PremiumAnimations.applySpringFeedback(v, true)
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
+                    PremiumAnimations.applySpringFeedback(v, false)
+            }
             if (menuSwipeDetector.onTouchEvent(event)) {
                 v.performClick()
                 // Set focus to menu button
@@ -1723,7 +1805,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
     /**
      *
      */
-    private fun easyTabSwitcherStart() {
+    fun easyTabSwitcherStart() {
         iBinding.fabInclude.fabContainer.isVisible = true
         iEasyTabSwitcherWasUsed = false
         cancelDisableFabsCountdown()
@@ -1733,7 +1815,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
     /**
      *
      */
-    private fun easyTabSwitcherBack() {
+    fun easyTabSwitcherBack() {
         iEasyTabSwitcherWasUsed = true
         restartDisableFabsCountdown()
         tabSwitchBack()
@@ -1743,7 +1825,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
     /**
      *
      */
-    private fun easyTabSwitcherForward() {
+    fun easyTabSwitcherForward() {
         iEasyTabSwitcherWasUsed = true
         restartDisableFabsCountdown()
         tabSwitchForward()
@@ -1909,6 +1991,32 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
         iBinding.rightDrawer
     } else {
         iBinding.leftDrawer
+    }
+
+    /**
+     * Ask before a panic trigger erases anything.
+     *
+     * Any installed app can fire PanicKit's `TRIGGER` ([MainActivity] is exported and the
+     * filter needs no permission) and [panicClean] is irreversible: every open tab, every
+     * saved session and the history go, then the process exits. A prompt keeps the
+     * feature deliberate instead of letting any app drive it.
+     */
+    fun confirmPanicClean() {
+        if (iPanicDialogShowing) {
+            return
+        }
+        iPanicDialogShowing = true
+        MaterialAlertDialogBuilder(this)
+            .setCancelable(true)
+            .setTitle(R.string.panic_trigger_title)
+            .setMessage(R.string.panic_trigger_message)
+            .setNegativeButton(android.R.string.cancel) { _, _ -> iPanicDialogShowing = false }
+            .setOnCancelListener { iPanicDialogShowing = false }
+            .setPositiveButton(R.string.panic_trigger_erase) { _, _ ->
+                iPanicDialogShowing = false
+                panicClean()
+            }
+            .show()
     }
 
     protected fun panicClean() {
@@ -2091,7 +2199,12 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
     private fun setSearchModeChrome(searchMode: Boolean) {
         with(iBindingToolbarContent) {
             animateBarControl(searchCancel, searchMode)
-            animateBarControl(tabsButton, !searchMode)
+            // Tabs and home follow the tab-bar style (see createTabsView): the tab count
+            // belongs to drawer-style tabs, home to the desktop-style tab strip. Search
+            // mode hides whichever one the current style shows — and nothing in browse
+            // mode may resurrect the other one.
+            animateBarControl(tabsButton, !searchMode && configPrefs.verticalTabBar)
+            animateBarControl(homeButton, !searchMode && !configPrefs.verticalTabBar)
             animateBarControl(buttonMore, !searchMode)
             animateBarControl(addressBarInclude.searchEngineIcon, searchMode)
             if (searchMode) {
@@ -2310,44 +2423,51 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
     // ── Download progress pill (Hatch design) ──────────────────────────────────
     // While a file is downloading, a small mint pill sits at the end of the address
     // bar showing live progress ("42%", or the filename when the size is unknown).
-    // Tapping it opens the downloads list. DownloadManager has no progress callback,
-    // so a 400 ms ticker polls its status; the pill retires on completion, failure
-    // or removal (see hideDownloadProgressForId). Multiple concurrent downloads
-    // share the pill (latest wins), mirroring DownloadHandler's single iDownloadId.
+    // Tapping it opens the downloads list.
+    //
+    // The pill, its DownloadManager poller and the matching ongoing notification
+    // live in [apex.browser.download.DownloadProgressController]; the activity
+    // only forwards the two events DownloadHandler and the download broadcasts
+    // raise. Keeping it out of this class is part of the ongoing decomposition,
+    // see docs/features/activity-decomposition.md.
 
     private val iSystemDownloadManager by lazy {
         getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
     }
 
-    /** Download id currently shown in the pill, -1 when hidden. */
-    private var iDownloadProgressId: Long = -1
+    /** Created on first use so a session that never downloads allocates nothing. */
+    private var iDownloadProgress: DownloadProgressController? = null
 
-    /** Short label shown when the total size is unknown. */
-    private var iDownloadProgressLabel: String = ""
-
-    private var iDownloadProgressTicker: Runnable? = null
+    private fun downloadProgress(): DownloadProgressController =
+        iDownloadProgress ?: DownloadProgressController(
+            context = this,
+            channelId = { CHANNEL_ID },
+            pill = {
+                if (::iBindingToolbarContent.isInitialized) {
+                    iBindingToolbarContent.addressBarInclude.downloadProgressPill
+                } else {
+                    null
+                }
+            },
+            onPillClick = { openDownloads() },
+            onLabelChanged = { label ->
+                // Feed the iOS Compose toolbar
+                apexIosUiController?.downloadFileNameState?.value = label
+            },
+            onProgressChanged = { progress ->
+                apexIosUiController?.downloadProgressState?.value = progress
+            },
+            downloadsIntent = {
+                Utils.getIntentForDownloads(this, userPreferences.downloadDirectory)
+            }
+        ).also { iDownloadProgress = it }
 
     /**
      * Start showing download progress for [aId] in the address bar.
      * Called from [apex.browser.download.DownloadHandler] once a download is enqueued.
      */
     fun showDownloadProgressForId(aId: Long, aFilename: String) {
-        if (aId <= 0) {
-            return
-        }
-        iDownloadProgressId = aId
-        // Keep the pill small: truncate long names.
-        iDownloadProgressLabel = if (aFilename.length > 14) aFilename.take(11) + "…" else aFilename
-        iBindingToolbarContent.addressBarInclude.downloadProgressPill.let { pill ->
-            pill.text = iDownloadProgressLabel
-            pill.visibility = View.VISIBLE
-            pill.setOnClickListener { openDownloads() }
-        }
-        // Dynamic notification: same id the completion/failed notification uses, so the
-        // progress panel is replaced in place when the download settles.
-        iNotifiedProgressPercent = -1
-        postDownloadProgressNotification(true, 0)
-        startDownloadProgressTicker()
+        downloadProgress().show(aId, aFilename)
     }
 
     /**
@@ -2355,132 +2475,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
      * failure). No-op for any other id so unrelated completions don't hide a live one.
      */
     fun hideDownloadProgressForId(aId: Long) {
-        if (aId != iDownloadProgressId) {
-            return
-        }
-        stopDownloadProgressTicker()
-        iDownloadProgressId = -1
-        iBindingToolbarContent.addressBarInclude.downloadProgressPill.visibility = View.GONE
-        // Completion (or failure) broadcasts post the final notification with the same id,
-        // replacing this ongoing progress one in place. Just reset our throttle.
-        iNotifiedProgressPercent = -1
-    }
-
-    private fun startDownloadProgressTicker() {
-        if (iDownloadProgressTicker != null) {
-            return
-        }
-        val ticker = object : Runnable {
-            override fun run() {
-                val id = iDownloadProgressId
-                if (id < 0) {
-                    iDownloadProgressTicker = null
-                    return
-                }
-                updateDownloadProgressPill(id)
-                if (iDownloadProgressId == id) {
-                    mainHandler.postDelayed(this, 400)
-                } else {
-                    iDownloadProgressTicker = null
-                }
-            }
-        }
-        iDownloadProgressTicker = ticker
-        mainHandler.postDelayed(ticker, 400)
-    }
-
-    private fun stopDownloadProgressTicker() {
-        iDownloadProgressTicker?.let { mainHandler.removeCallbacks(it) }
-        iDownloadProgressTicker = null
-    }
-
-    /**
-     * Poll DownloadManager for our download's status and reflect it in BOTH the dynamic
-     * notification and the pill: a percentage when the total size is known, the filename
-     * otherwise. Hides the pill when the download completes, fails or is no longer tracked.
-     */
-    private fun updateDownloadProgressPill(aId: Long) {
-        val pill = iBindingToolbarContent.addressBarInclude.downloadProgressPill
-        val query = DownloadManager.Query().setFilterById(aId)
-        iSystemDownloadManager.query(query).use { cursor ->
-            if (!cursor.moveToFirst()) {
-                hideDownloadProgressForId(aId)
-                return
-            }
-            when (cursor.getInt(cursor.getColumnIndex(DownloadManager.COLUMN_STATUS))) {
-                DownloadManager.STATUS_SUCCESSFUL, DownloadManager.STATUS_FAILED ->
-                    hideDownloadProgressForId(aId)
-                DownloadManager.STATUS_PENDING, DownloadManager.STATUS_PAUSED -> {
-                    pill.text = iDownloadProgressLabel
-                    // Waiting on connectivity/storage: keep the notification indeterminate.
-                    postDownloadProgressNotification(true, 0)
-                }
-                DownloadManager.STATUS_RUNNING -> {
-                    val total = cursor.getLong(cursor.getColumnIndex(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
-                    val done = cursor.getLong(cursor.getColumnIndex(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
-                    if (total > 0) {
-                        val percent = (done * 100 / total).toInt()
-                        pill.text = "$percent%"
-                        postDownloadProgressNotification(false, percent)
-                    } else {
-                        // Unknown total size: indeterminate phase until the server reports it.
-                        pill.text = iDownloadProgressLabel
-                        postDownloadProgressNotification(true, 0)
-                    }
-                }
-            }
-        }
-    }
-
-    /** Last percent we posted to the notification; -1 when nothing posted (throttle). */
-    private var iNotifiedProgressPercent = -1
-
-    /**
-     * Update the in-place download progress notification. Ongoing, silent (no re-alert on
-     * update), mint accent, progress category. Indeterminate while the total size is unknown
-     * or the transfer is waiting, a determinate bar once bytes flow. The throttle keeps us
-     * from reposting an identical state every 400 ms tick.
-     */
-    private fun postDownloadProgressNotification(aIndeterminate: Boolean, aPercent: Int) {
-        if (!aIndeterminate && aPercent == iNotifiedProgressPercent) {
-            return
-        }
-        iNotifiedProgressPercent = if (aIndeterminate) -1 else aPercent
-        val contentText = if (aIndeterminate) iDownloadProgressLabel else "$aPercent%"
-        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            PendingIntent.FLAG_IMMUTABLE
-        } else {
-            PendingIntent.FLAG_UPDATE_CURRENT
-        }
-        val downloadsIntent = Utils.getIntentForDownloads(this, userPreferences.downloadDirectory)
-        val pendingIntent = try {
-            PendingIntent.getActivity(this, 0, downloadsIntent, flags)
-        } catch (ex: Exception) {
-            Timber.w(ex, "Download progress notification intent")
-            null
-        }
-        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            // Brand bolt on the app's dark panel tint reads right on every API level.
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
-            .setContentTitle(getString(R.string.download_pending))
-            .setContentText(contentText)
-            .setProgress(100, aPercent, aIndeterminate)
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .setSilent(true)
-            // Unified notification design: launcher monochrome + hatch mint accent.
-            .setColor(ContextCompat.getColor(this, R.color.md_theme_dark_primary))
-            .setCategory(NotificationCompat.CATEGORY_PROGRESS)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
-            .setContentIntent(pendingIntent)
-            .setAutoCancel(false)
-            .build()
-        try {
-            NotificationManagerCompat.from(this).notify(0, notification)
-        } catch (ex: SecurityException) {
-            // Notification permission revoked mid-download: the pill keeps working.
-            Timber.w(ex, "Download progress notification")
-        }
+        iDownloadProgress?.hide(aId)
     }
 
     var drawerOpened : Boolean = false
@@ -2625,6 +2620,9 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
 
                 // Move toolbar to the bottom
                 root.removeFromParent()?.addView(root)
+                (root.layoutParams as? androidx.coordinatorlayout.widget.CoordinatorLayout.LayoutParams)?.apply {
+                    gravity = android.view.Gravity.BOTTOM
+                }
 
                 // Rearrange it so that it is upside down
                 // Put tab bar at the bottom
@@ -2747,17 +2745,12 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
      *
      */
     private fun setupToolBar() {
-        // The floating pill toolbar (toolbar_content.xml) has no room for back/forward
-        // buttons: those views are DataBinding-compat stubs and must stay hidden.
-        // (They were originally re-shown here when the toolbar was wide enough, but a
-        // 0x0 visible ImageButton still draws its icon bleeding outside its bounds —
-        // the stray arrow artifacts behind the bolt button and before the page title.)
-        iBindingToolbarContent.buttonActionBack.isVisible = false
-        iBindingToolbarContent.buttonActionForward.isVisible = false
-        // Hide tab bar action buttons if no room for them
-        if (tabsView is TabsDesktopView) {
-            (tabsView as TabsDesktopView).iBinding.actionButtons.isVisible = false
-        }
+        // Back and forward are real controls in the two-row bar (navigation row), so they
+        // must NOT be hidden here. (In the old single-row bar they were 0x0 DataBinding
+        // stubs and this used to hide them.)
+        //
+        // The desktop tab shelf owns its own action-cluster visibility (TabsDesktopView
+        // hides it when the strip is too narrow), so nothing to do for it here.
     }
 
     private fun initializePreferences() {
@@ -2908,6 +2901,22 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
         // (e.g. a playing video), and D-pad presses drive the cursor rather than focus navigation.
         if (::iCursorController.isInitialized && iCursorController.dispatchKeyEvent(event)) {
             return true
+        }
+
+        // When the Compose search overlay is open, trap D-pad up/down/reverse-enter so the
+        // visible rows (a LazyColumn list) keep their D-pad focus and never escape to the
+        // web view behind them. ENTER (or DPAD_CENTER) selects the focused row; UP/DOWN move
+        // the row focus index without letting the focus slip out of the overlay.
+        if (event.action == KeyEvent.ACTION_DOWN && apexIosUiController?.isSearchOverlayOpen() == true) {
+            when (event.keyCode) {
+                KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> {
+                    val direction = if (event.keyCode == KeyEvent.KEYCODE_DPAD_UP) -1 else 1
+                    if (apexIosUiController?.moveSearchOverlaySelection(direction) == true) return true
+                }
+                KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_DPAD_CENTER -> {
+                    if (apexIosUiController?.confirmSearchOverlaySelection() == true) return true
+                }
+            }
         }
 
         // Hardware media keys drive the current page's video (short-press). Long-press play/pause
@@ -3176,8 +3185,16 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
                 }
 
                 event.keyCode == KeyEvent.KEYCODE_SEARCH -> {
-                    // Highlight search field
-                    searchView.requestFocus()
+                    // The address bar is the Compose bottom-bar pill, and it has no
+                    // "navigation focus" state: the only editable surface is the search
+                    // overlay's text field. SEARCH therefore opens that overlay and puts
+                    // the caret in it — the same path as tapping the pill — so a hardware
+                    // keyboard or a TV remote can actually type a URL. Requesting focus on
+                    // the legacy SearchView did nothing: the native toolbar is hidden
+                    // (createToolbar sets toolbarInclude.toolbar.isVisible = false).
+                    if (event.action == KeyEvent.ACTION_DOWN) {
+                        apexIosUiController?.openSearch()
+                    }
                     return true
                 }
             }
@@ -3603,6 +3620,8 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
         button.animate().cancel()
         button.animate()
             .rotationY(90f)
+            .scaleX(0.85f)
+            .scaleY(0.85f)
             .setDuration(kReloadMorphHalfMs)
             .setInterpolator(AccelerateInterpolator())
             .withEndAction {
@@ -3610,8 +3629,10 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
                 button.rotationY = -90f
                 button.animate()
                     .rotationY(0f)
-                    .setDuration(kReloadMorphHalfMs)
-                    .setInterpolator(DecelerateInterpolator())
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .setDuration(kReloadMorphHalfMs + 40)
+                    .setInterpolator(SpringInterpolators.GENTLE)
                     .start()
             }
             .start()
@@ -3647,7 +3668,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
     /**
      * Tells if web page color should be applied to tool and status bar
      */
-    override fun isColorMode(): Boolean = userPreferences.colorModeEnabled
+    override fun isColorMode(): Boolean = false // userPreferences.colorModeEnabled
 
     override fun getTabModel(): TabsManager = tabsManager
 
@@ -3742,8 +3763,15 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
      *
      */
     override fun onPageStarted(aTab: WebPageTab) {
+        // A new document replaced the one that may have entered homepage immersive mode
+        // (e.g. the homepage pack editor was left or reloaded). Never keep the toolbar
+        // suppressed for the page that follows it.
+        if (iHomepageImmersiveTab === aTab) {
+            iHomepageImmersiveTab = null
+        }
         if (tabsManager.currentTab==aTab) {
             setTaskDescription()
+            apexIosUiController?.onPageStarted()
             // A fresh page load is starting: cancel any pending auto-hide so the countdown
             // only runs once this new page is fully loaded.
             cancelHideToolBarTimeout()
@@ -3782,7 +3810,9 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
         if (tabsManager.currentTab==aTab) {
             setTaskDescription()
             if (aTab.isLoading) {
-                // Switched to a page that is still loading: wait for it to finish before counting.
+                // Switched to a page that is still loading: keep the progress indicator honest
+                // and wait for it to finish before counting.
+                apexIosUiController?.onPageStarted()
                 cancelHideToolBarTimeout()
             }
             // Deliberately no re-arm here: this callback also fires on plain tab-state changes
@@ -3814,7 +3844,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
                     mainHandler.postDelayed({ enterAppMode() }, 300)
                 }
             // Even with half second extra delay animation would not trigger on HONOR Magic V2 so we settled for 1 second
-            // Largish delay is fine here as this is only the edge case where a tab is opened from external app while Fulguris is not running
+            // Largish delay is fine here as this is only the edge case where a tab is opened from external app while Apex is not running
             }, if (userPreferences.onTabChangeShowAnimation) userPreferences.onTabChangeAnimationDuration.toLong()+1000 else 0)
         }
     }
@@ -3892,22 +3922,37 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
         //Timber.d("updateNavigationButtons")
         // Manage back and forward buttons state on our main toolbar
         tabsManager.currentTab?.apply {
-            iBindingToolbarContent.buttonActionBack.apply {
-                isEnabled = canGoBack()
-                // Since we set buttons color ourselves we need this to show it is disabled
-                alpha = if (isEnabled) 1.0f else 0.25f
-            }
-
-            iBindingToolbarContent.buttonActionForward.apply {
-                isEnabled = canGoForward()
-                // Since we set buttons color ourselves we need this to show it is disabled
-                alpha = if (isEnabled) 1.0f else 0.25f
-            }
+            // We set the buttons' color ourselves, so the disabled state is shown by
+            // fading them — and that fade is animated (see setNavButtonEnabled): a hard
+            // alpha flip reads as the button blinking whenever a page reports its
+            // navigation state.
+            setNavButtonEnabled(iBindingToolbarContent.buttonActionBack, canGoBack())
+            setNavButtonEnabled(iBindingToolbarContent.buttonActionForward, canGoForward())
 
             // Also update states of menu toolbar
             iMenuCustom.iBinding.menuShortcutBack.isEnabled = canGoBack()
             iMenuCustom.iBinding.menuShortcutForward.isEnabled = canGoForward()
         }
+    }
+
+    /**
+     * Enable/disable a navigation-row button, cross-fading its alpha to the state's level.
+     * Repeated calls with the button already at its target (the common case — this runs on
+     * every page/theme update) do nothing, so no animation is ever restarted needlessly.
+     */
+    private fun setNavButtonEnabled(button: View, enabled: Boolean) {
+        button.isEnabled = enabled
+        val target = if (enabled) 1f else 0.25f
+        if (button.alpha == target) return
+        if (!animationsEnabled()) {
+            button.alpha = target
+            return
+        }
+        button.animate()
+            .alpha(target)
+            .setDuration(kNavButtonStateMs)
+            .setInterpolator(DecelerateInterpolator())
+            .start()
     }
 
     /**
@@ -3985,6 +4030,22 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
         lastTabView?.onFocusChangeListener = null
         // Change our tab
         lastTabView = aView
+        // The homepage immersive request belongs to its tab: moving to another tab must
+        // release the hidden tool bar, and coming back must restore it. Without this the
+        // flag either leaked onto a normal tab or the toolbar stayed hidden on it.
+        iHomepageImmersiveTab?.let { immersiveTab ->
+            if (tabsManager.currentTab === immersiveTab) {
+                if (isToolBarVisible()) {
+                    cancelHideToolBarTimeout()
+                    doHideToolBar()
+                }
+            } else if (!isToolBarVisible()) {
+                showActionBar()
+            }
+        }
+        aView.setOnScrollChangeListener { _, _, scrollY, _, oldScrollY ->
+            apexIosUiController?.onScroll(scrollY, oldScrollY)
+        }
         // Close virtual keyboard if the web view looses focus (e.g. the search field is being
         // edited) and rearm the "Hide tool bar after" countdown when it gains it back.
         currentTabView?.onFocusChangeListener = View.OnFocusChangeListener { _, hasFocus ->
@@ -4048,36 +4109,46 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
     }
 
     /**
-     * That's intended to show the user a new tab was created
+     * Tab transitions animate one view at a time.
+     *
+     * This used to be `assertNull(iTabAnimator)` from JUnit — a *test* library that was declared
+     * as `implementation`, so it shipped inside the APK and threw AssertionFailedError in release
+     * builds. Two overlapping tab switches (or a fast double tap) therefore crashed the browser.
+     * Finishing the previous animation instead is both safe and what the caller wanted.
+     */
+    private fun ensureNoTabAnimation() {
+        val running = iTabAnimator
+        iTabAnimator = null
+        running?.cancel()
+    }
+
+    /**
+     * That's intended to show the user a new tab was created.
+     * Premium spring animation: scales up from 0.88 with gentle overshoot.
      */
     private fun animateTabInScaleUp(aTab: View?) {
-        assertNull(iTabAnimator)
+        ensureNoTabAnimation()
         aTab?.let{
-            //iBinding.webViewFrame.addView(it, MATCH_PARENT)
-            // Set our properties
-            it.scaleX = 0f
-            it.scaleY = 0f
-            // Put our incoming frame on top
-            // This replaces swapTabViewsFrontToBack for this special case
-            // Still must not be on top of floating action buttons (FAB) touch tab switcher
+            it.scaleX = 0.88f
+            it.scaleY = 0.88f
+            it.alpha = 0.6f
             it.removeFromParent()?.addView(it,1)
-            // Animate it
             iTabAnimator = it.animate()
                     .scaleY(1f)
                     .scaleX(1f)
-                    .setDuration(userPreferences.onTabChangeAnimationDuration.toLong())
+                    .alpha(1f)
+                    .setDuration(userPreferences.onTabChangeAnimationDuration.toLong().coerceAtLeast(200))
+                    .setInterpolator(SpringInterpolators.GENTLE)
                     .setListener(object : AnimatorListenerAdapter() {
                         override fun onAnimationEnd(animation: Animator) {
-                            //Timber.d(Log.getStackTraceString(Exception()))
                             aTab.post {
                                 it.scaleX = 1f
                                 it.scaleY = 1f
+                                it.alpha = 1f
                                 iTabViewContainerBack.findViewById<WebViewEx>(R.id.web_view)?.apply{
                                      removeFromParent()?.addView(iPlaceHolder)
-                                     //destroyIfNeeded()
                                 }
-                                //
-                                iTabAnimator = null;
+                                iTabAnimator = null
                             }
                         }
                     })
@@ -4086,33 +4157,29 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
 
     /**
      * Intended to show user a tab was closed.
+     * Premium spring animation: scales down with fade and snappy settle.
      */
     private fun animateTabOutScaleDown(aTab: View?) {
-        assertNull(iTabAnimator)
+        ensureNoTabAnimation()
         aTab?.let{
             iTabAnimator = it.animate()
-                    .scaleY(0f)
-                    .scaleX(0f)
-                    .setDuration(userPreferences.onTabChangeAnimationDuration.toLong())
+                    .scaleY(0.92f)
+                    .scaleX(0.92f)
+                    .alpha(0f)
+                    .setDuration(userPreferences.onTabChangeAnimationDuration.toLong().coerceAtLeast(180))
+                    .setInterpolator(SpringInterpolators.SNAPPY)
                     .setListener(object : AnimatorListenerAdapter() {
                         override fun onAnimationEnd(animation: Animator) {
-                            //Timber.d(Log.getStackTraceString(Exception()))
-
                             aTab.post {
-                                // Time to swap our frames
                                 swapTabViewsFrontToBack()
-
-                                // Now do the clean-up
                                 iTabViewContainerBack.findViewById<WebViewEx>(R.id.web_view)?.apply{
                                     removeFromParent()?.addView(iPlaceHolder)
                                     destroyIfNeeded()
                                 }
-
-                                // Reset our properties
                                 it.scaleX = 1.0f
                                 it.scaleY = 1.0f
-                                //
-                                iTabAnimator = null;
+                                it.alpha = 1f
+                                iTabAnimator = null
                             }
                         }
                     })
@@ -4122,33 +4189,25 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
 
     /**
      * Intended to show user a tab was sent to the background.
-     * Animate a tab that's being sent to the background.
-     * Designed to work together with [animateTabInRight].
+     * Premium slide-out with spring physics and subtle alpha fade.
      */
     private fun animateTabOutRight(aTab: View?) {
-        assertNull(iTabAnimator)
+        ensureNoTabAnimation()
         aTab?.let{
-                // Move our tab to a frame were we can animate it on top of our new foreground tab
             iTabAnimator = it.animate()
-                        // Move our tab outside of the screen to the right
-                        .translationX(it.width.toFloat())
-                        .setDuration(userPreferences.onTabChangeAnimationDuration.toLong())
+                        .translationX(it.width.toFloat() * 0.35f)
+                        .alpha(0.5f)
+                        .setDuration(userPreferences.onTabChangeAnimationDuration.toLong().coerceAtLeast(220))
+                        .setInterpolator(SpringInterpolators.SNAPPY)
                         .setListener(object : AnimatorListenerAdapter() {
                             override fun onAnimationEnd(animation: Animator) {
-                                //Timber.d(Log.getStackTraceString(Exception()))
-
                                 aTab.post {
-                                    // Put outgoing frame in the back
                                     swapTabViewsFrontToBack()
-                                        // Animation is complete unhook that tab then
                                     it.findViewById<WebViewEx>(R.id.web_view)?.apply {
                                         removeFromParent()?.addView(iPlaceHolder)
-                                        //destroyIfNeeded()
                                     }
-
-                                    // Reset our properties
                                     it.translationX = 0f
-                                    //
+                                    it.alpha = 1f
                                     iTabAnimator = null
                                 }
                             }
@@ -4158,33 +4217,26 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
 
     /**
      * Intended to show user a tab was sent to the background.
-     * Animate a tab that's being sent to the background.
-     * Designed to work together with [animateTabInLeft].
+     * Premium slide-out with spring physics and subtle alpha fade.
      */
     private fun animateTabOutLeft(aTab: View?) {
-        assertNull(iTabAnimator)
+        ensureNoTabAnimation()
         aTab?.let{
-            // Move our tab to a frame were we can animate it on top of our new foreground tab
             iTabAnimator = it.animate()
-                    // Move our tab outside of the screen to the left
-                    .translationX(-it.width.toFloat())
-                    .setDuration(userPreferences.onTabChangeAnimationDuration.toLong())
+                    .translationX(-it.width.toFloat() * 0.35f)
+                    .alpha(0.5f)
+                    .setDuration(userPreferences.onTabChangeAnimationDuration.toLong().coerceAtLeast(220))
+                    .setInterpolator(SpringInterpolators.SNAPPY)
                     .setListener(object : AnimatorListenerAdapter() {
                         override fun onAnimationEnd(animation: Animator) {
-                            //Timber.d(Log.getStackTraceString(Exception()))
                             aTab.post{
-                                // Put outgoing frame in the back
                                 swapTabViewsFrontToBack()
-                                // Animation is complete unhook that tab then
                                 it.findViewById<WebViewEx>(R.id.web_view)?.apply{
                                     removeFromParent()?.addView(iPlaceHolder)
-                                    //destroyIfNeeded()
                                 }
-
-                                // Reset our properties
                                 it.translationX = 0f
-                                //
-                                iTabAnimator = null;
+                                it.alpha = 1f
+                                iTabAnimator = null
                             }
                         }
                     })
@@ -4193,21 +4245,21 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
 
     /**
      * Animate an incoming tab from the left to the right.
-     * Designed to work together with [animateTabOutRight].
+     * Premium spring slide-in with gentle overshoot.
      */
     private fun animateTabInRight(aTab: View?) {
         aTab?.let{
-            it.translationX = -it.width.toFloat()
-            // Move our tab to a frame were we can animate it on top of our new foreground tab
+            it.translationX = -it.width.toFloat() * 0.25f
+            it.alpha = 0.7f
             it.animate()
-                    // Move our tab outside of the screen to the right
                     .translationX(0f)
-                    .setDuration(userPreferences.onTabChangeAnimationDuration.toLong())
+                    .alpha(1f)
+                    .setDuration(userPreferences.onTabChangeAnimationDuration.toLong().coerceAtLeast(240))
+                    .setInterpolator(SpringInterpolators.GENTLE)
                     .setListener(object : AnimatorListenerAdapter() {
                         override fun onAnimationEnd(animation: Animator) {
-                            // Animation is complete
-                            // Reset our properties
                             it.translationX = 0f
+                            it.alpha = 1f
                         }
                     })
         }
@@ -4215,21 +4267,21 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
 
     /**
      * Animate an incoming tab from the right to the left.
-     * Designed to work together with [animateTabOutLeft].
+     * Premium spring slide-in with gentle overshoot.
      */
     private fun animateTabInLeft(aTab: View?) {
         aTab?.let{
-            // Initial tab position in offset to the right outside the screen
-            it.translationX = it.width.toFloat()
+            it.translationX = it.width.toFloat() * 0.25f
+            it.alpha = 0.7f
             it.animate()
-                // Move our tab to its default layout position on the screen
                 .translationX(0f)
-                .setDuration(userPreferences.onTabChangeAnimationDuration.toLong())
+                .alpha(1f)
+                .setDuration(userPreferences.onTabChangeAnimationDuration.toLong().coerceAtLeast(240))
+                .setInterpolator(SpringInterpolators.GENTLE)
                 .setListener(object : AnimatorListenerAdapter() {
                     override fun onAnimationEnd(animation: Animator) {
-                        // Animation is complete
-                        // Reset our properties
                         it.translationX = 0f
+                        it.alpha = 1f
                     }
                 })
         }
@@ -4240,7 +4292,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
      * Used when going forward in tab history
      */
     private fun animateTabFlipLeft(aTab: View?) {
-        assertNull(iTabAnimator)
+        ensureNoTabAnimation()
         aTab?.let{
             // Adjust camera distance to avoid clipping
             val scale = resources.displayMetrics.density
@@ -4262,7 +4314,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
      * Used when going back in tab history
      */
     private fun animateTabFlipRight(aTab: View?) {
-        assertNull(iTabAnimator)
+        ensureNoTabAnimation()
 
         aTab?.let{
             // Adjust camera distance to avoid clipping
@@ -4299,6 +4351,65 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
         if (iTabAnimator==null && userPreferences.onTabBackShowAnimation) {
             animateTabFlipRight(iTabViewContainerFront)
         }
+    }
+
+    /** URL of the media the current page is playing, when it can be saved. */
+    private var iMediaDownloadUrl: String? = null
+    private var iMediaDownloadMime: String = "video/mp4"
+
+    /**
+     * Reveal the download icon in the toolbar.
+     *
+     * The action lives in the toolbar rather than in a floating pill: it sits with the other
+     * page controls, only appears when there is actually something to save, and disappears on
+     * navigation so it never becomes dead chrome.
+     */
+    override fun onMediaDownloadAvailable(url: String, mimeType: String) {
+        iMediaDownloadUrl = url
+        iMediaDownloadMime = mimeType
+
+        // Feed the iOS Compose toolbar
+        apexIosUiController?.let { c ->
+            c.downloadActiveState.value = true
+            c.downloadProgressState.value = 0f
+            c.downloadFileNameState.value = run {
+                try {
+                    val fn = android.net.Uri.parse(url).path?.substringAfterLast('/')
+                    if (!fn.isNullOrBlank()) fn else url
+                } catch (_: Exception) { url }
+            }
+        }
+
+        // Legacy XML toolbar (non-iOS mode)
+        if (!::iBindingToolbarContent.isInitialized) {
+            return
+        }
+        iBindingToolbarContent.buttonDownload.isVisible = true
+        iBindingToolbarContent.buttonDownload.setOnClickListener {
+            val mediaUrl = iMediaDownloadUrl
+            if (mediaUrl != null) {
+                iBindingToolbarContent.buttonDownload.isVisible = false
+                tabsManager.currentTab?.startDetectedDownload(mediaUrl, iMediaDownloadMime)
+            }
+        }
+    }
+
+    override fun onMediaDownloadUnavailable() {
+        iMediaDownloadUrl = null
+        apexIosUiController?.let { c ->
+            c.downloadActiveState.value = false
+            c.downloadProgressState.value = 0f
+        }
+        if (::iBindingToolbarContent.isInitialized) {
+            iBindingToolbarContent.buttonDownload.isVisible = false
+        }
+    }
+
+    /** Called from the iOS Compose toolbar when the user taps the media-save button. */
+    fun startDetectedMediaDownload() {
+        val url = iMediaDownloadUrl ?: return
+        apexIosUiController?.downloadProgressState?.value = 0.02f
+        tabsManager.currentTab?.startDetectedDownload(url, iMediaDownloadMime)
     }
 
     override fun showBlockedLocalFileDialog(onPositiveClick: Function0<Unit>) {
@@ -4446,21 +4557,48 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
     }
 
     /**
+     * The floating pill defines its own height now — two 48dp rows plus the card's own
+     * padding (see toolbar_content.xml) — so the holder is wrap_content in every
+     * orientation. The per-orientation fixed heights are gone with the single-row bar.
      *
+     * What still has to happen on every configuration pass is re-deriving the web
+     * content's inset from the bar's actual height, so the last line of a page is never
+     * trapped behind the (now taller) bar.
      */
     private fun initializeToolbarHeight(configuration: Configuration) =
             iBinding.uiLayout.doOnLayout {
-                // TODO externalize the dimensions
-                val toolbarSize = if (configuration.orientation == Configuration.ORIENTATION_PORTRAIT) {
-                    R.dimen.toolbar_height_portrait
-                } else {
-                    R.dimen.toolbar_height_landscape
-                }
-
-                iBinding.toolbarInclude.toolbar.layoutParams.height = dimen(toolbarSize)
-                iBinding.toolbarInclude.toolbar.minimumHeight = toolbarSize
+                iBinding.toolbarInclude.toolbar.layoutParams.height = ViewGroup.LayoutParams.WRAP_CONTENT
+                iBinding.toolbarInclude.toolbar.minimumHeight = 0
                 iBinding.toolbarInclude.toolbar.requestLayout()
+                updateToolbarContentInset()
             }
+
+    /**
+     * Inset the web content by the floating bar's real height so the pill floats over the
+     * page without permanently hiding its end. The page stays scrollable behind the bar —
+     * this only reserves the space the two-row bar occupies, in whichever direction the
+     * user keeps their toolbar.
+     *
+     * Called whenever the bar's height, visibility or placement can change: after layout
+     * (initializeToolbarHeight), on show/hide (showActionBar / doHideToolBar). A hidden bar
+     * reserves nothing, so the auto-hide timeout and homepage immersive mode give the page
+     * its full screen back.
+     */
+    internal fun updateToolbarContentInset() {
+        if (!::iTabViewContainerFront.isInitialized) return
+        val composeHeight = iBinding.toolbarInclude.toolbarComposeView.height
+        val toolbarHeight = if (isToolBarVisible()) {
+            if (composeHeight > 0) composeHeight else iBinding.toolbarInclude.root.height
+        } else 0
+        val atBottom = configPrefs.toolbarsBottom
+        val top = if (atBottom) 0 else toolbarHeight
+        // Reserve space for the docked bottom toolbar so websites with bottom menus, navigation
+        // or bottom content (YouTube, Google, etc.) are never covered or blocked.
+        val bottom = if (atBottom && isToolBarVisible()) toolbarHeight else 0
+        for (container in listOf(iTabViewContainerFront, iTabViewContainerBack)) {
+            container.setPadding(0, top, 0, bottom)
+        }
+    }
 
     /**
      * Enter Picture-in-Picture mode for the current tab.
@@ -4472,13 +4610,20 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
             try {
                 isPipRequested = true
                 val builder = android.app.PictureInPictureParams.Builder()
-                    .setAspectRatio(android.util.Rational(16, 9))
+                    .setAspectRatio(pipAspectRatio())
                 if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
                     builder.setAutoEnterEnabled(true)
                     builder.setSeamlessResizeEnabled(true)
                 }
                 val params = builder.build()
                 setPictureInPictureParams(params)
+                // Ask the page to pin the playing video over the whole viewport. Without this the
+                // floating window shows a shrunken copy of the entire web page — toolbar, sidebar,
+                // comments — with the video as a small rectangle inside it.
+                currentTabView?.evaluateJavascript(
+                    "window.__apexPipEnter && window.__apexPipEnter();",
+                    null
+                )
                 enterPictureInPictureMode(params)
             } catch (e: IllegalStateException) {
                 isPipRequested = false
@@ -4489,6 +4634,20 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
     }
 
 
+
+    /**
+     * Shape of the PiP window: the playing video's own ratio when the page reported one,
+     * 16:9 otherwise. A fixed 16:9 letterboxed every vertical video.
+     */
+    private fun pipAspectRatio(): android.util.Rational {
+        val width = currentTabView?.videoWidth ?: 0
+        val height = currentTabView?.videoHeight ?: 0
+        return if (width > 0 && height > 0) {
+            android.util.Rational(width, height)
+        } else {
+            android.util.Rational(16, 9)
+        }
+    }
 
     /**
      *
@@ -4504,13 +4663,20 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
         super.onPause()
         Timber.d("onPause")
 
-        // In PiP mode, only pause non-current tabs so video keeps playing
+        // In PiP mode, only pause non-current tabs so video keeps playing.
+        // Same when the page is playing media: pausing the WebView stops the audio, so the current
+        // tab is left running and a foreground service keeps the process alive (see onStop).
         val inPip = isPipRequested ||
             (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N && isInPictureInPictureMode)
-        if (inPip) {
+        val mediaPlaying = currentTabView?.isMediaPlaying == true
+        if (inPip || mediaPlaying) {
             tabsManager.pauseAllExceptCurrent()
         } else {
             tabsManager.pauseAll()
+        }
+
+        if (mediaPlaying && !inPip) {
+            apex.browser.media.MediaPlaybackService.start(this)
         }
 
         // Dismiss any popup menu
@@ -4525,14 +4691,17 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: android.content.res.Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         isPipRequested = false
-        if (isInPictureInPictureMode) {
-            // Hide toolbars and other UI for PiP
-            iBinding.toolbarInclude.toolbar.isVisible = false
-            //iBinding.drawerLayout.setDrawerLockMode(DrawerLayout.LOCK_MODE_LOCKED_CLOSED)
-        } else {
-            // Restore UI when exiting PiP
-            iBinding.toolbarInclude.toolbar.isVisible = true
-            //iBinding.drawerLayout.setDrawerLockMode(DrawerLayout.LOCK_MODE_UNLOCKED)
+        // There is deliberately nothing to hide or restore on the way in or out: the system
+        // renders only the PiP window, and the legacy floating pill (`toolbar`) has shipped with
+        // android:visibility="gone" since the Compose toolbar took over (see toolbar.xml) —
+        // nothing ever shows it. The previous code set it invisible in *both* branches, which
+        // looked like a copy-paste bug but was a no-op on an already-gone view.
+        if (!isInPictureInPictureMode) {
+            // Undo the PiP theatre styling: put the video back where the page had it.
+            currentTabView?.evaluateJavascript(
+                "window.__apexPipExit && window.__apexPipExit();",
+                null
+            )
             // Clear auto-enter so pressing Home doesn't re-enter PiP
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
                 try {
@@ -4554,7 +4723,16 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
      */
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        if (customView != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.O) return
+        // A video in HTML5 fullscreen: always float it.
+        if (customView != null) {
+            enterPipMode()
+            return
+        }
+        // A video playing *inline*: float that too. Previously the user had to tap the site's own
+        // fullscreen button first, otherwise pressing Home stopped playback. Audio-only playback
+        // is deliberately excluded — a PiP window around a radio stream is an empty box.
+        if (currentTabView?.isVideoPlaying == true) {
             enterPipMode()
         }
     }
@@ -4601,6 +4779,10 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
     private fun doBackAction() {
         val currentTab = tabsManager.currentTab
         if (iJustClosedMenu) {
+            return
+        }
+
+        if (apexIosUiController?.handleBackPressed() == true) {
             return
         }
 
@@ -4655,8 +4837,11 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
             try { unregisterReceiver(iCursorTeleportReceiver) } catch (_: Exception) { }
         }
         // When in PiP and user dismisses the PiP window, onStop is called.
-        // Make sure we pause the current tab then.
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N && !isInPictureInPictureMode) {
+        // Make sure we pause the current tab then — unless the page is playing media, in which
+        // case pausing it would kill the very audio the foreground service exists to protect.
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N &&
+            !isInPictureInPictureMode &&
+            currentTabView?.isMediaPlaying != true) {
             tabsManager.currentTab?.onPause()
         }
     }
@@ -4692,7 +4877,8 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
         incognitoNotification?.hide()
 
         // Stop the download progress poller before nuking all pending messages.
-        stopDownloadProgressTicker()
+        iDownloadProgress?.release()
+        iDownloadProgress = null
 
         mainHandler.removeCallbacksAndMessages(null)
 
@@ -4740,6 +4926,9 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
         updateConfigurationSharedPreferences()
         super.onResume()
         Timber.d("onResume")
+        // The user is back in the app: the "still playing in the background" notification is no
+        // longer needed. Playback itself is untouched — only the process guard goes away.
+        apex.browser.media.MediaPlaybackService.stop(this)
         // Check if some settings changes require application restart
         if (swapBookmarksAndTabs != userPreferences.bookmarksAndTabsSwapped
                 || analytics != userPreferences.analytics
@@ -4789,6 +4978,17 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
         // We think that's needed in case there was a rotation while in the background
         iBinding.drawerLayout.requestLayout()
 
+        // First run (onboarding clears the flag), or the user asked for it again from
+        // Settings — which is why this lives in onResume and not in onCreate.
+        if (!userPreferences.quickTourShown && apexIosUiController?.isQuickTourVisible() != true) {
+            // Give the bar a frame to lay out so the tour has something to point at.
+            iBinding.tourComposeView.postDelayed({
+                if (!isFinishing && !userPreferences.quickTourShown) {
+                    apexIosUiController?.showQuickTour()
+                }
+            }, 650L)
+        }
+
         //currentTabView?.removeFromParent()?.addView(currentTabView)
 
         //intent?.let {Timber.d(it.toString())}
@@ -4834,7 +5034,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
      * searches the web for the query fixing any and all problems with the input
      * checks if it is a search, url, etc.
      */
-    private fun searchTheWeb(query: String, engine: BaseSearchEngine? = null) {
+    fun searchTheWeb(query: String, engine: BaseSearchEngine? = null) {
         val currentTab = tabsManager.currentTab
         if (query.isEmpty()) {
             return
@@ -4878,23 +5078,14 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
             // Create a new tab according to user preference
             // TODO: URI resolution should not be here really
             // That's also done in [WebPageTab].loadURL
-            when {
-                url.isHomeUri() -> {
-                    tabsManager.newTab(homePageInitializer, true)
-                }
-                url.isIncognitoUri() -> {
-                    tabsManager.newTab(incognitoPageInitializer, true)
-                }
-                url.isBookmarkUri() -> {
-                    tabsManager.newTab(bookmarkPageInitializer, true)
-                }
-                url.isHistoryUri() -> {
-                    tabsManager.newTab(historyPageInitializer, true)
-                }
-                else -> {
-                    tabsManager.newTab(UrlInitializer(url), true)
-                }
+            // One place decides which initializer an internal URL needs, so a new
+            // internal page cannot be silently missed here (apex://downloads was).
+            val initializer = if (url.isSpecialUrl()) {
+                tabsManager.tabInitializerForSpecialUrl(url)
+            } else {
+                UrlInitializer(url)
             }
+            tabsManager.newTab(initializer, true)
         }
         else if (currentTab != null) {
             // User don't want us the create a new tab
@@ -4979,8 +5170,9 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
         iBindingToolbarContent.buttonActionForward.setColorFilter(ink)
         // SSL status icon color
         iBindingToolbarContent.addressBarInclude.searchSslStatus.setColorFilter(ink)
-        // Toolbar buttons: bolt sits in a cream circle (black ink), reload on the pill surface (themed ink)
-        iBindingToolbarContent.buttonMore.setColorFilter(circleInk)
+        // Reload sits directly on the pill and takes the palette ink. The tab count and the
+        // bolt keep their cream circles (fixed ink) — they are the bar's two chips in every
+        // theme, so their glyphs must not follow the (possibly dark) pill surface.
         iBindingToolbarContent.buttonReload.setColorFilter(ink)
         // Controls that sit directly ON the pill (rather than on a cream chip) must take the
         // palette ink. They used to be pinned to the fixed hatch_ink, which is only correct
@@ -4989,11 +5181,16 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
         iBindingToolbarContent.searchCancel.setTextColor(ink)
         iBindingToolbarContent.addressBarInclude.searchClear.setColorFilter(ink)
 
-        // Press feedback: the one helper, applied to every control on the bar so
-        // they all answer a touch identically. It layers on top of each view's own
-        // ripple and is skipped entirely when the system disables animations.
-        iBindingToolbarContent.tabsButton.pressScale()
-        iBindingToolbarContent.buttonMore.pressScale()
+        // Press feedback: the one helper, applied so the controls answer a touch
+        // identically. It layers on top of each view's own ripple and is skipped
+        // entirely when the system disables animations.
+        //
+        // Only for controls that do NOT own a touch listener. setOnTouchListener holds a
+        // single listener, so calling pressScale() on a view with a bespoke one silently
+        // replaces it — that used to kill the tabs button's long-press release (leaving
+        // iTabsButtonLongPressed stuck true, which permanently stops the FABs from
+        // auto-hiding) and the More button's swipe-down-to-open-menu gesture. Those two
+        // get their feedback from inside their own listeners instead.
         iBindingToolbarContent.buttonReload.pressScale()
         iBindingToolbarContent.searchCancel.pressScale()
     }
@@ -5136,12 +5333,12 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
         iTabViewContainerFront.setProgressBackgroundColorSchemeColor(color)
         iTabViewContainerFront.setColorSchemeColors(currentToolBarTextColor)
 
-        // Color also applies to the following backgrounds as they show during tool bar show/hide animation
-        iBinding.uiLayout.setBackgroundColor(color)
-        iTabViewContainerFront.setBackgroundColor(color)
-        // Somehow this was needed to make sure background colors are not swapped, most visible during page navigation animation
-        // TODO: Investigate what's going on here, as that should not be the case and could lead to other issues
-        iTabViewContainerBack.setBackgroundColor(color)
+        // Container backgrounds remain neutral theme background so website colors (Netflix red, anime site blue)
+        // never bleed behind the webview or bottom floating toolbar.
+        val neutralBg = ThemeUtils.getColor(this, android.R.attr.colorBackground)
+        iBinding.uiLayout.setBackgroundColor(neutralBg)
+        iTabViewContainerFront.setBackgroundColor(neutralBg)
+        iTabViewContainerBack.setBackgroundColor(neutralBg)
 
 
         currentTabView?.let {
@@ -5324,17 +5521,19 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
             // properties. The durations mirror bg_search_field_focus.xml.
             setEnterFadeDuration(kAddressFocusFadeInMs)
             setExitFadeDuration(kAddressFocusFadeOutMs)
+            // Focused: a wash one step stronger plus the accent ring — this is the field's
+            // one loud state, so the ring may be the only full-strength accent in the bar.
             addState(
                 intArrayOf(android.R.attr.state_focused),
                 field(DrawableUtils.mixColor(0.12f, surface, accent), accent, focusRing)
             )
+            // Resting: a quiet wash with NO outline. The field used to carry a hairline in
+            // its resting state too, which drew a second rounded rectangle inside the pill
+            // (pill, then field, then stroke) — three nested outlines around one URL, and
+            // the field never stopped looking focused. The wash alone separates it.
             addState(
                 intArrayOf(),
-                field(
-                    DrawableUtils.mixColor(0.06f, surface, ink),
-                    DrawableUtils.mixColor(0.30f, surface, ink),
-                    hairline
-                )
+                field(DrawableUtils.mixColor(0.07f, surface, ink), 0, 0)
             )
         }
         // AddressBarLayout publishes its children's focus through addStatesFromChildren,
@@ -5368,6 +5567,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
             // We don't need filtering as this is just a text update from our engine rather than user performing text input and expecting search results
             // Filter deactivation was introduce to prevent https://github.com/Slion/Fulguris/issues/557
             searchView.setText(text,false)
+            apexIosUiController?.onTabChanged(tabsManager.currentTab?.url, tabsManager.allTabs.size)
         }
     }
 
@@ -5396,39 +5596,39 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
      * Provide the text corresponding to the given [aInfo].
      */
     private fun getHeaderInfoText(aInfo: HeaderInfo) : String {
-
-        tabsManager.currentTab?.let {tab ->
-
-            if (isLoading()) {
-                return tab.url
-            }
-
-            return when (aInfo) {
-                HeaderInfo.Url -> tab.url
-                HeaderInfo.ShortUrl -> Utils.trimmedProtocolFromURL(tab.url)
-                HeaderInfo.Domain -> Utils.getDisplayDomainName(tab.url)
-                HeaderInfo.Title ->
-                    // Our own homepage has the HTML title "Quick Access — Apex Browser",
-                    // which is longer than the address field's text area and used to clip
-                    // mid-word with no ellipsis. The bar is showing the app's own page, so
-                    // read the app name — short, unambiguous, and always fits.
-                    if (tab.url.endsWith("/homepage.html")) {
-                        getString(R.string.app_name)
-                    } else {
-                        tab.title.ifBlank { getString(R.string.untitled) }
-                    }
-                HeaderInfo.Session -> sessionsManager.currentSessionName()
-                HeaderInfo.AppName -> getString(R.string.app_name)
-            }
-        }
-
-        // Defensive fallback to application name
-        return getString(R.string.app_name)
+        val tab = tabsManager.currentTab ?: return ToolbarLabel.fallback(this)
+        return ToolbarLabel.resolve(
+            context = this,
+            info = aInfo,
+            url = tab.url,
+            title = tab.title,
+            isLoading = isLoading(),
+            isHomePage = { homePageFactory.isHomePageUrl(tab.url) },
+            sessionName = { sessionsManager.currentSessionName() }
+        )
     }
 
 
     override fun updateTabNumber(number: Int) {
-        iBindingToolbarContent.tabsButton.updateCount(number)
+        val chip = iBindingToolbarContent.tabsButton
+        // The count is pushed here on every tab-manager sync (including tab switches that
+        // leave the count unchanged), so only a real change earns the pop — it marks an
+        // event (a tab was opened or closed), not a state refresh. The first update after
+        // launch (iLastTabCount == -1) is a state sync, not an event: no pop.
+        val changed = iLastTabCount >= 0 && iLastTabCount != number
+        iLastTabCount = number
+        chip.updateCount(number)
+        apexIosUiController?.onTabChanged(tabsManager.currentTab?.url, number)
+        if (!changed || !animationsEnabled()) return
+        chip.animate().cancel()
+        chip.scaleX = 1.08f
+        chip.scaleY = 1.08f
+        chip.animate()
+            .scaleX(1f)
+            .scaleY(1f)
+            .setDuration(kTabCountPopMs)
+            .setInterpolator(DecelerateInterpolator())
+            .start()
     }
 
     /**
@@ -5451,6 +5651,8 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
         // that arrive after completion are ignored (aTab.isLoading is already false).
         if (aTab.isLoading || aProgress >= 100) {
             iBinding.toolbarInclude.progressView.progress = aProgress
+            apexIosUiController?.onPageProgressChanged(aProgress)
+            if (aProgress >= 100) apexIosUiController?.onPageFinished()
         }
         // The first time we reach 100% the page is considered loaded. A progress event
         // never re-marks the page as loading (only a fresh navigation does via
@@ -5464,8 +5666,13 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
             // restarting the countdown until it never completed.
             val wasLoading = aTab.isLoading
             aTab.isLoading = false
-            if (wasLoading && iHideToolBarTimeoutRunnable == null) {
+            if (wasLoading) {
                 // The current page is fully loaded: start the "Hide tool bar after" countdown.
+                // This must replace any countdown still pending from a previous page (e.g. one
+                // armed by the page restored at launch when the user opens a new tab: that tab's
+                // onPageStarted does not always see itself as current yet, so it cannot cancel
+                // it). Otherwise the stale countdown fires right after this page loads and the
+                // tool bar hides only seconds after the load instead of after the timeout.
                 scheduleHideToolBarTimeout()
             }
         }
@@ -5562,11 +5769,218 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
     }
 
     /**
-     * Display downloads in bottom sheet
+     * Display downloads in the iOS-style Compose bottom sheet.
      */
     fun openDownloads() {
-        iBottomSheet.setLayout(R.layout.fragment_downloads).show()
+        // Show the iOS Compose sheet via the UI controller.
+        // Don't touch iBottomSheet here: dismiss() throws when the Material sheet was
+        // never shown (it has no parent fragment manager yet), and downloads no longer
+        // use that sheet.
+        apexIosUiController?.showDownloadsSheetState?.value = true
     }
+
+    // ── Downloads sheet callbacks ──────────────────────────────────
+    // These are called from the Compose DownloadsSheet via ApexIosUiController.
+    // They operate directly on the system DownloadManager and use the
+    // iOS-style alert dialogs for confirmation prompts.
+
+    /** Whether the activity is in dark theme, for iOS dialog styling. */
+    private fun isDarkThemeForIos(): Boolean {
+        return userPreferences.useTheme == AppTheme.DARK ||
+                userPreferences.useTheme == AppTheme.BLACK
+    }
+
+    /** Open the system downloads folder in a file explorer intent. */
+    fun openDownloadsFolder() {
+        val intent = Utils.getIntentForDownloads(this, userPreferences.downloadDirectory)
+        try {
+            startActivity(intent)
+        } catch (e: Exception) {
+            Timber.e(e, "Failed to open downloads folder")
+        }
+    }
+
+    /** Show iOS confirmation alert then clean up failed/orphaned downloads. */
+    fun cleanUpDownloads() {
+        apex.browser.ui.ios.dialog.showIosDownloadAlert(
+            activity = this,
+            darkTheme = isDarkThemeForIos(),
+            title = getString(R.string.dialog_title_clean_downloads),
+            message = getString(R.string.dialog_message_clean_downloads),
+            primaryLabel = getString(R.string.action_clean),
+            onPrimary = {
+                val query = DownloadManager.Query()
+                iSystemDownloadManager.query(query).use { cursor ->
+                    val idsToRemove = mutableListOf<Long>()
+                    if (cursor.moveToFirst()) {
+                        do {
+                            val id = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_ID))
+                            val status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+                            val localUri = cursor.getString(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_LOCAL_URI))
+                            val isFailed = status == DownloadManager.STATUS_FAILED
+                            val isOrphaned = status == DownloadManager.STATUS_SUCCESSFUL &&
+                                !DownloadUtils.exists(this@WebBrowserActivity, localUri)
+                            if (isFailed || isOrphaned) idsToRemove.add(id)
+                        } while (cursor.moveToNext())
+                    }
+                    idsToRemove.forEach { iSystemDownloadManager.remove(it) }
+                }
+            },
+            cancelLabel = getString(android.R.string.cancel)
+        )
+    }
+
+    /** Show iOS confirmation alert then remove all entries (keep files). */
+    fun removeAllDownloads() {
+        apex.browser.ui.ios.dialog.showIosDownloadAlert(
+            activity = this,
+            darkTheme = isDarkThemeForIos(),
+            title = getString(R.string.dialog_title_remove_all_downloads),
+            message = getString(R.string.dialog_message_remove_all_downloads),
+            primaryLabel = getString(R.string.action_remove),
+            onPrimary = {
+                val query = DownloadManager.Query()
+                val ids = mutableListOf<Long>()
+                iSystemDownloadManager.query(query).use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        do {
+                            ids.add(cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_ID)))
+                        } while (cursor.moveToNext())
+                    }
+                }
+                // "Remove" must keep the files: DownloadManager.remove would delete them.
+                for (id in ids) {
+                    if (!DownloadUtils.removeFromListOnly(this, iSystemDownloadManager, id)) {
+                        Timber.w("Could not remove download %d while keeping its file", id)
+                    }
+                }
+            },
+            cancelLabel = getString(android.R.string.cancel)
+        )
+    }
+
+    /** Show iOS confirmation alert then delete all entries and files. */
+    fun deleteAllDownloads() {
+        apex.browser.ui.ios.dialog.showIosDownloadAlert(
+            activity = this,
+            darkTheme = isDarkThemeForIos(),
+            title = getString(R.string.dialog_title_delete_all_downloads),
+            message = getString(R.string.dialog_message_delete_all_downloads),
+            primaryLabel = getString(R.string.action_delete),
+            onPrimary = {
+                val query = DownloadManager.Query()
+                iSystemDownloadManager.query(query).use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        do {
+                            iSystemDownloadManager.remove(
+                                cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_ID))
+                            )
+                        } while (cursor.moveToNext())
+                    }
+                }
+            },
+            cancelLabel = getString(android.R.string.cancel)
+        )
+    }
+
+    /**
+     * Show the per-download options dialog.
+     * Reuses the existing BrowserDialog pattern from DownloadsFragment.
+     */
+    fun showDownloadOptions(downloadId: Long) {
+        val query = DownloadManager.Query().setFilterById(downloadId)
+        val cursor = iSystemDownloadManager.query(query)
+        if (!cursor.moveToFirst()) {
+            cursor.close()
+            return
+        }
+
+        val title = cursor.getString(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TITLE)) ?: "Unknown"
+        val status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+        val localUri = cursor.getString(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_LOCAL_URI))
+        val originalUri = cursor.getString(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_URI))
+        cursor.close()
+
+        val isSuccessful = status == DownloadManager.STATUS_SUCCESSFUL
+        val isOrphaned = isSuccessful && !DownloadUtils.exists(this, localUri)
+        val hasFile = isSuccessful && !isOrphaned
+        val isInProgress = status == DownloadManager.STATUS_RUNNING || status == DownloadManager.STATUS_PENDING
+        val isPaused = status == DownloadManager.STATUS_PAUSED
+        val isFailed = status == DownloadManager.STATUS_FAILED
+
+        val displayTitle = DownloadUtils.displayName(this, localUri, title)
+
+        val options = mutableListOf<apex.browser.dialog.DialogItem>()
+
+        if (hasFile) {
+            options.add(apex.browser.dialog.DialogItem(title = R.string.open_download) {
+                val uri = iSystemDownloadManager.getUriForDownloadedFile(downloadId)
+                if (uri != null) {
+                    val mimeType = iSystemDownloadManager.getMimeTypeForDownloadedFile(downloadId)
+                    val openIntent = android.content.Intent(android.content.Intent.ACTION_VIEW)
+                    openIntent.setDataAndType(uri, mimeType)
+                    openIntent.flags = android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                            android.content.Intent.FLAG_ACTIVITY_NEW_TASK
+                    try { startActivity(openIntent) }
+                    catch (e: Exception) { Timber.e(e, "Failed to open download") }
+                }
+            })
+            options.add(apex.browser.dialog.DialogItem(title = R.string.remove_and_delete_file) {
+                iSystemDownloadManager.remove(downloadId)
+            })
+            options.add(apex.browser.dialog.DialogItem(title = R.string.share_file) {
+                val uri = iSystemDownloadManager.getUriForDownloadedFile(downloadId)
+                if (uri != null) {
+                    val shareIntent = android.content.Intent(android.content.Intent.ACTION_SEND)
+                    shareIntent.type = iSystemDownloadManager.getMimeTypeForDownloadedFile(downloadId)
+                    shareIntent.putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                    shareIntent.flags = android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    try { startActivity(android.content.Intent.createChooser(shareIntent, getString(R.string.action_share))) }
+                    catch (_: Exception) {}
+                }
+            })
+        }
+        if (isInProgress || isPaused) {
+            options.add(apex.browser.dialog.DialogItem(title = R.string.cancel_download) {
+                iSystemDownloadManager.remove(downloadId)
+            })
+        }
+        if (isOrphaned || isFailed) {
+            options.add(apex.browser.dialog.DialogItem(title = R.string.remove_from_list) {
+                iSystemDownloadManager.remove(downloadId)
+            })
+        }
+        if (originalUri?.isNotEmpty() == true) {
+            options.add(apex.browser.dialog.DialogItem(title = R.string.share_link) {
+                val shareIntent = android.content.Intent(android.content.Intent.ACTION_SEND)
+                shareIntent.type = "text/plain"
+                shareIntent.putExtra(android.content.Intent.EXTRA_TEXT, originalUri)
+                try { startActivity(android.content.Intent.createChooser(shareIntent, getString(R.string.share_link))) }
+                catch (_: Exception) {}
+            })
+            options.add(apex.browser.dialog.DialogItem(title = R.string.dialog_copy_link) {
+                val clipboard = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                clipboard.copyToClipboard(originalUri)
+            })
+        }
+
+        if (options.isNotEmpty()) {
+            apex.browser.dialog.BrowserDialog.show(
+                this,
+                R.drawable.ic_download_outline,
+                null,
+                false,
+                apex.browser.dialog.DialogTab(
+                    show = true,
+                    icon = 0,
+                    text = displayTitle,
+                    items = options.toTypedArray()
+                )
+            )
+        }
+    }
+
+    // ── End downloads sheet callbacks ───────────────────────────────
 
     /**
      *
@@ -5631,6 +6045,14 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
     /**
      * Open our tab list, works for both drawers and bottom sheets.
      */
+    fun onTabsButtonClicked() {
+        if (apexIosUiController != null) {
+            apexIosUiController?.openTabs()
+            return
+        }
+        if (configPrefs.tabBarInDrawer) openTabs() else { showMenuWebPage() }
+    }
+
     private fun openTabs() {
 
         // Defensive, don't show empty drawers when not in use
@@ -5741,6 +6163,92 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
         }
     }
 
+
+    /**
+     * Build a shareable [FocusSpaces.Space] for the session named [aName].
+     *
+     * The current session is read from the live tab list rather than from disk because
+     * its file is written asynchronously and can lag behind what the user sees. Any
+     * other session is read from its persisted file — that is the only copy that exists.
+     *
+     * @return `null` when the session has no shareable tab.
+     */
+    fun buildFocusSpace(aName: String): FocusSpaces.Space? {
+        if (aName == sessionsManager.currentSessionName()) {
+            val tabs = (0 until tabsManager.size()).mapNotNull { index ->
+                tabsManager.getTabAtPosition(index)?.getModel()?.let { model ->
+                    FocusSpaces.Tab(model.url, model.title)
+                }
+            }
+            return if (tabs.isEmpty()) null else FocusSpaces.fromTabs(aName, tabs)
+        }
+        return FocusSpaces.fromSessionFile(
+            application,
+            sessionsManager.fileNameFromSessionName(aName)
+        )
+    }
+
+    /**
+     * Ask before a shared space link imports a session.
+     *
+     * The name, the tab count and every URL come from the sender, so show what the link
+     * would open before it loads: [importFocusSpace] switches sessions and loads the
+     * sender's pages, which no user asked for by receiving the intent.
+     */
+    fun confirmImportFocusSpace(aLink: String) {
+        val space = FocusSpaces.decode(aLink)
+        if (space == null) {
+            snackbarForSpace(getString(R.string.focus_space_invalid))
+            return
+        }
+        MaterialAlertDialogBuilder(this)
+            .setCancelable(true)
+            .setTitle(R.string.focus_space_import_title)
+            .setMessage(getString(R.string.focus_space_import_message, space.name, space.tabs.size))
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.focus_space_import_confirm) { _, _ ->
+                importFocusSpace(aLink)
+            }
+            .show()
+    }
+
+    /**
+     * Restore a shared space link (`apex://space/v1/…`) into a new session.
+     *
+     * The payload is fully re-validated by [FocusSpaces.decode] — only `http`/`https`
+     * tabs survive — so a link from another app can never inject a `javascript:` page
+     * or an unbounded number of tabs.
+     */
+    fun importFocusSpace(aLink: String) {
+        val space = FocusSpaces.decode(aLink)
+        if (space == null) {
+            snackbarForSpace(getString(R.string.focus_space_invalid))
+            return
+        }
+        val name = FocusSpaces.importAsNewSession(application, sessionsManager, space)
+        if (name == null) {
+            snackbarForSpace(getString(R.string.focus_space_invalid))
+            return
+        }
+        // Switching needs an initialized TabsManager; on a cold start from a link this
+        // queues until the tab list exists, otherwise it runs inline.
+        tabsManager.doOnceAfterInitialization {
+            tabsManager.switchToSession(name)
+        }
+        snackbarForSpace(getString(R.string.focus_space_imported, name, space.tabs.size))
+    }
+
+    /**
+     * Show a snackbar on the side of the screen the tool bar is not, matching the rest
+     * of the activity's transient messages.
+     */
+    private fun snackbarForSpace(message: String) {
+        makeSnackbar(
+            message,
+            Snackbar.LENGTH_LONG,
+            if (configPrefs.toolbarsBottom) Gravity.TOP else Gravity.BOTTOM
+        ).show()
+    }
 
     /**
      * This method closes any open drawer and executes the runnable after the drawers are closed.
@@ -5892,7 +6400,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
                 isPipRequested = true
                 setPictureInPictureParams(
                     android.app.PictureInPictureParams.Builder()
-                        .setAspectRatio(android.util.Rational(16, 9))
+                        .setAspectRatio(pipAspectRatio())
                         .setAutoEnterEnabled(true)
                         .setSeamlessResizeEnabled(true)
                         .build()
@@ -6129,16 +6637,22 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
      * load re-show edges can't pop the bar back over the editor; the page releases it when
      * the editor closes.
      */
-    override fun onHomepageImmersive(active: Boolean) {
-        Timber.d("Homepage immersive: %s", active)
-        iHomepageImmersive = active
-        if (active) {
-            cancelHideToolBarTimeout()
-            doHideToolBar()
-        } else {
-            showActionBar()
+    override fun onHomepageImmersive(aTab: WebPageTab, active: Boolean) {
+        Timber.d("Homepage immersive: %s (tab %s)", active, aTab.id)
+        iHomepageImmersiveTab = if (active) aTab else null
+        if (tabsManager.currentTab === aTab) {
+            if (active) {
+                cancelHideToolBarTimeout()
+                doHideToolBar()
+            } else {
+                showActionBar()
+            }
         }
     }
+
+    /** True only while the current tab's homepage asked for immersive mode. */
+    private fun isHomepageImmersive(): Boolean =
+        iHomepageImmersiveTab != null && tabsManager.currentTab === iHomepageImmersiveTab
 
     /**
      * Display the ActionBar if it was hidden. Also re-arms the "Hide tool bar after"
@@ -6152,14 +6666,18 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
      */
     override fun showActionBar() {
         // Homepage immersive mode (full-screen pack editor) keeps the native tool bar hidden
-        if (iHomepageImmersive) return
+        if (isHomepageImmersive()) return
         Timber.d("showActionBar")
         iBinding.toolbarInclude.toolbarLayout.visibility = View.VISIBLE
+        updateToolbarContentInset()
         if (tabsManager.currentTab?.isLoading != true && currentTabView?.hasFocus() == true)
             scheduleHideToolBarTimeout()
     }
 
-    private fun doHideToolBar() { iBinding.toolbarInclude.toolbarLayout.visibility = View.GONE }
+    private fun doHideToolBar() {
+        iBinding.toolbarInclude.toolbarLayout.visibility = View.GONE
+        updateToolbarContentInset()
+    }
     private fun isToolBarVisible() = iBinding.toolbarInclude.toolbarLayout.visibility == View.VISIBLE
 
     /**
@@ -6180,56 +6698,50 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
      * countdown until it never completed. The countdown is cancelled by a new page load,
      * HTML5 video fullscreen and app stop. A timeout of 0 disables the feature.
      */
-    private fun scheduleHideToolBarTimeout() {
-        val timeoutSeconds = if (::searchView.isInitialized) configPrefs.hideToolBarTimeout.toInt() else 0
-        cancelHideToolBarTimeout()
-        if (timeoutSeconds <= 0) {
-            return
-        }
-        val timeoutMs = timeoutSeconds * 1000L
-        iHideToolBarTimeoutRunnable = Runnable {
-            hideToolBarOnTimeout()
-        }.also { mainHandler.postDelayed(it, timeoutMs) }
-    }
+    /**
+     * Start the "Hide tool bar after" countdown.
+     *
+     * The countdown is only armed at four deliberate points: (a) when the current page
+     * transitions from loading to loaded, (b) whenever the web view gains input focus (e.g.
+     * after the search field is edited, a menu is dismissed, or switching to an
+     * already-loaded tab), (c) when the app returns to the foreground, and (d) whenever the
+     * tool bar is re-shown via [showActionBar] while the web view already holds focus (back,
+     * scroll-up or tab switch) - without that last one the re-shown tool bar stays stuck,
+     * because the countdown was consumed by the previous auto-hide. It is deliberately
+     * NOT re-armed by other tab-state callbacks ([onTabChanged] also fires on onPageFinished,
+     * which can happen several times for one load, and on theme-color reports), because on
+     * busy pages those arrive more often than the timeout itself and kept restarting the
+     * countdown until it never completed. The countdown is cancelled by a new page load,
+     * HTML5 video fullscreen and app stop. A timeout of 0 disables the feature.
+     *
+     * The timer itself lives in [ToolbarAutoHideController]; this class only supplies the state
+     * its guards read.
+     */
+    private fun scheduleHideToolBarTimeout() = toolbarAutoHide.schedule()
 
     /**
      * Cancel a pending "Hide tool bar after" countdown, if any.
      */
-    private fun cancelHideToolBarTimeout() {
-        iHideToolBarTimeoutRunnable?.let {
-            mainHandler.removeCallbacks(it)
-        }
-        iHideToolBarTimeoutRunnable = null
-    }
+    private fun cancelHideToolBarTimeout() = toolbarAutoHide.cancel()
 
     /**
-     * Hide the tool bar because the "Hide tool bar after" timeout elapsed. No-ops when the tool
-     * bar is not visible or when something (an open menu / panel, a fullscreen video, a lost
-     * window focus) should keep it shown. The tool bar is only hidden when the web view has
-     * input focus, so it is never yanked out while the user is editing the search field (which
-     * holds focus); when a guard keeps it shown the countdown is simply consumed and starts
-     * again the next time the web view gains focus.
+     * Whether the tool bar may hide on its own right now: the window has focus, the page (not the
+     * address field) has focus, no menu or drawer is open and no video is in HTML5 fullscreen.
+     * Never hide while the search field holds focus, so the bar is not yanked out mid-edit.
      */
-    private fun hideToolBarOnTimeout() {
-        // The countdown has been consumed: mark it as not pending. If any of the guards below
-        // keeps the tool bar shown, nothing re-arms the countdown until the web view regains
-        // input focus (see the focus change listener set up in setTabView). That is the intended
-        // behavior: the tool bar only hides on its own while the page has focus.
-        iHideToolBarTimeoutRunnable = null
-        if (!isToolBarVisible()) return
-        if (!hasWindowFocus() || isInPictureInPictureMode) return
+    private fun canAutoHideToolBarNow(): Boolean {
+        if (!hasWindowFocus() || isInPictureInPictureMode) return false
         // Never hide while the search field (or anything else) is focused.
-        if (currentTabView?.hasFocus() != true) return
+        if (currentTabView?.hasFocus() != true) return false
         // Keep the tool bar up while a menu / panel is open so we don't yank it out from under the user
-        if (iMenuCustom.isShowing || iMenuSessions.isShowing) return
+        if (iMenuCustom.isShowing || iMenuSessions.isShowing) return false
         if (iBinding.drawerLayout.isDrawerOpen(Gravity.START) ||
             iBinding.drawerLayout.isDrawerOpen(Gravity.END) ||
             iBinding.drawerLayout.isDrawerOpen(Gravity.LEFT) ||
-            iBinding.drawerLayout.isDrawerOpen(Gravity.RIGHT)) return
+            iBinding.drawerLayout.isDrawerOpen(Gravity.RIGHT)) return false
         // Never hide while a video is in HTML5 fullscreen
-        if (customView != null) return
-        doHideToolBar()
-        currentTabView?.requestFocus()
+        if (customView != null) return false
+        return true
     }
 
     private fun toggleToolBar() : Boolean
@@ -6418,7 +6930,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
     /**
      * Welcome user after first installation.
      */
-    private fun welcomeToFulguris() {
+    private fun welcomeToApex() {
         MaterialAlertDialogBuilder(this)
                 .setCancelable(true)
                 .setTitle(R.string.title_welcome)

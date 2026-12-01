@@ -5,7 +5,7 @@ import java.io.IOException
 
 
 /**
- * We used that to transition after our major refactoring moved all classes to fulguris package.
+ * We used that to transition after our major refactoring moved all classes to the apex package.
  *
  *  See: https://analyzejava.wordpress.com/2014/09/25/java-classloader-write-your-own-classloader/
  */

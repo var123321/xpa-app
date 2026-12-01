@@ -25,7 +25,7 @@
     android:layout_height="match_parent"
     xmlns:tools="http://schemas.android.com/tools"
     android:orientation="vertical"
-    android:background="?android:attr/colorBackground">
+    android:background="?attr/settingsBackground">
 
 <!--    <androidx.appcompat.widget.Toolbar-->
 <!--        android:id="@+id/settings_toolbar"-->
@@ -35,13 +35,18 @@
 
     <com.google.android.material.appbar.AppBarLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content">
+        android:layout_height="wrap_content"
+        android:background="?attr/settingsBackground"
+        app:elevation="0dp">
 
         <com.google.android.material.appbar.MaterialToolbar
             android:id="@+id/settings_toolbar"
             android:layout_width="match_parent"
             android:layout_height="?attr/actionBarSize"
-            app:titleTextColor="?attr/colorPrimary"
+            android:background="?attr/settingsBackground"
+            app:titleTextAppearance="@style/TextAppearance.Settings.Toolbar"
+            app:titleTextColor="?attr/settingsTitleColor"
+            app:navigationIconTint="?attr/settingsTitleColor"
             app:navigationIcon="@drawable/ic_arrow_back_ios"
             tools:title="Settings"/>
 

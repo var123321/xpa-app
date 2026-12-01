@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fraunces — display serif used for settings headers/titles (per the Apex settings design) -->
+<font-family xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <font
+        android:font="@font/fraunces_semibold"
+        android:fontStyle="normal"
+        android:fontWeight="600"
+        app:font="@font/fraunces_semibold"
+        app:fontStyle="normal"
+        app:fontWeight="600" />
+</font-family>

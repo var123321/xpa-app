@@ -74,7 +74,10 @@ class MenuConfiguration(context: Context) {
                 val parts = itemStr.split(SEPARATOR_FIELD)
                 if (parts.size != 3) return@mapNotNull null
 
-                val id = MenuItemId.valueOf(parts[0])
+                // A saved item whose enum constant no longer exists (e.g. a menu row
+                // removed in a later release) is skipped, not treated as a corrupt
+                // configuration: the rest of the user's layout must survive.
+                val id = MenuItemId.entries.firstOrNull { it.name == parts[0] } ?: return@mapNotNull null
                 val menu = MenuType.valueOf(parts[1])
                 val order = parts[2].toInt()
 

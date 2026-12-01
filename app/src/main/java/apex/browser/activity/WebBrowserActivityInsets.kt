@@ -97,9 +97,21 @@ fun WebBrowserActivity.applyWindowInsets(view: View, windowInsets: WindowInsetsC
 
     // Floating toolbar: needs its own bottom margin so the pill sits above the
     // system navigation bar / gesture area (it lives outside uiLayout now).
+    // When the IME is up the root view is already lifted by the IME height
+    // (bottomMargin above), so the pill must drop its own nav-bar margin —
+    // otherwise it floats that far above the keyboard, leaving a gap.
     val navBarBottom = insets.bottom + (gestureInsets.bottom * configPrefs.systemGestureClearance / 100).toInt()
     iBinding.toolbarInclude.toolbarLayout.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+        bottomMargin = if (imeHeight > 0) 0 else navBarBottom
+    }
+    iBinding.tabsComposeView.updateLayoutParams<ViewGroup.MarginLayoutParams> {
         bottomMargin = navBarBottom
+    }
+
+    apexIosUiController?.let { controller ->
+        val density = resources.displayMetrics.density
+        controller.statusBarTopPaddingDp.floatValue = if (density > 0f) insets.top / density else 0f
+        controller.navigationBarBottomPaddingDp.floatValue = if (density > 0f) navBarBottom / density else 0f
     }
 }
 

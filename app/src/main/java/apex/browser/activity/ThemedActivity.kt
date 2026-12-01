@@ -56,24 +56,33 @@ abstract class ThemedActivity : LocaleAwareActivity() {
     protected open fun accentStyle(accentTheme: AccentTheme): Int? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // Zine-theme night mode sync: dark zines (Midnight/Ember) run the whole app in
-        // night configuration so values-night resources (tab drawer palette) resolve dark.
+        // Night-configuration sync: keep values-night resources and the Material
+        // theme telling the same story.
+        //
+        //  1. On DEFAULT the homepage zine decides (Midnight/Ember -> night).
+        //  2. On an EXPLICIT choice, the choice decides. This case used to be
+        //     skipped, which was a bug: setDefaultNightMode is process-global and
+        //     sticky, so picking LIGHT after a dark DEFAULT run left the night
+        //     configuration in place. Surfaces then mixed mechanisms — a
+        //     night-qualified background beside a light Material theme — and the
+        //     tab drawer rendered light chrome with dark cards.
+        //
         // Must precede super.onCreate so the first frame is already in the right mode.
-        // No-op when already correct. Only applies when the user is on DEFAULT (DayNight):
-        // an explicit LIGHT/WHITE/DARK/BLACK choice in settings still wins.
-        if (provideThemeOverride() == null && themeId == AppTheme.DEFAULT) {
-            val zineNight = AppTheme.fromZineTheme(userPreferences.homepageZineTheme) == AppTheme.DARK
-            val wanted = if (zineNight) {
-                androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES
-            } else {
-                androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_NO
-            }
-            if (AppCompatDelegate.getDefaultNightMode() != wanted) {
-                AppCompatDelegate.setDefaultNightMode(wanted)
-            }
+        val effectiveTheme = provideThemeOverride() ?: themeId
+        val zineNight =
+            AppTheme.fromZineTheme(userPreferences.homepageZineTheme) == AppTheme.DARK
+        val wanted = when (effectiveTheme) {
+            AppTheme.LIGHT, AppTheme.WHITE -> AppCompatDelegate.MODE_NIGHT_NO
+            AppTheme.DARK, AppTheme.BLACK -> AppCompatDelegate.MODE_NIGHT_YES
+            AppTheme.DEFAULT ->
+                if (zineNight) AppCompatDelegate.MODE_NIGHT_YES
+                else AppCompatDelegate.MODE_NIGHT_NO
+        }
+        if (AppCompatDelegate.getDefaultNightMode() != wanted) {
+            AppCompatDelegate.setDefaultNightMode(wanted)
         }
         // Set the theme before onCreate otherwise settings are broken
-        // That's apparently not an issue specific to Fulguris
+        // That's apparently not an issue specific to Apex
         applyTheme(provideThemeOverride()?:themeId)
         applyAccent()
         // NOTE: https://github.com/Slion/Fulguris/issues/308
@@ -81,6 +90,9 @@ abstract class ThemedActivity : LocaleAwareActivity() {
         super.onCreate(savedInstanceState)
         setDefaultTaskDescriptor()
         resetPreferences()
+
+        // Premium activity transitions for secondary screens
+        overridePendingTransition(R.anim.activity_slide_in_right, R.anim.activity_slide_out_left)
     }
 
     /**
@@ -135,6 +147,15 @@ abstract class ThemedActivity : LocaleAwareActivity() {
      */
     private fun applyAccent() {
         //accentStyle(accentId)?.let { setTheme(it) }
+    }
+
+    /**
+     * Premium exit transition: slide out to the right while the previous
+     * activity slides back in from the left.
+     */
+    override fun finish() {
+        super.finish()
+        overridePendingTransition(R.anim.activity_slide_in_left, R.anim.activity_slide_out_right)
     }
 
     /**

@@ -31,7 +31,6 @@
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="@dimen/material_grid_margin"
                 android:gravity="center_horizontal|center_vertical"
-                android:text="Large Text"
                 android:textAppearance="?android:attr/textAppearanceLarge" />
 
             <TextView
@@ -39,7 +38,6 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="start"
-                android:text="Medium Text"
                 android:textAppearance="?android:attr/textAppearanceMedium" />
 
         </LinearLayout>

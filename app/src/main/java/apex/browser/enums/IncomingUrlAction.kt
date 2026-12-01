@@ -29,7 +29,6 @@ import apex.browser.settings.preferences.IntEnum
  */
 enum class IncomingUrlAction(override val value: Int) : IntEnum {
     NEW_TAB(0),
-    INCOGNITO_TAB(1),
     BLOCK(2),
     ASK(3)
 }

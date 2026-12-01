@@ -1,12 +1,12 @@
 package apex.browser.view
 
 import apex.browser.BuildConfig
+import apex.browser.ads.DirectAdSystem
 import apex.browser.R
 import apex.browser.adblock.AbpBlockerManager
 import apex.browser.adblock.AdBlocker
 import apex.browser.adblock.NoOpAdBlocker
 import apex.browser.browser.WebBrowser
-import apex.browser.database.history.HistoryRepository
 import apex.browser.activity.FRAGMENT_CLASS_NAME
 import apex.browser.activity.SettingsActivity
 import apex.browser.activity.WebBrowserActivity
@@ -18,6 +18,7 @@ import apex.browser.extensions.getText
 import apex.browser.extensions.ihs
 import apex.browser.extensions.KDuration
 import apex.browser.extensions.makeSnackbar
+import apex.browser.extensions.snackbar
 import apex.browser.extensions.launch
 import apex.browser.extensions.setIcon
 import kotlinx.coroutines.CoroutineScope
@@ -101,11 +102,11 @@ class WebPageClient(
     val nestedScrollDetectJs: NestedScrollDetect = hiltEntryPoint.nestedScrollDetectJs
     val blobHookJs: apex.browser.js.BlobHook = hiltEntryPoint.blobHookJs
     val homePageFactory: HomePageFactory = hiltEntryPoint.homePageFactory
-    val historyModel: HistoryRepository = hiltEntryPoint.historyRepository
     val abpBlockerManager: AbpBlockerManager = hiltEntryPoint.abpBlockerManager
     val noopBlocker: NoOpAdBlocker = hiltEntryPoint.noopBlocker
     val networkEngineManager: apex.browser.network.NetworkEngineManager = hiltEntryPoint.networkEngineManager
     val userScriptManager: apex.browser.userscript.UserScriptManager = hiltEntryPoint.userScriptManager
+    val mediaPlaybackJs: apex.browser.js.MediaPlayback = hiltEntryPoint.mediaPlaybackJs
 
     private var adBlock: AdBlocker
 
@@ -117,6 +118,19 @@ class WebPageClient(
     private var zoomScale = 0.0f
 
     private var currentUrl: String = ""
+
+    /**
+     * First progressive media file (video or audio) the current page asked for, if any.
+     *
+     * The WebView is already fetching the file to play it — we only have to remember the address
+     * so the user can save it instead of digging through the page source. Written from the
+     * WebView's IO thread in [shouldInterceptRequest], read from the UI thread on page finished.
+     */
+    @Volatile private var detectedMediaUrl: String? = null
+    @Volatile private var detectedMediaMime: String? = null
+
+    /** Guards against re-offering the same download on every onPageFinished of one page. */
+    private var mediaDownloadOffered = false
 
     // Count the number of resources loaded since the page was last started
     private var iResourceCount: Int = 0;
@@ -201,7 +215,7 @@ class WebPageClient(
 
     /**
      * Overrides [WebViewClient.shouldInterceptRequest].
-     * Looks like we need to intercept our custom URLs here to implement support for fulguris and about scheme.
+     * Looks like we need to intercept our custom URLs here to implement support for apex and about scheme.
      *   comment Helium314: adBLock.shouldBock always never blocks if url.isSpecialUrl() or url.isAppScheme(), could be moved here
      */
     override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
@@ -212,6 +226,17 @@ class WebPageClient(
         val wasBlocked = response != null
 
         val url = request.url.toString()
+
+        // Remember the first progressive media file this page asks for so the user can save it.
+        // Subresources only: a main-frame media file is already handled by the download listener.
+        // Playlists (.m3u8) and stream segments (.ts/.m4s) are skipped on purpose — saving those
+        // yields a text file or a fragment, not something that plays.
+        if (!request.isForMainFrame && detectedMediaUrl == null) {
+            mediaMimeTypeFor(url)?.let { mime ->
+                detectedMediaUrl = url
+                detectedMediaMime = mime
+            }
+        }
 
         // Detect if this is a main document request (page navigation) vs subresource
         // Main document requests have isForMainFrame == true
@@ -241,6 +266,30 @@ class WebPageClient(
         // Track this request
         synchronized(pageRequests) {
             pageRequests.add(PageRequest(url, wasBlocked))
+        }
+
+        // A freshly created tab whose very first main-frame request is an ad is a popup
+        // that slipped through as a "user gesture" (or a direct ad redirect). Close that
+        // tab and tell the user instead of rendering the "page blocked" dummy.
+        if (wasBlocked && request.isForMainFrame && !webPageTab.hasStartedAnyNavigation) {
+            webPageTab.hasStartedAnyNavigation = true
+            Log.d("ApexAdBlock", "Fresh tab blocked main-frame, closing: $url (tabs=${webBrowser.tabsCount})")
+            activity.runOnUiThread {
+                if (webBrowser.tabsCount > 1) {
+                    webBrowser.onCloseWindow(webPageTab)
+                }
+                activity.makeSnackbar(
+                    activity.getString(R.string.message_ad_blocked),
+                    5000,
+                    if (activity.configPrefs.toolbarsBottom) Gravity.TOP else Gravity.BOTTOM
+                ).show()
+            }
+            return WebResourceResponse("text/html", "utf-8", "".toByteArray().inputStream())
+        }
+        // Mark the tab as "used" on real navigations only - about:blank / data: placeholders
+        // in a freshly created popup tab must not count, or the guard above is disarmed.
+        if (request.isForMainFrame && url != "about:blank" && !url.startsWith("data:")) {
+            webPageTab.hasStartedAnyNavigation = true
         }
 
         //SL: Use this when debugging
@@ -387,6 +436,14 @@ class WebPageClient(
         // The page is done loading: hide the stop button / progress bar
         webPageTab.isLoading = false
 
+        // Direct Ad System: count this page load (foreground only, http/https only, non-incognito)
+        if (webPageTab.isForeground) {
+            val wba = activity as? WebBrowserActivity
+            if (wba != null && !wba.isIncognito()) {
+                DirectAdSystem.getInstance(activity).onPageLoaded(wba, url, webPageTab.id)
+            }
+        }
+
         // Inject nested scroll detection so that pull-to-refresh is suppressed when
         // the user scrolls inside a CSS overflow:auto/scroll element (e.g. a sidebar).
         // Only inject if pull-to-refresh is enabled and JavaScript is enabled.
@@ -397,47 +454,25 @@ class WebPageClient(
 
         // Hook URL.createObjectURL so we can download blob: URLs even after the
         // page revokes them (e.g. GitHub file downloads).
+        //
+        // The token minted here goes to this top document only, and the dialog requires
+        // it: a subframe cannot read it, so it can no longer raise the dialog (WebViewEx).
         if (view.settings.javaScriptEnabled) {
-            view.evaluateJavascript(blobHookJs.provideJs(), null)
+            val blobToken = (view as? WebViewEx)?.beginBlobDownloadPageLoad()
+            val prelude = if (blobToken != null) "window._apexBlobToken='$blobToken';\n" else ""
+            view.evaluateJavascript(prelude + blobHookJs.provideJs(), null)
         }
 
-        // Real recents for the homepage: feed the last visited pages into the page so
-        // its recents row shows actual browsing history instead of only in-page clicks.
-        // The start page is loaded as a file://…/homepage.html URL, so match that —
-        // isHomeUri() only covers the fulguris://home / about:home scheme forms.
+        // Pack deep link: apex.browser/pack#APEX-… (shared link opened in the app).
+        // Hand the raw fragment/code to the page; it decodes and opens the pack.
+        // Handled here and NOT stripped from the URL, so a reload re-opens it.
         if ((url.isStartPageUrl() || url.isHomeUri()) && view.settings.javaScriptEnabled) {
-            Log.d("ApexRecents", "Home page finished: $url")
-            historyModel.lastHundredVisitedHistoryEntries()
-                .subscribeOn(io.reactivex.schedulers.Schedulers.io())
-                .observeOn(io.reactivex.android.schedulers.AndroidSchedulers.mainThread())
-                .subscribe({ entries ->
-                    Log.d("ApexRecents", "History query returned ${entries.size} entries")
-                    // User may have navigated away while the query ran
-                    val current = view.url
-                    if (current == null || !(current.isStartPageUrl() || current.isHomeUri())) {
-                        Log.d("ApexRecents", "Skipped: navigated away to $current")
-                        return@subscribe
-                    }
-                    val recent = entries
-                        .filter { it.url.startsWith("http") && it.title.isNotBlank() }
-                        .distinctBy { runCatching { java.net.URI(it.url).host }.getOrNull() }
-                        .take(6)
-                    if (recent.isEmpty()) {
-                        Log.d("ApexRecents", "No http entries with titles after filtering")
-                        return@subscribe
-                    }
-                    val payload = org.json.JSONArray().apply {
-                        recent.forEach { e ->
-                            put(org.json.JSONObject().apply {
-                                put("url", e.url)
-                                put("title", e.title)
-                            })
-                        }
-                    }
-                    view.evaluateJavascript(
-                        "window.loadApexRecents && window.loadApexRecents($payload);", null
-                    )
-                }, { error -> Log.d("ApexRecents", "History query failed", error) })
+            val packMatch = Regex("APEX-[A-Za-z0-9_-]+").find(url)
+            if (packMatch != null) {
+                view.evaluateJavascript(
+                    "window.loadApexPack && window.loadApexPack('${packMatch.value}');", null
+                )
+            }
         }
 
         // Execute and clear callback registered with loadUrl
@@ -460,13 +495,26 @@ class WebPageClient(
         injectAdBlockCosmeticCss(view)
 
         if (userPreferences.forceZoom) {
-            view.loadUrl(
-                "javascript:(function() { document.querySelector('meta[name=\"viewport\"]').setAttribute(\"content\",\"width=device-width\"); })();"
+            // Must go through evaluateJavascript(), not a "javascript:" URL: loadUrl() on a
+            // javascript: scheme pushes a bogus history entry and can disturb the page's own
+            // navigation state. The null guard keeps a page without a viewport meta from throwing.
+            view.evaluateJavascript(
+                "(function() {" +
+                    "var m = document.querySelector('meta[name=\"viewport\"]');" +
+                    "if (m) { m.setAttribute('content', 'width=device-width'); }" +
+                    "})();",
+                null
             )
         }
 
         // Inject DOCUMENT_END userscripts (after DOM is loaded)
         if (userPreferences.extensionsEnabled) {
+            // Refresh the document-start runner for the *next* navigation: registering it now is
+            // too late for this page, but a script installed since the last load has to be picked
+            // up somehow, and page finished is the natural place.
+            // The parameter is a plain WebView; the registration helper lives on WebViewEx.
+            (view as? WebViewEx)?.setDocumentStartScript(userScriptManager.getDocumentStartCode())
+
             val scriptCode = userScriptManager.getInjectionCode(url, apex.browser.userscript.RunAt.DOCUMENT_END)
             if (scriptCode != null) {
                 Timber.d("Injecting DOCUMENT_END userscripts for $url")
@@ -486,6 +534,9 @@ class WebPageClient(
         }
 
         webBrowser.onTabChanged(webPageTab)
+
+        // Offer to save the media file this page is playing, if we saw one go by.
+        maybeOfferMediaDownload()
 
         // To prevent potential overhead when logs are not needed
         if (userPreferences.isLog(LogLevel.VERBOSE)) {
@@ -515,6 +566,20 @@ class WebPageClient(
         onPageFinishedDone = false
         webPageTab.isLoading = true
 
+        // A new document: the previous page load's blob-download token and any approval
+        // the user gave it must not carry over.
+        (view as? WebViewEx)?.endBlobDownloadPageLoad()
+
+        // The Greasemonkey gate runs on the JS bridge thread and cannot read the WebView's
+        // URL from there; hand it the document URL while we are on the UI thread.
+        (view as? WebViewEx)?.gmPageUrl = url
+
+        // New page: forget any media found on the previous one.
+        detectedMediaUrl = null
+        detectedMediaMime = null
+        mediaDownloadOffered = false
+        webBrowser.onMediaDownloadUnavailable()
+
         //TODO: Could update targetUrl?
         // When opening bbc.com in a new tab resolved as http://bbc.com - onLoadResource for main frame was still the targetUrl http://bbc.com
         // But onPageStarted is actually https://www.bbc.com so in this case we have like a discreet redirect
@@ -532,8 +597,17 @@ class WebPageClient(
         applyDesktopModeIfNeeded(view)
         injectAdBlockCosmeticCss(view)
 
-        // Inject DOCUMENT_START userscripts as early as possible
-        if (userPreferences.extensionsEnabled) {
+        // Track whether the page is playing media: needed for PiP on an inline video and for
+        // keeping audio alive in the background. Re-injected per document on purpose —
+        // evaluateJavascript only reaches the document that is loading now.
+        view.evaluateJavascript(mediaPlaybackJs.provideJs(), null)
+
+        // Inject DOCUMENT_START userscripts as early as possible.
+        // Only as a fallback: when the WebView supports real document-start registration those
+        // scripts are already running before the page parses (see WebViewEx.setDocumentStartScript)
+        // and injecting them here as well would run every one of them twice.
+        if (userPreferences.extensionsEnabled &&
+            !androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.DOCUMENT_START_SCRIPT)) {
             val scriptCode = userScriptManager.getInjectionCode(url, apex.browser.userscript.RunAt.DOCUMENT_START)
             if (scriptCode != null) {
                 Timber.d("Injecting DOCUMENT_START userscripts for $url")
@@ -574,7 +648,7 @@ class WebPageClient(
             if (URLUtil.isHttpsUrl(url)) {
                 SslState.Valid
             } else if (url.isSpecialUrl() || !url.isScheme("http") && !url.isScheme("https")) {
-                // Internal pages and non-http(s) schemes (file://, fulguris://, about:…) get no icon
+                // Internal pages and non-http(s) schemes (file://, apex://, about:…) get no icon
                 SslState.None
             } else {
                 // Plain HTTP: show the "encryption off" icon
@@ -693,12 +767,11 @@ class WebPageClient(
 
         // Run our script once, did not help anything apparently
         //webview.evaluateJavascript(script) {}
-        // Stall our thread to workaround issues were our JavaScript would not apply to our error page for some reason
-        // That works better than post or post delayed
-        Thread.sleep(100)
-        // Just run that script now
+        // Apply JavaScript to error page asynchronously without stalling the thread
         Timber.w("evaluateJavascript: error page theming")
-        webview.evaluateJavascript(script) {}
+        webview.postDelayed({
+            webview.evaluateJavascript(script) {}
+        }, 100)
     }
 
 
@@ -805,6 +878,17 @@ class WebPageClient(
      * Persist user preference on SSL error to domain settings
      */
     private fun applySslErrorToDomainSettings(aSslError: NoYesAsk) {
+        // Only "No" — auto-abort — is worth remembering. Persisting "Yes" would turn a single
+        // "don't ask again" click into a permanent, silent certificate-validation bypass for
+        // that domain: [onReceivedSslError] then calls handler.proceed() with no dialog at all.
+        // That single click is exactly what a MITM or a captive portal sets out to induce, and
+        // the bypass would outlive the attack. A user who genuinely wants to accept invalid
+        // certificates for a domain can still say so explicitly in the domain settings.
+        if (aSslError == NoYesAsk.YES) {
+            Timber.w("Not remembering a 'proceed on SSL error' answer, we will ask again next time")
+            return
+        }
+
         // Defensive we should not change default domain settings
         if (!domainPreferences.isDefault) {
             // SharedPreferences will automatically create the file when we write to it
@@ -894,8 +978,13 @@ class WebPageClient(
             return shouldStopUrlLoading(view, url, headers)
         }
 
-        // Check if this is a userscript file (.user.js) and handle installation
-        if (url.endsWith(".user.js") && userPreferences.extensionsEnabled && request.isForMainFrame) {
+        // Check if this is a userscript file (.user.js) and handle installation.
+        // Deliberately NOT gated on `extensionsEnabled`: installing a script and running it are
+        // two separate decisions. Gating the install here meant that with extensions disabled the
+        // .user.js body was loaded as a raw text page instead of prompting, which reads as a
+        // broken link. The master switch is honoured after installation instead, see
+        // installUserScript().
+        if (url.endsWith(".user.js") && request.isForMainFrame) {
             handleUserScriptInstallation(url)
             return true
         }
@@ -1088,6 +1177,64 @@ class WebPageClient(
     }
 
     /**
+     * Best-effort MIME type for a media URL, from its file extension.
+     *
+     * Deliberately narrow: only formats that are a complete, playable file on their own.
+     * HLS/DASH playlists and their segments are excluded — see the call site in
+     * [shouldInterceptRequest].
+     */
+    private fun mediaMimeTypeFor(url: String): String? {
+        if (!url.startsWith("http", ignoreCase = true)) return null
+        val path = url.substringBefore('?').substringBefore('#').lowercase()
+        return when {
+            path.endsWith(".mp4") || path.endsWith(".m4v") -> "video/mp4"
+            path.endsWith(".webm") -> "video/webm"
+            path.endsWith(".mkv") -> "video/x-matroska"
+            path.endsWith(".mov") -> "video/quicktime"
+            path.endsWith(".mp3") -> "audio/mpeg"
+            path.endsWith(".m4a") -> "audio/mp4"
+            path.endsWith(".aac") -> "audio/aac"
+            path.endsWith(".flac") -> "audio/flac"
+            path.endsWith(".wav") -> "audio/wav"
+            path.endsWith(".ogg") || path.endsWith(".opus") -> "audio/ogg"
+            else -> null
+        }
+    }
+
+    /**
+     * Offer the media this page is playing, at most once per page load.
+     *
+     * Two sources, in order of confidence:
+     *  1. a subresource whose URL ends in a known media extension (see [mediaMimeTypeFor]);
+     *  2. whatever the playing `<video>`/`<audio>` actually resolved to (`currentSrc`), which is
+     *     the only way to catch URLs with no extension — CDN signed paths, `/videoplayback?id=…`.
+     *
+     * A `blob:` URL means the page feeds the element from MediaSource: there is no file to fetch,
+     * so nothing is offered.
+     */
+    private fun maybeOfferMediaDownload() {
+        if (mediaDownloadOffered) return
+        if (!webPageTab.isForeground) return
+
+        var mediaUrl = detectedMediaUrl
+        var mimeType = detectedMediaMime
+
+        if (mediaUrl == null) {
+            val currentSrc = webPageTab.webView?.mediaSrc.orEmpty()
+            if (currentSrc.startsWith("http", ignoreCase = true)) {
+                mediaUrl = currentSrc
+                mimeType = mediaMimeTypeFor(currentSrc) ?: "video/mp4"
+            }
+        }
+
+        val url = mediaUrl ?: return
+        val mime = mimeType ?: "video/mp4"
+        mediaDownloadOffered = true
+        Timber.d("$ihs : offering download for detected media - $url")
+        webBrowser.onMediaDownloadAvailable(url, mime)
+    }
+
+    /**
      * Handle installation of userscripts from .user.js URLs.
      * Downloads the script and prompts the user to install it.
      */
@@ -1155,6 +1302,13 @@ class WebPageClient(
     private fun installUserScript(scriptContent: String, scriptName: String) {
         val scriptId = userScriptManager.installScript(scriptContent)
         if (scriptId != null) {
+            // A script that is installed but cannot run because the master switch is off is
+            // indistinguishable from a broken script. Installing expresses the intent to run it,
+            // so turn the switch on here. It stays user-controllable from the Extensions screen.
+            if (!userPreferences.extensionsEnabled) {
+                userPreferences.extensionsEnabled = true
+                Timber.i("Enabled extensions after installing: $scriptName")
+            }
             val snackbar = activity.makeSnackbar(
                 activity.getString(R.string.extension_installed_successfully, scriptName),
                 KDuration,
@@ -1295,9 +1449,9 @@ class WebPageClient(
         if (!userPreferences.adBlockEnabled || !view.settings.javaScriptEnabled) return
         val js = """
             (function() {
-                if (document.getElementById('__fulguris_adblock_css__')) return;
+                if (document.getElementById('__apex_adblock_css__')) return;
                 var style = document.createElement('style');
-                style.id = '__fulguris_adblock_css__';
+                style.id = '__apex_adblock_css__';
                 style.textContent = `
                     ins.adsbygoogle,
                     [class*="ad-banner"], [class*="ad_banner"], [class*="ad-container"], [class*="ad_container"],

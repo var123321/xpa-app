@@ -23,6 +23,7 @@
 package apex.browser.browser.bookmarks
 
 import apex.browser.R
+import apex.browser.animation.PremiumAnimations
 import apex.browser.database.Bookmark
 import apex.browser.utils.ItemDragDropSwipeViewHolder
 import android.view.View
@@ -52,6 +53,7 @@ class BookmarkViewHolder(
                 iOpenBookmark(adapter.itemAt(index).bookmark)
             }
         }
+        PremiumAnimations.attachListItemFeedback(itemView)
 
         iButtonEdit.setOnClickListener {
             val index = adapterPosition

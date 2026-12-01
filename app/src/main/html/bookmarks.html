@@ -78,6 +78,49 @@
         width: 20px;
         height: 20px;
     }
+
+    /*
+      Empty state. Removed and re-appended by BookmarkPageFactory only when there
+      are no bookmarks, so the page never shows a blank screen.
+      Tile fill is the app's fixed mint (#99FFCC, mint in every theme), hardcoded
+      rather than substituted: the template's other colours resolve through
+      ThemeUtils, which returns 0 while no activity is resumed. The glyph is the
+      fixed dark ink used on mint across the native chrome.
+    */
+    .empty {
+        display: none;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+        width: 100%;
+        padding: 28px 16px;
+        text-align: center;
+    }
+
+    .empty-tile {
+        width: 64px;
+        height: 64px;
+        border-radius: 16px;
+        background: #99FFCC;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .empty-t {
+        font-size: 16px;
+        font-weight: 700;
+        font-family: Roboto, Arial, Helvetica, 'sans-serif';
+        color: ${colorOnBackground};
+    }
+
+    .empty-s {
+        font-size: 13px;
+        line-height: 1.45;
+        max-width: 36ch;
+        font-family: Roboto, Arial, Helvetica, 'sans-serif';
+        color: ${textColor};
+    }
 </style>
 
 </head>
@@ -89,6 +132,13 @@
             <a id="repeated" class="box" href="${URL}">
                 <div id="title" class="ellipsis"><img src="${IMAGE}"></div>
             </a>
+            <div id="empty" class="empty">
+                <div class="empty-tile">
+                    <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#06281B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.7 5.7 6.3.8-4.6 4.3 1.2 6.2L12 17l-5.6 3 1.2-6.2L3 9.5l6.3-.8z"/></svg>
+                </div>
+                <div class="empty-t">No bookmarks yet</div>
+                <div class="empty-s">Pages you bookmark show up here. Open the menu and pick Add bookmark to save the current page.</div>
+            </div>
         </div>
     </div>
 </body>

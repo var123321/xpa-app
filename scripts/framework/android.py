@@ -75,6 +75,9 @@ class AndroidDevice(Device):
     def tap(self, x: int, y: int, wait: float = 0.7) -> None:
         adb.tap(self.serial, x, y, wait)
 
+    def swipe(self, x1: int, y1: int, x2: int, y2: int, ms: int = 300, wait: float = 0.8) -> None:
+        adb.swipe(self.serial, x1, y1, x2, y2, ms, wait)
+
     def type_text(self, text: str, wait: float = 0.5) -> None:
         adb.type_text(self.serial, text, wait)
 
@@ -98,8 +101,13 @@ class AndroidDevice(Device):
     def launch_action(self, action: str, wait: float = 2.0) -> None:
         adb.start_action(self.serial, self._package, action, wait)
 
-    def start_component(self, component: str, action: str | None = None, wait: float = 2.0) -> None:
-        adb.start_component(self.serial, component, action, wait)
+    def start_component(self, component: str, action: str | None = None, wait: float = 2.0,
+                        extras: dict[str, str] | None = None) -> None:
+        adb.start_component(self.serial, component, action, wait, extras)
+
+    def deliver_intent(self, action: str, data: str | None = None, wait: float = 2.5,
+                       component: str | None = None) -> str:
+        return adb.deliver_intent(self.serial, self._package, action, data, wait, component)
 
     def force_stop(self) -> None:
         adb.force_stop(self.serial, self._package)
@@ -130,8 +138,8 @@ class AndroidDevice(Device):
 
     # --- UI state ----------------------------------------------------------
 
-    def nodes(self) -> list[Node]:
-        return adb.nodes(self.serial)
+    def nodes(self, skip_subtrees: tuple[str, ...] = (), attempts: int = 8) -> list[Node]:
+        return adb.nodes(self.serial, skip_subtrees, attempts)
 
     def find_node(self, id_suffix: str) -> Node | None:
         return adb.find_node(self.serial, id_suffix)
@@ -156,6 +164,9 @@ class AndroidDevice(Device):
 
     def dropdown_present(self) -> bool:
         return adb.dropdown_present(self.serial)
+
+    def search_overlay_present(self) -> bool:
+        return adb.search_overlay_present(self.serial)
 
     def ssl_icon_visible(self) -> bool:
         return adb.ssl_icon_visible(self.serial)

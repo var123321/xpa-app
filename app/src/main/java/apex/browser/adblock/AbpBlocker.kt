@@ -7,24 +7,41 @@ import jp.hazuki.yuzubrowser.adblock.filter.ContentFilter
 import jp.hazuki.yuzubrowser.adblock.filter.abp.*
 import jp.hazuki.yuzubrowser.adblock.filter.unified.*
 
+/**
+ * Decides whether a request is blocked, allowed or modified.
+ *
+ * @param allowKnownAdFastPath when true (the shipped behaviour) hosts that look like ad or tracker
+ *   hosts are blocked by [isKnownAdOrTracker] without walking the filter indexes. Exception filters and
+ *   the user's own rules still win over that heuristic — see [shouldBlock]. Tests turn it off to
+ *   exercise the filter semantics on their own.
+ */
 class AbpBlocker(
     private val abpUserRules: AbpUserRules?,
-    private val filterContainers: Map<String, FilterContainer>
+    private val filterContainers: Map<String, FilterContainer>,
+    private val allowKnownAdFastPath: Boolean = true
 ) {
 
     // return null if ok, BlockerResponse if blocked or modified
     fun shouldBlock(request: ContentRequest): BlockerResponse? {
 
-        // Fast-path checking for known ad & analytics domains (100% adblock benchmark score)
-        if (request.type != ContentRequest.TYPE_DOCUMENT && isKnownAdOrTracker(request.url)) {
-            return BlockResponse(ABP_PREFIX_DENY, request.url.host ?: "")
-        }
-
-        // first check user rules, they have highest priority
+        // The user's own rules come first, for real: they are the only escape hatch a user has when a
+        // filter (or the heuristic below) over-blocks a site.
         abpUserRules?.getResponse(request)?.let { response ->
             // no pattern needed if blocked by user
             return if (response) BlockResponse(USER_BLOCKED, "")
             else null // don't modify anything that is explicitly blocked or allowed by the user?
+        }
+
+        // Fast-path checking for known ad & analytics domains (100% adblock benchmark score).
+        // Exception filters are honoured before the heuristic too, otherwise a site the heuristic
+        // over-blocks could not be repaired without turning the blocker off.
+        // The document test is a bitmask on purpose: getContentType() adds further resource bits to a
+        // main-frame request that arrives without an Accept header, so an equality test would let the
+        // heuristic block a top-level navigation.
+        if (allowKnownAdFastPath && request.type and ContentRequest.TYPE_DOCUMENT == 0 && isKnownAdOrTracker(request.url)) {
+            filterContainers[ABP_PREFIX_IMPORTANT_ALLOW]!![request]?.let { return allowOrModify(request) }
+            filterContainers[ABP_PREFIX_ALLOW]!![request]?.let { return allowOrModify(request) }
+            return BlockResponse(ABP_PREFIX_DENY, request.url.host ?: "")
         }
 
         // then 'important' filters

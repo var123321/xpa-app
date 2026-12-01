@@ -7,11 +7,12 @@
 <body style="margin:0;background:#111">
 <!--
   F (media keys) verification page for scripts/tests/cursor_tests.py. A canvas.captureStream feeds a
-  real, playable (muted) <video> so no network media file is needed. The title reports the video's
-  play state so the test can confirm hardware media keys reach the page:
+  real, playable (muted) <video> so no network media file is needed. A `status:` sentinel node
+  reports the video's play state so the test can confirm hardware media keys reach the page:
     media-init -> before playback | playing / paused -> current state
 -->
 <video id="v" loop muted playsinline style="width:100%;height:60vh;background:#000"></video>
+<div id="status" style="position:fixed;top:0;left:0;z-index:10;pointer-events:none;font:12px/1.4 monospace;color:#fff;background:rgba(0,0,0,.6);padding:1px 4px">status: media-init</div>
 <script>
   var c = document.createElement('canvas');
   c.width = 320; c.height = 180;
@@ -21,13 +22,17 @@
     ctx.fillRect(0, 0, c.width, c.height);
   }, 100);
   var v = document.getElementById('v');
-  function report() { document.title = v.paused ? 'paused' : 'playing'; }
-  v.addEventListener('play', report);
-  v.addEventListener('pause', report);
+  function report(value) {
+    document.title = value;                                          // legacy channel
+    document.getElementById('status').textContent = 'status: ' + value;
+  }
+  function reportState() { report(v.paused ? 'paused' : 'playing'); }
+  v.addEventListener('play', reportState);
+  v.addEventListener('pause', reportState);
   try {
     v.srcObject = c.captureStream(10);
-    v.play().then(report).catch(report);
-  } catch (e) { document.title = 'nostream'; }
+    v.play().then(reportState).catch(reportState);
+  } catch (e) { report('nostream'); }
 </script>
 </body>
 </html>

@@ -32,8 +32,11 @@ import android.webkit.DownloadListener
 import android.webkit.MimeTypeMap
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import androidx.core.text.parseAsHtml
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import apex.browser.extensions.isDarkTheme
+import apex.browser.ui.ios.dialog.showIosDownloadAlert
 import dagger.hilt.android.EntryPointAccessors
 import apex.browser.app
 import apex.browser.extensions.launch
@@ -112,12 +115,19 @@ class LightningDownloadListener     //Injector.getInjector(context).inject(this)
                 }
                 val builder =
                     NotificationCompat.Builder(mActivity, (mActivity as WebBrowserActivity).CHANNEL_ID)
-                        .setSmallIcon(R.drawable.ic_download_outline) // TODO: different icon for failure?
+                        .setSmallIcon(R.drawable.ic_notification_bolt)
                         .setContentTitle(contentTitle) //
                         .setContentText(contentText) //
                         .setPriority(NotificationCompat.PRIORITY_DEFAULT) // Set the intent that will fire when the user taps the notification
                         .setContentIntent(pendingIntent)
                         .setAutoCancel(true)
+                        // Unified notification design: the 24dp brand bolt silhouette, mint
+                        // accent, BigText for long filenames.
+                        .setColor(ContextCompat.getColor(mActivity, R.color.md_theme_dark_primary))
+                        .setOnlyAlertOnce(true)
+                        .setStyle(NotificationCompat.BigTextStyle()
+                            .bigText(contentTitle).bigText("$contentTitle · $contentText"))
+                        .setCategory(NotificationCompat.CATEGORY_PROGRESS)
                 val notificationManager = NotificationManagerCompat.from(mActivity)
                 // notificationId is a unique int for each notification that you must define
                 notificationManager.notify(0, builder.build())
@@ -140,6 +150,9 @@ class LightningDownloadListener     //Injector.getInjector(context).inject(this)
                         if (mActivity.configPrefs.toolbarsBottom) Gravity.TOP else Gravity.BOTTOM
                     )
                 }
+
+                // The download finished (either way): retire the address-bar progress pill.
+                (mActivity as? WebBrowserActivity)?.hideDownloadProgressForId(id)
             }
         }
     }
@@ -206,19 +219,29 @@ class LightningDownloadListener     //Injector.getInjector(context).inject(this)
         if (url.startsWith("blob:")) {
             val webView = webViewProvider()
             if (webView != null) {
-                synchronized(webView.blobFilenames) {
-                    webView.blobFilenames[url]?.let { name ->
-                        originalFileName = name
-                        Timber.d("Blob download: using captured filename: %s", name)
-                    }
+                // Consume the entry so the map does not accumulate names nobody will use.
+                val capturedName = synchronized(webView.blobFilenames) {
+                    webView.blobFilenames.remove(url)
                 }
-                // If the user already confirmed this download via the early dialog
-                // shown from BlobHook.js (onConfirmDownload), skip the duplicate dialog
-                // and proceed directly to downloading the blob data.
-                if (webView.blobDownloadPreConfirmed) {
-                    webView.blobDownloadPreConfirmed = false
-                    Timber.d("Blob download pre-confirmed, skipping dialog")
-                    downloadBlobUrl(url, originalFileName, showPending = false)
+                if (capturedName != null) {
+                    originalFileName = capturedName
+                    Timber.d("Blob download: using captured filename: %s", capturedName)
+                }
+                // If the user confirmed this download in the early dialog shown from
+                // BlobHook.js (onConfirmDownload), skip the duplicate dialog. That
+                // approval describes one resource and one page load: it must still match
+                // the name the page gave the blob (when it gave one) and its type, and it
+                // expires. The old boolean here was WebView-wide, so any later blob:
+                // download on any page spent it silently.
+                val consent = webView.consumeBlobDownloadConsent(
+                    arrivingFilename = originalFileName,
+                    arrivingMimeType = mimetype,
+                    strictFilename = capturedName != null,
+                )
+                if (consent != null) {
+                    val name = consent.filename.ifBlank { originalFileName }
+                    Timber.d("Blob download pre-approved in the early dialog: %s", name)
+                    downloadBlobUrl(url, name, showPending = false)
                     return
                 }
             }
@@ -230,11 +253,9 @@ class LightningDownloadListener     //Injector.getInjector(context).inject(this)
             mActivity.getString(R.string.unknown_file_size)
         }
 
-        val builder = MaterialAlertDialogBuilder(mActivity)
-
         // Build descriptive message following MD3 guidelines
         // If server sends generic octet-stream, infer MIME type from file extension
-        // Notably the case for Fulguris APK download from slions.net
+        // Notably the case for Apex APK download from slions.net
         val mimeTypeDetectedFromExtension = mimetype == "application/octet-stream" || mimetype.isBlank()
         val fileType = when {
             mimeTypeDetectedFromExtension -> {
@@ -264,13 +285,21 @@ class LightningDownloadListener     //Injector.getInjector(context).inject(this)
         // Parameters: filename, type, size (size is last)
         val message = mActivity.getString(R.string.dialog_download_message, originalFileName, fileType, downloadSize)
 
-        // Use question as title per MD3 guidelines
-        val dialog: Dialog = builder.setIcon(R.drawable.ic_download_outline)
-            .setTitle(R.string.dialog_download_title)
-            .setMessage(message.parseAsHtml())
-            .setPositiveButton(
-                mActivity.resources.getString(R.string.action_download)
-            ) { _, _ ->
+        // iOS-style alert rather than a Material dialog: the whole download flow is presented in
+        // the app's iOS design language, from the floating "Save video" capsule to this sheet.
+        val correctedExt = if (hasMismatch && correctedFilename != null) {
+            correctedFilename.substringAfterLast('.').uppercase()
+        } else {
+            null
+        }
+
+        showIosDownloadAlert(
+            activity = mActivity,
+            darkTheme = mActivity.isDarkTheme(),
+            title = mActivity.getString(R.string.dialog_download_title),
+            message = message,
+            primaryLabel = mActivity.getString(R.string.action_download),
+            onPrimary = {
                 if (url.startsWith("blob:")) {
                     downloadBlobUrl(url, originalFileName)
                 } else {
@@ -284,33 +313,26 @@ class LightningDownloadListener     //Injector.getInjector(context).inject(this)
                         downloadSize
                     )
                 }
-            }
-            .apply {
-                // Add neutral button if there's an extension mismatch
-                if (hasMismatch && correctedFilename != null) {
-                    // Extract just the extension for the button label
-                    val correctedExt = correctedFilename.substringAfterLast('.').uppercase()
-                    setNeutralButton(
-                        mActivity.getString(R.string.download_as_format, correctedExt)
-                    ) { _, _ ->
-                        // Download with corrected filename
-                        downloadHandler.onDownloadStartWithFilename(
-                            mActivity,
-                            userPreferences,
-                            url,
-                            userAgent,
-                            contentDisposition,
-                            mimetype,
-                            downloadSize,
-                            correctedFilename
-                        )
-                    }
+            },
+            secondaryLabel = correctedExt?.let { mActivity.getString(R.string.download_as_format, it) },
+            onSecondary = if (correctedExt != null && correctedFilename != null) {
+                {
+                    downloadHandler.onDownloadStartWithFilename(
+                        mActivity,
+                        userPreferences,
+                        url,
+                        userAgent,
+                        contentDisposition,
+                        mimetype,
+                        downloadSize,
+                        correctedFilename
+                    )
                 }
-            }
-            .setNegativeButton(
-                mActivity.resources.getString(R.string.action_cancel)
-            ) { _, _ -> }
-            .launch()
+            } else {
+                null
+            },
+            cancelLabel = mActivity.getString(R.string.action_cancel)
+        )
         Timber.d("Downloading: $originalFileName (mimetype: $mimetype, hasMismatch: $hasMismatch, correctedFilename: $correctedFilename)")
     }
 
@@ -342,7 +364,7 @@ class LightningDownloadListener     //Injector.getInjector(context).inject(this)
 
         // Set the blob URL for the script to read, then evaluate the Mezzanine-managed JS
         val escapedUrl = blobUrl.replace("\\", "\\\\").replace("'", "\\'")
-        webView.evaluateJavascript("window._fulgurisBlobUrl = '$escapedUrl';", null)
+        webView.evaluateJavascript("window._apexBlobUrl = '$escapedUrl';", null)
         webView.evaluateJavascript(blobDownloadJs, null)
     }
 
@@ -404,12 +426,19 @@ class LightningDownloadListener     //Injector.getInjector(context).inject(this)
         val pending = PendingIntent.getActivity(mActivity, 0, intent, flags)
 
         val notification = NotificationCompat.Builder(mActivity, (mActivity as WebBrowserActivity).CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_download_outline)
+            .setSmallIcon(R.drawable.ic_notification_bolt)
             .setContentTitle(mActivity.getString(R.string.download_complete))
             .setContentText(filename)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setContentIntent(pending)
             .setAutoCancel(true)
+            .setColor(ContextCompat.getColor(mActivity, R.color.md_theme_dark_primary))
+            .setOnlyAlertOnce(true)
+            // Long filenames must not truncate — full text on expansion.
+            .setStyle(NotificationCompat.BigTextStyle().bigText("${mActivity.getString(R.string.download_complete)} · $filename"))
+            // A finished download is a status, not progress — this also keeps it
+            // out of the "active transfers" grouping the system shows for PROGRESS.
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
             .build()
         NotificationManagerCompat.from(mActivity).notify(0, notification)
 

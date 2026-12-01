@@ -148,9 +148,6 @@
     <string name="download_status_unknown">สถานะไม่ทราบ</string>
     <string name="downloads_could_not_remove">ไม่สามารถลบการดาวน์โหลดบางรายการได้</string>
     <string name="error_cant_open_file">ข้อผิดพลาด: ไม่สามารถเปิดไฟล์ได้</string>
-    <string name="dialog_title_install_apk">เปิดการตั้งค่าระบบ?</string>
-    <string name="dialog_message_install_apk">ในการติดตั้งไฟล์ APK คุณต้องเปิดใช้งาน \"อนุญาตการติดตั้งแอป\" ในการตั้งค่าระบบ</string>
-    <string name="install_permission_denied">ไม่สามารถติดตั้ง APK ได้โดยไม่ได้รับอนุญาต</string>
     <string name="action_clear">ล้าง</string>
     <string name="action_clean">ล้างข้อมูล</string>
     <string name="action_incognito">ล่องหน</string>

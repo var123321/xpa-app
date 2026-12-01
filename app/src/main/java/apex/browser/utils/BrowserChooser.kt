@@ -11,7 +11,10 @@ import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.textview.MaterialTextView
 import apex.browser.R
+import apex.browser.extensions.applyPremiumSheetPhysics
+import apex.browser.extensions.ToastKind
 import apex.browser.extensions.px
+import apex.browser.extensions.toast
 import timber.log.Timber
 import androidx.core.content.edit
 
@@ -134,7 +137,7 @@ object BrowserChooser {
             when (resolveInfos.size) {
                 0 -> {
                     Timber.w("DBG: No browser apps found for URL: $aUrl")
-                    android.widget.Toast.makeText(context, "No browser apps found", android.widget.Toast.LENGTH_SHORT).show()
+                    context.toast("No browser apps found", ToastKind.ERROR)
                 }
 
                 1 -> {
@@ -165,7 +168,7 @@ object BrowserChooser {
 
         } catch (e: Exception) {
             Timber.e(e, "DBG: Failed to show browser chooser for URL: $aUrl")
-            android.widget.Toast.makeText(context, "Failed to open URL", android.widget.Toast.LENGTH_SHORT).show()
+            context.toast("Failed to open URL", ToastKind.ERROR)
         }
     }
 
@@ -267,6 +270,7 @@ object BrowserChooser {
 
         // Create bottom sheet dialog
         val bottomSheetDialog = BottomSheetDialog(context)
+        bottomSheetDialog.behavior.applyPremiumSheetPhysics()
 
         // Create RecyclerView for the browser list
         val recyclerView = RecyclerView(context).apply {
@@ -293,7 +297,7 @@ object BrowserChooser {
                     bottomSheetDialog.dismiss()
                 } catch (e: Exception) {
                     Timber.e(e, "Failed to launch browser: ${selectedBrowser.displayName}")
-                    android.widget.Toast.makeText(context, "Failed to open browser", android.widget.Toast.LENGTH_SHORT).show()
+                    context.toast("Failed to open browser", ToastKind.ERROR)
                 }
             }
             // Add padding for better visual appearance

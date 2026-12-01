@@ -4,11 +4,12 @@ These verify the fulguris.cursor component end-to-end on a real device: the long
 toggle, D-pad movement, edge scrolling, mouse hover + click dispatch into the WebView, and the
 conditional "Cursor" main-menu item. Run via run.py (see below).
 
-The target web page (assets/cursor_target.html) reports what the cursor does to it by changing
-its document.title, which Fulguris mirrors into the toolbar label — so we can observe hover,
+The target web page (assets/cursor_target.html) reports what the cursor does to it through a
+`status: <value>` sentinel node, read back with Device.page_status() — so we can observe hover,
 click coordinates and scrolling over adb without a screenshot (screencap is black on the RPi TV
-box). The page is served from the host over an `adb reverse` tunnel, because Fulguris blocks
-file:// URLs.
+box). The pages still set document.title as a legacy channel, but the redesigned tool bar labels
+only the site's domain, so a title no longer reaches the tool bar. The page is served from the
+host over an `adb reverse` tunnel, because Fulguris blocks file:// URLs.
 
 Tests take a :class:`framework.Device`; the cursor suite is Android-only, so it uses the
 Android-specific extras (`device.reverse`, `device.read_prefs`/`write_prefs`) where needed.
@@ -206,7 +207,15 @@ def _toggle(device) -> None:
 
 
 def _title(device) -> str:
-    return device.field_text()
+    """The state the page under test reports through its `status:` sentinel node.
+
+    Deliberately not device.field_text(): the redesigned tool bar labels only the site's domain, so
+    a page's document.title never reaches it. page_status() rides on a uiautomator dump (a couple of
+    seconds), which is cheap enough for these content assertions — they check what the page saw, not
+    when it saw it.
+    """
+    status = device.page_status()
+    return status if status is not None else ""
 
 
 def _click_coords(device) -> tuple[int, int] | None:
@@ -502,6 +511,8 @@ def test_cursor_confirm_yields_to_focused_widget(device, ctx: dict) -> None:
     assert _overlay_present(device), "the cursor should be on"
     assert _focused_resource_id(device).endswith(":id/button_more"), \
         f"enabling the cursor must not move focus; focus should still be on button_more, was '{_focused_resource_id(device)}'"
+    assert _title(device).strip() == "start", \
+        f"precondition: the page should still report 'start', was '{_title(device)}'"
     device.key(keys.DPAD_CENTER, wait=1.2)  # the confirm key (A / DPAD center / ENTER)
     title = _title(device)
     assert not re.fullmatch(r"\d+,\d+", title.strip()), \

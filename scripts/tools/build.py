@@ -20,9 +20,15 @@ def main() -> int:
     parser.add_argument("--build-type", choices=sorted(adb.AGENT_VARIANTS),
                         default=adb.DEFAULT_BUILD_TYPE,
                         help="Which Agent variant to build (default: agentDebug)")
+    parser.add_argument("--clean", action="store_true",
+                        help="Clean before building (removes stale intermediates)")
+    parser.add_argument("--rerun", action="store_true",
+                        help="Re-execute every Gradle task without deleting build/ "
+                             "(repairs a corrupted incremental state, e.g. a generated "
+                             "class missing from the APK)")
     args = parser.parse_args()
 
-    code = adb.gradle_build(args.build_type)
+    code = adb.gradle_build(args.build_type, clean=args.clean, rerun=args.rerun)
     if code != 0:
         print("Build FAILED.")
         return code

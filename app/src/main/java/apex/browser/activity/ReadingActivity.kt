@@ -53,11 +53,15 @@ import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.view.menu.MenuBuilder
 import androidx.appcompat.widget.Toolbar
+import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import dagger.hilt.android.AndroidEntryPoint
 import apex.browser.extensions.applyWindowInsets
 import apex.browser.extensions.launch
 import io.reactivex.Scheduler
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import net.dankito.readability4j.Readability4J
 import org.jsoup.Jsoup
 import java.io.*
@@ -243,8 +247,8 @@ class ReadingActivity : ThemedActivity(), TextToSpeech.OnInitListener {
         if (mUrl == null) {
             return false
         }
-        else if (file){
-            setText(mUrl, loadFile(this, mUrl))
+        else if (file) {
+            loadSavedArticle(mUrl!!)
             return false
         }
         if (supportActionBar != null) {
@@ -264,6 +268,22 @@ class ReadingActivity : ThemedActivity(), TextToSpeech.OnInitListener {
 
         loadData().execute()
         return true
+    }
+
+    /**
+     * Renders a saved article, reading it off the main thread.
+     *
+     * A saved article is a single file in our private storage and the read used to happen inline
+     * in [onCreate], so the first frame waited for the whole file: on a long article that is a
+     * visible blank pause, and it is exactly the kind of blocking disk I/O an ANR is made of.
+     * The read now runs on the IO dispatcher and the text is published back on the main thread;
+     * leaving the activity cancels it through [lifecycleScope].
+     */
+    private fun loadSavedArticle(name: String) {
+        lifecycleScope.launch {
+            val body = withContext(Dispatchers.IO) { loadFile(this@ReadingActivity, name) }
+            setText(name, body)
+        }
     }
 
     private fun dismissProgressDialog() {

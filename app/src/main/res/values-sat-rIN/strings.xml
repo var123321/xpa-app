@@ -143,9 +143,6 @@
     <string name="download_status_unknown">ᱵᱟᱝ ᱵᱟᱰᱟᱭ ᱛᱷᱤᱛᱤ</string>
     <string name="downloads_could_not_remove">ᱛᱤᱱᱟᱹᱜ ᱜᱟᱱ ᱰᱟᱣᱩᱱᱞᱚᱰ ᱵᱟᱫ ᱵᱟᱹᱛᱤᱞ ᱫᱟᱲᱮᱭᱟᱜ-ᱟ</string>
     <string name="error_cant_open_file">ᱵᱷᱩᱞ: ᱨᱮᱫᱽ ᱵᱟᱝ ᱡᱷᱤᱡᱽ ᱫᱟᱲᱮᱭᱟᱜᱼᱟ</string>
-    <string name="dialog_title_install_apk">ᱥᱤᱥᱴᱚᱢ ᱥᱟᱡᱟᱣ ᱡᱷᱤᱡᱟᱹᱣ?</string>
-    <string name="dialog_message_install_apk">APK ᱨᱮᱫᱽ ᱵᱚᱦᱟᱞ ᱞᱟᱹᱜᱤᱫ, ᱟᱢ ᱥᱤᱥᱴᱚᱢ ᱥᱟᱡᱟᱣ ᱨᱮ \"ᱮᱯ ᱵᱚᱦᱟᱞ ᱪᱷᱟᱰᱟ ᱮᱢ\" ᱮᱢ ᱦᱩᱭᱩᱜ-ᱟ</string>
-    <string name="install_permission_denied">ᱪᱷᱟᱰᱟ ᱵᱟᱹᱱᱩᱜ ᱠᱷᱟᱱ APK ᱵᱚᱦᱟᱞ ᱵᱟᱭ ᱜᱟᱱᱚᱜ-ᱟ</string>
     <string name="action_clear">ᱯᱷᱟᱨᱪᱟ</string>
     <string name="action_clean">ᱯᱷᱟᱨᱪᱟ ᱢᱮ</string>
     <string name="action_incognito">ᱫᱟᱱᱟᱝ</string>

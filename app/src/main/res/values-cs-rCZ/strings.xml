@@ -148,9 +148,6 @@
     <string name="download_status_unknown">Neznámý stav</string>
     <string name="downloads_could_not_remove">Některá stažení nelze odstranit</string>
     <string name="error_cant_open_file">Chyba: Soubor nelze otevřít</string>
-    <string name="dialog_title_install_apk">Otevřít nastavení systému?</string>
-    <string name="dialog_message_install_apk">Pro instalaci APK souborů je třeba povolit \"Povolit instalaci aplikací\" v nastavení systému</string>
-    <string name="install_permission_denied">Nelze nainstalovat APK bez oprávnění</string>
     <string name="action_clear">Vymazat</string>
     <string name="action_clean">Vyčistit</string>
     <string name="action_incognito">Skrytý</string>

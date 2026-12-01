@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Download progress pill shown inside the address bar while a file downloads.
+     Fixed light mint fill with black ink stroke (Hatch design); label is dark ink. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="@color/tab_surface_active" />
+    <stroke
+        android:width="1dp"
+        android:color="@color/hatch_ink" />
+    <corners android:radius="999dp" />
+</shape>

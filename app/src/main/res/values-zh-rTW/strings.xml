@@ -148,9 +148,6 @@
     <string name="download_status_unknown">未知狀態</string>
     <string name="downloads_could_not_remove">無法移除部分下載</string>
     <string name="error_cant_open_file">錯誤：無法開啟檔案</string>
-    <string name="dialog_title_install_apk">開啟系統設定?</string>
-    <string name="dialog_message_install_apk">要安裝 APK 檔案，您需要在系統設定中啟用「允許安裝應用程式」</string>
-    <string name="install_permission_denied">沒有權限無法安裝 APK</string>
     <string name="action_clear">清除</string>
     <string name="action_clean">清理</string>
     <string name="action_incognito">隱身</string>

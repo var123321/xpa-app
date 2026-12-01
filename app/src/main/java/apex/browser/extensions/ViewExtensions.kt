@@ -5,8 +5,11 @@ import android.content.Context
 import android.content.res.Configuration
 import android.graphics.*
 import android.os.SystemClock
+import android.provider.Settings
 import android.util.DisplayMetrics
 import android.view.*
+import android.view.animation.DecelerateInterpolator
+import android.view.animation.OvershootInterpolator
 import android.view.inputmethod.InputMethodManager
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -542,4 +545,58 @@ fun View.onConfigurationChange(aRunnable: () -> Unit) {
         id = R.id.onConfigurationChange
     }) }
 }
+
+/**
+ * The one press-feedback helper for tappable chrome.
+ *
+ * Scales the view down a hair while the finger is held, then springs it back on
+ * release, so every control answers a touch the same way. The listener returns
+ * `false` on purpose: the view keeps its own ripple, so this *adds* to the
+ * ripple instead of replacing it — the ripple is what keeps the feedback
+ * accessible (a colour change, not only movement).
+ *
+ * Honours the system "remove animations" setting: with animations switched off
+ * the view still ripples, it simply does not move.
+ *
+ * **Never call this on a view that already has its own `setOnTouchListener`.** The slot
+ * holds exactly one listener, so this silently replaces it — which killed the tabs
+ * button's long-press release (leaving `iTabsButtonLongPressed` stuck true and the FABs
+ * permanently on screen) and the More button's swipe-down-to-open-menu gesture. Add the
+ * feedback inside that view's own listener instead.
+ *
+ * @param scale how far to shrink while pressed; [PRESS_SCALE] is the house value.
+ */
+@SuppressLint("ClickableViewAccessibility")
+fun View.pressScale(scale: Float = PRESS_SCALE) {
+    if (isInEditMode) return
+    val animationsOff = Settings.Global.getFloat(
+        context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f
+    ) == 0f
+    if (animationsOff) return
+
+    setOnTouchListener { view, event ->
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN ->
+                view.animate()
+                    .scaleX(scale).scaleY(scale)
+                    .setDuration(PRESS_DOWN_MS)
+                    .setInterpolator(DecelerateInterpolator())
+                    .start()
+
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
+                view.animate()
+                    .scaleX(1f).scaleY(1f)
+                    .setDuration(PRESS_UP_MS)
+                    .setInterpolator(OvershootInterpolator(1.1f))
+                    .start()
+        }
+        // Never consume: the ripple lives in the view's own touch handling.
+        false
+    }
+}
+
+/** Press feedback: quick down, slightly slower settle. */
+private const val PRESS_SCALE = 0.97f
+private const val PRESS_DOWN_MS = 90L
+private const val PRESS_UP_MS = 160L
 

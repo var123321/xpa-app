@@ -1,0 +1,30 @@
+# Fulguris UI test run — PHK110 · portrait-0-sw354
+timestamp: '2026-11-18T10:11:37+00:00'
+device:
+  serial: 581ef4d9
+  model: PHK110
+  brand: Oneplus
+  product_name: PHK110
+  android: '16'
+config:
+  id: portrait-0-sw354
+  orientation: portrait
+  rotation: 0
+  smallest_width_dp: 354
+package: com.apex.browser.full.agent.debug
+options:
+  restart: false
+  keep_tabs: false
+  orientation: null
+  test_filter: test_internal_pages_render_after_scheme_rename
+  group: null
+summary:
+  passed: 0
+  failed: 1
+  total: 1
+  duration_s: 195.0
+tests:
+- name: test_internal_pages_render_after_scheme_rename
+  status: fail
+  duration_s: 193.9
+  message: apex://home left the app without an address bar

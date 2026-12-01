@@ -27,8 +27,9 @@ import jp.hazuki.yuzubrowser.adblock.filter.unified.io.FilterReader
 import jp.hazuki.yuzubrowser.adblock.filter.unified.io.FilterWriter
 import jp.hazuki.yuzubrowser.adblock.getContentType
 import jp.hazuki.yuzubrowser.adblock.repository.abp.AbpDao
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import okhttp3.*
 import okhttp3.Headers.Companion.toHeaders
@@ -48,6 +49,7 @@ class AbpBlockerManager @Inject constructor(
     private val application: Application,
     abpListUpdater: AbpListUpdater,
     abpUserRules: AbpUserRules,
+    private val adblockStats: AdblockStats,
     val userPreferences: UserPreferences,
 ) : AdBlocker {
 
@@ -74,11 +76,15 @@ class AbpBlockerManager @Inject constructor(
         var elementHide = userPreferences.elementHide
     */
 
+    // App-lifetime scope for loading/updating blocklists at startup: same pattern as Component's
+    // scopes, used instead of GlobalScope so the load keeps structured-concurrency semantics.
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
     init {
         // hilt always loads blocker, even if not used
         //  thus we load the lists only if blocker is actually enabled
         if (userPreferences.adBlockEnabled)
-            GlobalScope.launch(Dispatchers.Default) {
+            appScope.launch {
                 loadLists()
 
                 // update all enabled entities/blocklists
@@ -189,14 +195,19 @@ class AbpBlockerManager @Inject constructor(
             if (request.isForMainFrame || pageUrl.isBlank()) request.url else pageUrl.toUri()
         )
 
-        // wait until blocklists are loaded
-        //  web request stuff does not run on main thread, so thread.sleep should be ok
-        while (!listsLoaded) {
+        // Wait until blocklists are loaded (capped to avoid stalling web request worker threads indefinitely)
+        var waitedMs = 0
+        while (!listsLoaded && waitedMs < 1500) {
             Thread.sleep(50)
+            waitedMs += 50
         }
+        if (!listsLoaded) return null
 
         // blocker shouldBlock
         val response = blocker.shouldBlock(contentRequest) ?: return null
+
+        // We do have a real block here: count it for the homepage protection stats
+        adblockStats.record(contentRequest)
 
         // TODO: Collect those and make it accessible to the user somehow
         // I believe we can't really tell from which list a filter came from as they are possibly combined into one blocker

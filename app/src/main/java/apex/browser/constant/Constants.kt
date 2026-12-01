@@ -19,7 +19,7 @@ const val FILE = "file://"
 const val FOLDER = "folder://"
 
 object Schemes {
-    const val Fulguris = "fulguris"
+    const val Apex = "apex"
     const val About = "about"
 }
 
@@ -35,13 +35,13 @@ object Hosts {
 }
 
 object Uris {
-    const val FulgurisHome = "${Schemes.Fulguris}://${Hosts.Home}"
-    const val FulgurisStart = "${Schemes.Fulguris}://${Hosts.Start}"
-    const val FulgurisIncognito = "${Schemes.Fulguris}://${Hosts.Incognito}"
-    const val FulgurisBookmarks = "${Schemes.Fulguris}://${Hosts.Bookmarks}"
-    const val FulgurisDownloads = "${Schemes.Fulguris}://${Hosts.Downloads}"
-    const val FulgurisHistory = "${Schemes.Fulguris}://${Hosts.History}"
-    const val FulgurisNoop = "${Schemes.Fulguris}://${Hosts.Noop}"
+    const val ApexHome = "${Schemes.Apex}://${Hosts.Home}"
+    const val ApexStart = "${Schemes.Apex}://${Hosts.Start}"
+    const val ApexIncognito = "${Schemes.Apex}://${Hosts.Incognito}"
+    const val ApexBookmarks = "${Schemes.Apex}://${Hosts.Bookmarks}"
+    const val ApexDownloads = "${Schemes.Apex}://${Hosts.Downloads}"
+    const val ApexHistory = "${Schemes.Apex}://${Hosts.History}"
+    const val ApexNoop = "${Schemes.Apex}://${Hosts.Noop}"
     // Custom local page schemes
     const val AboutHome = "${Schemes.About}:${Hosts.Home}"
     const val AboutIncognito = "${Schemes.About}:${Hosts.Incognito}"

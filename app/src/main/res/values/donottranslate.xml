@@ -81,7 +81,9 @@
     <!-- Privacy -->
     <string name="pref_key_accept_terms">pref_key_accept_terms</string>
     <string name="pref_key_onboarding_complete">pref_key_onboarding_complete</string>
+    <string name="pref_key_quick_tour">pref_key_quick_tour</string>
     <string name="pref_key_homepage_zine_theme">pref_key_homepage_zine_theme</string>
+    <string name="pref_key_homepage_secure_proxy">pref_key_homepage_secure_proxy</string>
     <string name="pref_key_crash_report">pref_key_crash_report</string>
     <string name="pref_key_analytics">pref_key_analytics</string>
     <string name="pref_key_crash_logs">pref_key_crash_logs</string>
@@ -135,6 +137,7 @@
     <string name="pref_key_theme">pref_key_theme</string>
     <string name="pref_key_open_theme_picker">pref_key_open_theme_picker</string>
     <string name="pref_key_sponsorship">pref_key_sponsorship</string>
+    <string name="pref_key_direct_ads">pref_key_direct_ads</string>
     <string name="pref_key_version_code">pref_key_version_code</string>
     <string name="pref_key_reset_settings">pref_key_reset_settings</string>
     <string name="pref_key_reset_default_domain">pref_key_reset_default_domain</string>
@@ -254,6 +257,7 @@
     <string name="search_engine_google">Google</string>
     <string name="search_engine_mojeek">Mojeek</string>
     <string name="search_engine_naver">Naver</string>
+    <string name="search_engine_perplexity">Perplexity AI</string>
     <string name="search_engine_qwant">Qwant</string>
     <string name="search_engine_qwant_lite">Qwant Lite</string>
     <string name="search_engine_searx">Searx</string>

@@ -148,9 +148,6 @@
     <string name="download_status_unknown">Άγνωστη κατάσταση</string>
     <string name="downloads_could_not_remove">Δεν ήταν δυνατή η κατάργηση ορισμένων λήψεων</string>
     <string name="error_cant_open_file">Σφάλμα: Δεν είναι δυνατό το άνοιγμα του αρχείου</string>
-    <string name="dialog_title_install_apk">Άνοιγμα ρυθμίσεων συστήματος;</string>
-    <string name="dialog_message_install_apk">Για να εγκαταστήσετε αρχεία APK, πρέπει να ενεργοποιήσετε \"Επιτρέπεται η εγκατάσταση εφαρμογών\" στις ρυθμίσεις συστήματος</string>
-    <string name="install_permission_denied">Δεν είναι δυνατή η εγκατάσταση APK χωρίς άδεια</string>
     <string name="action_clear">Εκκαθάριση</string>
     <string name="action_clean">Καθαρισμός</string>
     <string name="action_incognito">Κρυφό</string>

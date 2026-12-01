@@ -63,9 +63,10 @@ import apex.browser.extensions.snackbar
 import apex.browser.extensions.toast
 import io.reactivex.Scheduler
 import io.reactivex.disposables.Disposable
-import kotlinx.coroutines.DelicateCoroutinesApi
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -171,7 +172,7 @@ class BackupSettingsFragment : AbstractSettingsFragment() {
         //pref.summary = resources.getString(R.string.pref_summary_contribute_translations)
         //pref.icon = ResourcesCompat.getDrawable(resources, R.drawable.ic_translate, activity?.theme)
         pref.onPreferenceClickListener = Preference.OnPreferenceClickListener {
-            // Open up Fulguris Crowdin project page
+            // Open up Apex Crowdin project page
             //startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://crowdin.com/project/fulguris-web-browser")))
             showSessionExportDialog(aSession.name, aSession.tabCount, sessionsManager.fileFromSessionName(aSession.name))
             true
@@ -279,7 +280,7 @@ class BackupSettingsFragment : AbstractSettingsFragment() {
                 val ROOT_ID_DOCUMENTS = "documents_root";
 
                 //content://com.android.externalstorage.documents/document/primary%3AAndroid%2Fdata%2Fnet.slions.fulguris.full.fdroid.debug%2Ffiles%2Fbookm
-                // Docs URI looks like: content://com.android.externalstorage.documents/document/primary%3AFulgurisBookmarksExport.txt
+                // Docs URI looks like: content://com.android.externalstorage.documents/document/primary%3AApexBookmarksExport.txt
 
                 //val uri = DocumentsContract.buildRootUri(AUTHORITY_STORAGE, ROOT_ID_DEVICE)
 
@@ -298,16 +299,16 @@ class BackupSettingsFragment : AbstractSettingsFragment() {
 
 
                 // Not working:
-                //val uri = DocumentsContract.buildDocumentUri(AUTHORITY_DOWNLOADS,  "/FulgurisBookmarksExport.txt")
+                //val uri = DocumentsContract.buildDocumentUri(AUTHORITY_DOWNLOADS,  "/ApexBookmarksExport.txt")
 
                 // Not working:
-                //val uri = DocumentsContract.buildDocumentUri(AUTHORITY_DOWNLOADS, ROOT_ID_DOWNLOADS + ":FulgurisBookmarksExport.txt")
+                //val uri = DocumentsContract.buildDocumentUri(AUTHORITY_DOWNLOADS, ROOT_ID_DOWNLOADS + ":ApexBookmarksExport.txt")
 
-                // Not working: content://com.android.providers.downloads.documents/document/downloads%2FFulgurisBookmarksExport.txt
-                //val uri = DocumentsContract.buildDocumentUri(AUTHORITY_DOWNLOADS, ROOT_ID_DOWNLOADS + "/FulgurisBookmarksExport.txt")
+                // Not working: content://com.android.providers.downloads.documents/document/downloads%2FApexBookmarksExport.txt
+                //val uri = DocumentsContract.buildDocumentUri(AUTHORITY_DOWNLOADS, ROOT_ID_DOWNLOADS + "/ApexBookmarksExport.txt")
 
                 // Not working
-                //val uri = DocumentsContract.buildDocumentUri(AUTHORITY_DOWNLOADS, "raw:FulgurisBookmarksExport.txt")
+                //val uri = DocumentsContract.buildDocumentUri(AUTHORITY_DOWNLOADS, "raw:ApexBookmarksExport.txt")
 
                 //DocumentsContract.createDocument()
 
@@ -315,7 +316,7 @@ class BackupSettingsFragment : AbstractSettingsFragment() {
                 //content://com.android.providers.downloads.documents/document/raw%3A%2Fstorage%2Femulated%2F0%2FDownload%2FBookmarksExport-4.txt
 
 
-                //val uri = Uri.fromFile(File(context?.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS).toString() + "/FulgurisBookmarksExport.txt") )
+                //val uri = Uri.fromFile(File(context?.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS).toString() + "/ApexBookmarksExport.txt") )
 
                 // It's actually best not to specify the initial URI it seems as it then uses the last one used
                 // Specifying anything other than download would not really work anyway
@@ -331,7 +332,7 @@ class BackupSettingsFragment : AbstractSettingsFragment() {
         // Specify default file name, user can change it.
         // If that file already exists a numbered suffix is automatically generated and appended to the file name between brackets.
         // That is a neat feature as it guarantee no file will be overwritten.
-        putExtra(Intent.EXTRA_TITLE, "FulgurisBookmarks$timeStamp.html")
+        putExtra(Intent.EXTRA_TITLE, "ApexBookmarks$timeStamp.html")
         }
         bookmarkExportFilePicker.launch(intent)
         // See bookmarkExportFilePicker declaration below for result handler
@@ -397,7 +398,11 @@ class BackupSettingsFragment : AbstractSettingsFragment() {
     }
 
     //
-    @OptIn(DelicateCoroutinesApi::class)
+    // App-lifetime scope instead of GlobalScope: the import must finish (and show its result/error)
+    // even if the user leaves this fragment/activity quickly, so use the structured SupervisorJob
+    // pattern from Component rather than the delicate global scope.
+    private val mainScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
     private val bookmarkImportFilePicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
             result: ActivityResult ->
         if (result.resultCode == Activity.RESULT_OK) {
@@ -406,8 +411,8 @@ class BackupSettingsFragment : AbstractSettingsFragment() {
             result.data?.data?.let{ uri ->
                 context?.contentResolver?.openInputStream(uri).let { inputStream ->
                     // Launch a coroutine using main dispatcher as we want to be able to display error message if needed
-                    // We don't mind using global scope as it is a fast process anyway and does not need to be cancelled if user exits the fragment or activity really quick
-                    GlobalScope.launch(Dispatchers.Main) {
+                    // It must not be cancelled if user exits the fragment or activity really quick
+                    mainScope.launch {
                         try {
                             // Do our processing using IO dispatcher not to block the main thread
                             val count = withContext(Dispatchers.IO) {
@@ -430,6 +435,9 @@ class BackupSettingsFragment : AbstractSettingsFragment() {
                             // Tell browser activity bookmarks have changed
                             userPreferences.bookmarksChanged = true
 
+                        } catch (ce: CancellationException) {
+                            // Never swallow cancellation
+                            throw ce
                         } catch (ex: Exception) {
                             // Our import failed and we are back on the main thread
                             Timber.d(ex, "Error importing bookmarks")
@@ -605,7 +613,7 @@ class BackupSettingsFragment : AbstractSettingsFragment() {
                 timeStamp = dateFormat.format(Date())
             }
             // That is a neat feature as it guarantee no file will be overwritten.
-            putExtra(Intent.EXTRA_TITLE, "FulgurisSettings$timeStamp.txt")
+            putExtra(Intent.EXTRA_TITLE, "ApexSettings$timeStamp.txt")
         }
         startActivityForResult(intent, EXPORT_SETTINGS)
 

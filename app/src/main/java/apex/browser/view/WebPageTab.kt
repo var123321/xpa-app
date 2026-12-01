@@ -6,6 +6,7 @@
 package apex.browser.view
 
 import apex.browser.Capabilities
+import apex.browser.ads.DirectAdSystem
 import apex.browser.R
 import apex.browser.activity.ThemedActivity
 import apex.browser.browser.TabModel
@@ -36,6 +37,7 @@ import android.net.http.SslCertificate
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
+import android.os.Looper
 import android.os.Message
 import android.view.*
 import android.view.GestureDetector.SimpleOnGestureListener
@@ -402,6 +404,14 @@ class WebPageTab(
     var lastUrl: String = ""
 
     /**
+     * True once this tab has started any main-frame navigation. A tab that has never
+     * navigated is "fresh" — if its first main-frame request is blocked by the ad blocker
+     * it was created just for that ad (popup/redirect), so it gets closed instead of
+     * showing the "page blocked" dummy.
+     */
+    var hasStartedAnyNavigation: Boolean = false
+
+    /**
      * Return true if this tab is frozen, meaning it was not yet loaded from its bundle
      */
     val isFrozen : Boolean
@@ -498,6 +508,23 @@ class WebPageTab(
         webView = activity.layoutInflater.inflate(R.layout.webview, null) as WebViewEx
         webView?.apply {
             proxy = this@WebPageTab
+
+            // MediaPlayback.js reports when this page starts and stops playing media. The
+            // "started" case is handled by the activity when it goes to the background (no point
+            // showing a "playing" notification while the user is watching); the "stopped" case
+            // must be handled here, or the foreground service would outlive the playback.
+            onMediaPlaybackChanged = { playing ->
+                if (!playing) {
+                    apex.browser.media.MediaPlaybackService.stop(activity)
+                }
+            }
+
+            // Register the document-start userscript runner as early as possible. Refreshing it
+            // on page finished only takes effect from the next navigation, so this first
+            // registration is what makes the very first page load work.
+            if (userPreferences.extensionsEnabled) {
+                setDocumentStartScript(webPageClient.userScriptManager.getDocumentStartCode())
+            }
             Timber.d("WebView scrollbar defaults: ${scrollBarSize.toFloat().dp}, $scrollBarDefaultDelayBeforeFade, $scrollBarFadeDuration")
             scrollBarSize = userPreferences.scrollbarSize.px.toInt()
             isScrollbarFadingEnabled = userPreferences.scrollbarFading
@@ -564,10 +591,35 @@ class WebPageTab(
     }
 
     /**
+     * Start a download for a media file the page itself requested, rather than one the WebView
+     * reported through its download callback.
+     *
+     * Routed through [LightningDownloadListener] on purpose: that is what requests the storage
+     * permissions on API < 33, shows the app's download dialog and registers the completion
+     * notification. Calling [apex.browser.download.DownloadHandler] directly would skip all three.
+     *
+     * @param url media URL as it appeared on the wire, query string included (it is often signed)
+     * @param mimeType best guess from the file extension
+     */
+    fun startDetectedDownload(url: String, mimeType: String) {
+        val listener = iDownloadListener ?: return
+        listener.onDownloadStart(
+            url,
+            webView?.settings?.userAgentString ?: "",
+            // The server never sent a Content-Disposition: this was a plain subresource. Report it
+            // as an attachment anyway, because DownloadHandler otherwise tries to hand media MIME
+            // types to an external player instead of downloading them.
+            "attachment",
+            mimeType,
+            // Size unknown: it was a Range request, the full length is not in the URL.
+            -1L
+        )
+    }
+
+    /**
      *
      */
-    private fun destroyDownloadListener() {
-        //See: https://console.firebase.google.com/project/fulguris-b1f69/crashlytics/app/android:net.slions.fulguris.full.playstore/issues/ea99c7ea0c57f66eae6e95532a16859d
+    private fun destroyDownloadListener() {        //See: https://console.firebase.google.com/project/fulguris-b1f69/crashlytics/app/android:net.slions.fulguris.full.playstore/issues/ea99c7ea0c57f66eae6e95532a16859d
         if (iDownloadListener!=null) {
             webView?.setDownloadListener(null)
             activity.unregisterReceiver(iDownloadListener)
@@ -584,10 +636,10 @@ class WebPageTab(
      */
     fun loadHomePage() {
         if (isIncognito) {
-            iTargetUrl = Uri.parse(Uris.FulgurisIncognito)
+            iTargetUrl = Uri.parse(Uris.ApexIncognito)
             initializeContent(incognitoPageInitializer)
         } else {
-            iTargetUrl = Uri.parse(Uris.FulgurisHome)
+            iTargetUrl = Uri.parse(Uris.ApexHome)
             initializeContent(homePageInitializer)
         }
     }
@@ -596,7 +648,7 @@ class WebPageTab(
      * This function loads the bookmark page via the [BookmarkPageInitializer].
      */
     fun loadBookmarkPage() {
-        iTargetUrl = Uri.parse(Uris.FulgurisBookmarks)
+        iTargetUrl = Uri.parse(Uris.ApexBookmarks)
         initializeContent(bookmarkPageInitializer)
     }
 
@@ -604,15 +656,15 @@ class WebPageTab(
      * This function loads the download page via the [DownloadPageInitializer].
      */
     fun loadDownloadsPage() {
-        iTargetUrl = Uri.parse(Uris.FulgurisDownloads)
+        iTargetUrl = Uri.parse(Uris.ApexDownloads)
         initializeContent(downloadPageInitializer)
     }
 
     /**
-     *
+     * This function loads the history page via the [HistoryPageInitializer].
      */
     fun loadHistoryPage() {
-        iTargetUrl = Uri.parse(Uris.FulgurisHistory)
+        iTargetUrl = Uri.parse(Uris.ApexHistory)
         initializeContent(historyPageInitializer)
     }
 
@@ -792,10 +844,8 @@ class WebPageTab(
             // That needs to be false for WebRTC to work at all, don't ask me why
             mediaPlaybackRequiresUserGesture = false
 
-            if (API >= Build.VERSION_CODES.LOLLIPOP && !isIncognito) {
-                mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
-            } else if (API >= Build.VERSION_CODES.LOLLIPOP) {
-                // We're in Incognito mode, reject
+            if (API >= Build.VERSION_CODES.LOLLIPOP) {
+                // Security Hardening: Never allow unencrypted mixed content in secure pages
                 mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             }
 
@@ -1196,6 +1246,7 @@ class WebPageTab(
      * api.
      */
     fun destroy() {
+        DirectAdSystem.getInstance(activity).unregisterAdTab(id)
         destroyWebView()
         networkDisposable.dispose()
     }
@@ -1310,11 +1361,8 @@ class WebPageTab(
                         showImageTab = true
                     )
                 } else if (result.type == WebView.HitTestResult.SRC_ANCHOR_TYPE) {
-                    dialogBuilder.showLongPressLinkImageDialog(
-                        activity, webBrowser, extraUrl, "", text, userAgent,
-                        showLinkTab = true,
-                        showImageTab = false
-                    )
+                    // Plain link: show the Hatch-style bottom sheet menu.
+                    dialogBuilder.showLinkMenuSheet(activity, webBrowser, extraUrl)
                 }
                 // TODO: UNKNOWN_TYPE for JavaScript URLs do we really want to?
                 // TODO: Handle other types such as phone, geo and email
@@ -1361,14 +1409,16 @@ class WebPageTab(
         // Store the callback if provided
         onLoadCompleteCallback = onLoadComplete
 
-        if (iTargetUrl.scheme == Schemes.Fulguris || iTargetUrl.scheme == Schemes.About) {
-            //TODO: support more of our custom URLs?
-            if (iTargetUrl.host == Hosts.Home) {
-                loadHomePage()
-            } else if (iTargetUrl.host == Hosts.Bookmarks) {
-                loadBookmarkPage()
-            } else if (iTargetUrl.host == Hosts.History) {
-                loadHistoryPage()
+        if (iTargetUrl.scheme == Schemes.Apex || iTargetUrl.scheme == Schemes.About) {
+            when (iTargetUrl.host) {
+                Hosts.Home, Hosts.Start -> loadHomePage()
+                Hosts.Bookmarks -> loadBookmarkPage()
+                Hosts.History -> loadHistoryPage()
+                Hosts.Downloads -> loadDownloadsPage()
+                // Every internal host has an initializer; anything else (including
+                // `about:blank`) is a real WebView URL, so hand it over instead of
+                // silently leaving the previous page on screen.
+                else -> webView?.loadUrl(aUrl, requestHeaders)
             }
         } else {
             webView?.loadUrl(aUrl, requestHeaders)
@@ -1465,6 +1515,12 @@ class WebPageTab(
 
             action = arg1.action
             y = arg1.y
+            // Swipe-between-tabs: feed the horizontal fling to the browser. We only call
+            // this when the page itself isn't horizontally scrolled (scrollX == 0), which
+            // is where a horizontal fling means "tab" rather than "pan the page".
+            if (view.scrollX == 0 && arg1.pointerCount == 1) {
+                (webBrowser as? WebBrowserActivity)?.dispatchWebViewSwipeEvent(arg1)
+            }
             // Handle tool bar visibility when doing slow scrolling
             if (action == MotionEvent.ACTION_DOWN) {
                 location = y
@@ -1602,7 +1658,7 @@ class WebPageTab(
      * reference to the WebView and therefore will not
      * leak it if the WebView is garbage collected.
      */
-    private class WebViewHandler(view: WebPageTab) : Handler() {
+    private class WebViewHandler(view: WebPageTab) : Handler(Looper.getMainLooper()) {
 
         private val reference: WeakReference<WebPageTab> = WeakReference(view)
 

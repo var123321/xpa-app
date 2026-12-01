@@ -1,0 +1,41 @@
+# Fulguris UI test run — PHK110 · portrait-0-sw354
+timestamp: '2026-09-28T21:26:57+00:00'
+device:
+  serial: 192.168.0.168:40911
+  model: PHK110
+  brand: Oneplus
+  product_name: PHK110
+  android: '16'
+config:
+  id: portrait-0-sw354
+  orientation: portrait
+  rotation: 0
+  smallest_width_dp: 354
+package: com.apex.browser.full.agent.debug
+options:
+  restart: false
+  keep_tabs: false
+  orientation: null
+  test_filter: null
+  group: smoke
+summary:
+  passed: 5
+  failed: 0
+  total: 5
+  duration_s: 37.9
+tests:
+- name: test_smoke_launch
+  status: pass
+  duration_s: 3.4
+- name: test_smoke_open_website
+  status: pass
+  duration_s: 11.6
+- name: test_smoke_open_settings
+  status: pass
+  duration_s: 7.8
+- name: test_smoke_background_app_switch
+  status: pass
+  duration_s: 6.8
+- name: test_smoke_background_home
+  status: pass
+  duration_s: 6.6

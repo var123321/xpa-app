@@ -23,12 +23,16 @@
             background: #f00; opacity: .8; }
   #label { position: fixed; left: 8px; bottom: calc(40% + 8px);
            color: #fff; font-size: 14px; }
+  /* Readback sentinel (Device.page_status): top-left, clear of the bottom scrub bar. */
+  #status { position: fixed; top: 0; left: 0; z-index: 10; pointer-events: none;
+            font: 12px/1.4 monospace; color: #fff; background: rgba(0,0,0,.6);
+            padding: 1px 4px; }
 </style>
 </head>
 <body>
 <!--
   YouTube-scrubber repro for scripts/tests/cursor_tests.py.
-  Reports state via document.title:
+  Reports state via a `status:` sentinel node (Device.page_status):
     yt-init                 initial
     ctrl-shown              controls became visible (hover/tap woke them)
     ctrl-hidden             controls auto-hid after inactivity
@@ -37,6 +41,7 @@
 -->
 <div id="stage">
   <div id="label">controls hidden</div>
+  <div id="status">status: yt-init</div>
   <div id="bar"><div id="played"></div></div>
 </div>
 <script>
@@ -46,19 +51,24 @@
   var shown = false, hideTimer = null;
   var HIDE_MS = 3000;
 
+  function report(value) {
+    document.title = value;                                          // legacy channel
+    document.getElementById('status').textContent = 'status: ' + value;
+  }
+
   function showControls() {
     if (!shown) {
       shown = true;
       bar.classList.add('shown');
       label.textContent = 'controls shown';
-      document.title = 'ctrl-shown';
+      report('ctrl-shown');
     }
     if (hideTimer) clearTimeout(hideTimer);
     hideTimer = setTimeout(function () {
       shown = false;
       bar.classList.remove('shown');
       label.textContent = 'controls hidden';
-      document.title = 'ctrl-hidden';
+      report('ctrl-hidden');
     }, HIDE_MS);
   }
 
@@ -74,9 +84,9 @@
               Math.round((e.clientX - rect.left) / rect.width * 100)));
     if (shown) {
       played.style.width = pct + '%';
-      document.title = 'seek@' + pct;
+      report('seek@' + pct);
     } else {
-      document.title = 'bar-miss';
+      report('bar-miss');
     }
     showControls();
   });

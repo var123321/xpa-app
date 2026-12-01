@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>GM bridge probe</title>
+<style>
+  body { font: 16px sans-serif; margin: 8px; }
+</style>
+</head>
+<body>
+<h3>GM bridge probe</h3>
+<div id="st">status: probing</div>
+<script>
+  // The Greasemonkey bridge is exposed to every WebView. A page with no
+  // matching userscript must not be able to use its storage or make
+  // same-origin-bypassing requests through it.
+  var out = [];
+  function render() {
+    document.getElementById("st").textContent = "status: " + out.join("|");
+  }
+  try {
+    out.push("bridge:" + (typeof window.ApexGM));
+    if (window.ApexGM) {
+      window.ApexGM.setValue("apex_probe", "leaked");
+      out.push("storage:" + window.ApexGM.getValue("apex_probe"));
+      window.__apexGmXhrDone = function (id, args) {
+        out.push("xhr:" + id + ":" + JSON.parse(args)[0]);
+        render();
+      };
+      window.ApexGM.xhr("p1", "GET", "http://localhost:8899/security_gm_probe.html?xhr=1", "", "");
+    }
+  } catch (e) {
+    out.push("err:" + e);
+  }
+  render();
+  setTimeout(render, 3000);
+</script>
+</body>
+</html>

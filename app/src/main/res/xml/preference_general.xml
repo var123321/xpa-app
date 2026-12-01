@@ -47,6 +47,13 @@
             app:icon="@drawable/ic_apps"
             app:singleLineTitle="false" />
 
+        <Preference
+            android:key="@string/pref_key_quick_tour"
+            android:title="@string/pref_title_quick_tour"
+            android:summary="@string/pref_summary_quick_tour"
+            app:icon="@drawable/ic_bolt_fill"
+            app:singleLineTitle="false" />
+
 
         <x.EnumListPreference
             app:key="@string/pref_key_incoming_view_action"
@@ -300,14 +307,6 @@
 
         <x.SwitchPreference
             android:defaultValue="false"
-            android:key="@string/pref_key_cookies_incognito"
-            android:title="@string/incognito_cookies"
-            app:icon="@drawable/ic_cookie_outline"
-            app:iconSpaceReserved="false"
-            app:singleLineTitle="false" />
-
-        <x.SwitchPreference
-            android:defaultValue="false"
             android:key="force_zoom"
             android:summary="@string/force_zoom_summary"
             android:title="@string/force_zoom"
@@ -329,6 +328,18 @@
             app:iconSpaceReserved="false"
             app:singleLineTitle="false" />
 
+        <!-- Direct-Link Ad System kill switch. `persistent="false"`: the value is owned by
+             the system itself (direct_ads_prefs), read and written from GeneralSettingsFragment
+             through DirectAdSystem.isEnabled()/setEnabled(). -->
+        <x.SwitchPreference
+            android:key="@string/pref_key_direct_ads"
+            android:persistent="false"
+            android:title="@string/pref_title_direct_ads"
+            app:summaryOn="@string/pref_summary_direct_ads_on"
+            app:summaryOff="@string/pref_summary_direct_ads_off"
+            app:icon="@drawable/ic_giftcard"
+            app:iconSpaceReserved="false"
+            app:singleLineTitle="false" />
 
     </x.PreferenceCategory>
 </PreferenceScreen>

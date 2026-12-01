@@ -24,6 +24,7 @@ package apex.browser.browser.sessions
 
 import acr.browser.lightning.browser.sessions.Session
 import apex.browser.R
+import apex.browser.animation.PremiumAnimations
 import apex.browser.browser.SessionsManager
 import apex.browser.browser.WebBrowser
 import apex.browser.extensions.inflater
@@ -97,9 +98,11 @@ class SessionsAdapter(
         if (iEditModeEnabledObservable.value == true) {
                 holder.buttonEdit.visibility = View.VISIBLE
                 holder.buttonDelete.visibility = View.VISIBLE
+                holder.buttonShare.visibility = View.GONE
             } else {
                 holder.buttonEdit.visibility = View.GONE
                 holder.buttonDelete.visibility = View.GONE
+                holder.buttonShare.visibility = View.VISIBLE
             }
 
         // Set item font style according to current session
@@ -110,6 +113,8 @@ class SessionsAdapter(
             TextViewCompat.setTextAppearance(holder.textName, R.style.normalText)
             holder.iCardView.isChecked = false
         }
+
+        PremiumAnimations.staggeredItemEntrance(holder.itemView, position)
     }
 
     override fun getItemCount() = iSessions.size

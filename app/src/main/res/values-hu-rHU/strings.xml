@@ -148,9 +148,6 @@
     <string name="download_status_unknown">Ismeretlen állapot</string>
     <string name="downloads_could_not_remove">Néhány letöltést nem sikerült eltávolítani</string>
     <string name="error_cant_open_file">Hiba: A fájl nem nyitható meg</string>
-    <string name="dialog_title_install_apk">Rendszerbeállítások megnyitása?</string>
-    <string name="dialog_message_install_apk">Az APK fájlok telepítéséhez engedélyeznie kell az \"Alkalmazástelepítések engedélyezése\" lehetőséget a rendszerbeállításokban</string>
-    <string name="install_permission_denied">Nem telepíthető APK engedély nélkül</string>
     <string name="action_clear">Törlés</string>
     <string name="action_clean">Takarítás</string>
     <string name="action_incognito">Lopakodó</string>

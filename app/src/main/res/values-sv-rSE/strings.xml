@@ -148,9 +148,6 @@
     <string name="download_status_unknown">Okänd status</string>
     <string name="downloads_could_not_remove">Vissa nedladdningar kunde inte tas bort</string>
     <string name="error_cant_open_file">Fel: Kan inte öppna filen</string>
-    <string name="dialog_title_install_apk">Öppna systeminställningar?</string>
-    <string name="dialog_message_install_apk">För att installera APK-filer måste du aktivera \"Tillåt appinstallationer\" i systeminställningarna</string>
-    <string name="install_permission_denied">Kan inte installera APK utan tillstånd</string>
     <string name="action_clear">Rensa</string>
     <string name="action_clean">Rensa upp</string>
     <string name="action_incognito">Dold</string>

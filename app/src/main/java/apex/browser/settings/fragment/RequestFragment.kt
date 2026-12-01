@@ -28,6 +28,8 @@ import android.text.format.DateFormat
 import androidx.preference.PreferenceCategory
 import dagger.hilt.android.AndroidEntryPoint
 import apex.browser.R
+import apex.browser.extensions.ToastKind
+import apex.browser.extensions.snackbar
 import java.util.Date
 
 /**
@@ -126,7 +128,7 @@ class RequestFragment : AbstractSettingsFragment() {
                     val clip = android.content.ClipData.newPlainText("URL", url)
                     clipboard.setPrimaryClip(clip)
                     // Show a toast to confirm
-                    android.widget.Toast.makeText(requireContext(), R.string.message_text_copied, android.widget.Toast.LENGTH_SHORT).show()
+                    activity?.snackbar(R.string.message_text_copied, ToastKind.SUCCESS)
                     true
                 }
             }

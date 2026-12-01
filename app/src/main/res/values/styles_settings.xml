@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Apex settings redesign: soft cards, Fraunces display titles, Plus Jakarta Sans body,
+  pastel icon tiles, mint accents — mirroring the approved HTML design mock.
+
+  Colors resolve through theme attrs (settings*) declared per theme in styles.xml,
+  so the settings screens follow the app's Light/White/Dark/Black theme selection.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Legacy static palette (kept for anything not theme-aware) -->
+    <color name="settings_mint">#A6F0C6</color>
+    <color name="settings_mint_deep">#0E9F6E</color>
+
+    <!-- ══════════════ Typography ══════════════ -->
+    <!-- Implicit-parent bases required by the dotted style names below -->
+    <style name="TextAppearance.Settings" parent="android:TextAppearance" />
+    <style name="Widget.Settings" parent="android:Widget" />
+
+    <style name="TextAppearance.Settings.Fraunces" parent="android:TextAppearance">
+        <item name="android:fontFamily">@font/plus_jakarta_sans</item>
+        <item name="fontFamily">@font/plus_jakarta_sans</item>
+        <item name="android:textStyle">normal</item>
+    </style>
+
+    <style name="TextAppearance.Settings.Title">
+        <item name="android:fontFamily">@font/plus_jakarta_sans</item>
+        <item name="fontFamily">@font/plus_jakarta_sans</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:textColor">?attr/settingsTitleColor</item>
+    </style>
+
+    <style name="TextAppearance.Settings.Summary">
+        <item name="android:fontFamily">@font/plus_jakarta_sans</item>
+        <item name="fontFamily">@font/plus_jakarta_sans</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:textColor">?attr/settingsSummaryColor</item>
+    </style>
+
+    <style name="TextAppearance.Settings.Category">
+        <item name="android:fontFamily">@font/plus_jakarta_sans</item>
+        <item name="fontFamily">@font/plus_jakarta_sans</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textAllCaps">true</item>
+        <item name="android:letterSpacing">0.06</item>
+        <item name="android:textColor">?attr/colorSecondary</item>
+    </style>
+
+    <!-- Toolbar title in iOS style -->
+    <style name="TextAppearance.Settings.Toolbar" parent="TextAppearance.MaterialComponents.Headline6">
+        <item name="android:fontFamily">@font/plus_jakarta_sans</item>
+        <item name="fontFamily">@font/plus_jakarta_sans</item>
+        <item name="android:textSize">17sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">?android:attr/textColorPrimary</item>
+    </style>
+
+    <!-- ══════════════ Preference widget styles ══════════════ -->
+    <!-- Rows become soft cards (14dp radius) on the settings background. -->
+    <style name="Preference.Settings" parent="Preference.Material">
+        <item name="android:layout">@layout/preference_layout</item>
+        <item name="android:background">@drawable/bg_settings_card_ripple</item>
+        <item name="allowDividerAbove">false</item>
+        <item name="allowDividerBelow">false</item>
+        <item name="iconSpaceReserved">false</item>
+        <item name="android:textAppearance">@style/TextAppearance.Settings.Title</item>
+    </style>
+
+    <style name="Preference.Settings.SwitchPreference" parent="Preference.SwitchPreference.Material">
+        <item name="android:layout">@layout/preference_layout</item>
+        <item name="android:background">@drawable/bg_settings_card_ripple</item>
+        <item name="android:widgetLayout">@layout/preference_switch</item>
+        <item name="allowDividerAbove">false</item>
+        <item name="allowDividerBelow">false</item>
+        <item name="iconSpaceReserved">false</item>
+        <item name="android:textAppearance">@style/TextAppearance.Settings.Title</item>
+    </style>
+
+    <style name="Preference.Settings.DialogPreference" parent="Preference.DialogPreference.Material">
+        <item name="android:layout">@layout/preference_layout</item>
+        <item name="android:background">@drawable/bg_settings_card_ripple</item>
+        <item name="allowDividerAbove">false</item>
+        <item name="allowDividerBelow">false</item>
+        <item name="iconSpaceReserved">false</item>
+        <item name="android:textAppearance">@style/TextAppearance.Settings.Title</item>
+    </style>
+
+    <style name="Preference.Settings.Category" parent="Preference.Category.Material">
+        <item name="allowDividerAbove">false</item>
+        <item name="allowDividerBelow">false</item>
+        <item name="iconSpaceReserved">false</item>
+        <item name="android:textAppearance">@style/TextAppearance.Settings.Category</item>
+    </style>
+
+    <!-- ══════════════ Preference theme overlay ══════════════ -->
+    <style name="PreferenceThemeOverlay.Settings" parent="PreferenceThemeOverlay.Slions">
+        <item name="preferenceStyle">@style/Preference.Settings</item>
+        <item name="switchPreferenceCompatStyle">@style/Preference.Settings.SwitchPreference</item>
+        <item name="switchPreferenceStyle">@style/Preference.Settings.SwitchPreference</item>
+        <item name="dialogPreferenceStyle">@style/Preference.Settings.DialogPreference</item>
+        <item name="editTextPreferenceStyle">@style/Preference.Settings.DialogPreference</item>
+        <item name="dropdownPreferenceStyle">@style/Preference.Settings.DialogPreference</item>
+        <item name="seekBarPreferenceStyle">@style/Preference.Settings.DialogPreference</item>
+        <item name="preferenceCategoryStyle">@style/Preference.Settings.Category</item>
+    </style>
+
+</resources>

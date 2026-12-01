@@ -1,5 +1,5 @@
 # Fulguris UI test run — PHK110 · portrait-0-sw354
-timestamp: '2026-09-28T11:33:08+00:00'
+timestamp: '2026-10-15T17:11:00+00:00'
 device:
   serial: adb-581ef4d9-aHTwdr._adb-tls-connect._tcp
   model: PHK110
@@ -17,25 +17,22 @@ options:
   keep_tabs: false
   orientation: null
   test_filter: null
-  group: smoke
+  group: homepage
 summary:
-  passed: 5
+  passed: 4
   failed: 0
-  total: 5
-  duration_s: 42.4
+  total: 4
+  duration_s: 48.2
 tests:
-- name: test_smoke_launch
+- name: test_homepage_pom_render
   status: pass
-  duration_s: 4.1
-- name: test_smoke_open_website
+  duration_s: 10.7
+- name: test_homepage_pom_copy_and_metrics
   status: pass
-  duration_s: 13.5
-- name: test_smoke_open_settings
+  duration_s: 9.4
+- name: test_homepage_pom_gestures_scroll
   status: pass
-  duration_s: 8.5
-- name: test_smoke_background_app_switch
+  duration_s: 12.9
+- name: test_homepage_pom_interactive_controls
   status: pass
-  duration_s: 8.0
-- name: test_smoke_background_home
-  status: pass
-  duration_s: 7.2
+  duration_s: 15.1

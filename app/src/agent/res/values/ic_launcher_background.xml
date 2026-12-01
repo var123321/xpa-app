@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#1E3A6B</color>
+    <!-- Agent builds get the cream stock plate instead of mint, so an agent
+         install is never mistaken for the developer's own debug build. -->
+    <color name="ic_launcher_background">#F5F4F0</color>
 </resources>

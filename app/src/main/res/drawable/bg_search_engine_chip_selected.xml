@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Selected search-engine chip: solid ink pill with paper text (spec §7). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/hatch_ink" />
+    <corners android:radius="999dp" />
+</shape>

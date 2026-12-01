@@ -21,8 +21,13 @@ enum class AppTheme(override val value: Int) :
          * Midnight/Ember are dark zines -> DARK app theme; the light zines -> LIGHT.
          */
         fun fromZineTheme(zineTheme: String): AppTheme = when (zineTheme) {
-            "Midnight", "Ember" -> DARK
-            "Paper", "Ivory", "Ice", "Forest" -> LIGHT
+            "Midnight", "Ember", "Moss" -> DARK
+            "Paper", "Blush", "Sky" -> LIGHT
+            // Retired names: a stored preference from an older build still resolves.
+            // "Comet" has no homepage palette and is not selectable anywhere; it only
+            // survives in preferences written by builds before the zine set was fixed.
+            "Comet" -> DARK
+            "Ivory", "Ice", "Forest" -> LIGHT
             else -> DEFAULT
         }
     }

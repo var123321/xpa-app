@@ -2,6 +2,7 @@ package apex.browser.browser.tabs
 
 import apex.browser.R
 import apex.browser.activity.WebBrowserActivity
+import apex.browser.animation.PremiumAnimations
 import apex.browser.browser.WebBrowser
 import apex.browser.di.configPrefs
 import apex.browser.utils.ItemDragDropSwipeViewHolder
@@ -38,6 +39,10 @@ class TabViewHolder(
         exitButton.setOnClickListener(this)
         iCardView.setOnClickListener(this)
         iCardView.setOnLongClickListener(this)
+        // Tactile press feedback: spring scale-down while pressed, spring back on release.
+        // Uses the shared list-item depth (0.97) so tab cards match bookmarks, sessions
+        // and dialog rows instead of pressing noticeably deeper than the rest of the app.
+        PremiumAnimations.attachListItemFeedback(iCardView)
         // Is that the best way to access our preferences?
         // If not showing horizontal desktop tab bar, this one always shows close button.
         // Apply settings preference for showing close button on tabs.

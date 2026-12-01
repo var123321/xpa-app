@@ -59,13 +59,22 @@ def repo_root() -> str:
 # --- Build / install -------------------------------------------------------
 
 
-def gradle_build(build_type: str = DEFAULT_BUILD_TYPE) -> int:
-    """Run the Agent assemble task for the given build type. Returns the exit code."""
+def gradle_build(build_type: str = DEFAULT_BUILD_TYPE, clean: bool = False,
+                 rerun: bool = False) -> int:
+    """Run the Agent assemble task for the given build type. Returns the exit code.
+
+    ``rerun`` re-executes every task without deleting build/ first: the repair for a
+    Gradle incremental state that lost an output (e.g. a generated class missing from the
+    APK -> NoClassDefFoundError at runtime) when a clean rebuild is not wanted.
+    """
     gradle_task, _ = AGENT_VARIANTS[build_type]
     root = repo_root()
     gradlew = os.path.join(root, "gradlew.bat" if os.name == "nt" else "gradlew")
-    print(f"Building {gradle_task} ...")
-    result = subprocess.run([gradlew, gradle_task], cwd=root)
+    tasks = ["clean", gradle_task] if clean else [gradle_task]
+    if rerun:
+        tasks.append("--rerun-tasks")
+    print(f"Building {' '.join(tasks)} ...")
+    result = subprocess.run([gradlew] + tasks, cwd=root)
     return result.returncode
 
 
@@ -157,7 +166,7 @@ def _adb(serial: str | None, args: list[str], timeout: int = 30) -> str:
                 timeout=timeout,
             )
             out = result.stdout or ""
-            if "offline" in out or "error: device" in out or "no devices" in out:
+            if args != ["devices"] and ("offline" in out or "error: device" in out or "no devices" in out):
                 # Connection dropped; retry so the device has a moment to come back.
                 time.sleep(1.0)
                 continue
@@ -283,16 +292,90 @@ def start_action(serial: str, package: str, action: str, wait: float = 2.0) -> N
     time.sleep(wait)
 
 
-def start_component(serial: str, component: str, action: str | None = None, wait: float = 2.0) -> None:
+def start_data(serial: str, package: str, data: str, action: str = "android.intent.action.VIEW",
+               explicit: bool = False, wait: float = 2.5) -> str:
+    """Deliver an intent carrying a data URI to the app.
+
+    By default the intent is **implicit** (``-p package``) so it goes through the
+    manifest's intent filters — that is what proves a filter actually claims the
+    scheme. Pass ``explicit=True`` to target the main activity with ``-n`` instead,
+    which bypasses filter matching.
+
+    Returns the ``am start`` output so a failed resolution is visible rather than
+    silently ignored.
+    """
+    cmd = ["shell", "am", "start", "-a", action]
+    if explicit:
+        cmd += ["-n", f"{package}/{MAIN_ACTIVITY}"]
+    else:
+        cmd += ["-p", package]
+    cmd += ["-d", data]
+    output = _adb(serial, cmd)
+    time.sleep(wait)
+    return output
+
+
+def deliver_intent(serial: str, package: str, action: str, data: str | None = None,
+                   wait: float = 2.5, component: str | None = None) -> str:
+    """Deliver an intent **implicitly**, the way another installed app would.
+
+    Uses ``-p package`` (never ``-n``) so the system resolves it through the
+    manifest's intent filters: that is what proves a filter really claims the action
+    or URI scheme, and that reaching the handler needs no user interaction.
+    ``data`` is optional because PanicKit's trigger action carries none.
+
+    ``component`` switches to an explicit ``-n package/activity`` delivery. Use it when
+    the scheme resolves to more than one activity (Fulguris claims ``apex`` on
+    MainActivity, its BrowserActivity alias and IncognitoActivity, so an implicit VIEW
+    opens the system chooser first): a sender that means a specific handler names the
+    component instead, and ``exported`` is enforced for every caller exactly the same.
+
+    Returns the ``am start`` output so a failed resolution is visible rather than
+    silently ignored.
+    """
+    cmd = ["shell", "am", "start", "-a", action]
+    cmd += ["-n", component] if component else ["-p", package]
+    if data is not None:
+        cmd += ["-d", data]
+    output = _adb(serial, cmd)
+    time.sleep(wait)
+    return output
+
+
+def start_share_text(serial: str, package: str, text: str, explicit: bool = False,
+                     wait: float = 2.5) -> str:
+    """Deliver an ``ACTION_SEND`` / ``text/plain`` intent (the share sheet receiving side)."""
+    cmd = ["shell", "am", "start", "-a", "android.intent.action.SEND"]
+    if explicit:
+        cmd += ["-n", f"{package}/{MAIN_ACTIVITY}"]
+    else:
+        cmd += ["-p", package]
+    cmd += ["-t", "text/plain", "-e", "android.intent.extra.TEXT", text]
+    output = _adb(serial, cmd)
+    time.sleep(wait)
+    return output
+
+
+def start_component(serial: str, component: str, action: str | None = None, wait: float = 2.0,
+                    extras: dict[str, str] | None = None,
+                    bool_extras: dict[str, bool] | None = None) -> None:
     """Start an activity by its fully-qualified ``component`` (``package/.Activity`` or ``package/package.Activity``).
 
     Unlike :func:`start_action` (which always targets the main activity) this can open a
     specific secondary activity such as the settings screen. An optional custom intent
-    ``action`` is added. Waits ``wait`` seconds before returning.
+    ``action`` is added, ``extras`` are delivered as string extras (``--es``) for
+    activities that pick their content from one — ``SettingsActivity`` takes the settings
+    fragment class in its ``FRAGMENT`` extra — and ``bool_extras`` as boolean extras
+    (``--ez``), which is how ``ReadingActivity`` is told its URL names a saved file
+    (``ReadingUrl`` + ``FileUrl``). Waits ``wait`` seconds before returning.
     """
     cmd = ["shell", "am", "start", "-n", component]
     if action:
         cmd += ["-a", action]
+    for key, value in (extras or {}).items():
+        cmd += ["--es", key, value]
+    for key, value in (bool_extras or {}).items():
+        cmd += ["--ez", key, "true" if value else "false"]
     _adb(serial, cmd)
     time.sleep(wait)
 
@@ -344,11 +427,24 @@ def view_present(serial: str, view_id: str) -> bool:
     return f"app:id/{view_id}" in out
 
 
+#: View ids that prove the browser's main screen is inflated. ``search`` is the legacy
+#: native address bar (hidden by createToolbar, but still inflated) and
+#: ``toolbar_compose_view`` is the Compose bar that replaced it — either one means the
+#: toolbar exists and the screen can take input.
+MAIN_UI_IDS = ("toolbar_compose_view", "search")
+
+
+def main_ui_present(serial: str) -> bool:
+    """Fast check that the main browser screen is up (either address-bar generation)."""
+    out = _adb(serial, ["shell", "dumpsys", "activity", "top"])
+    return any(f"app:id/{i}" in out for i in MAIN_UI_IDS)
+
+
 def settle(serial: str, package: str, timeout: float = 60.0) -> bool:
     """Wait until the app is in the foreground and its main UI is ready.
 
     Launches the app if it is not already foregrounded. Returns True once the
-    address field is present in the view hierarchy, which means the main
+    address bar is present in the view hierarchy, which means the main
     browser screen is up and can receive input. Slow devices (e.g. an Android
     TV over network adb) need this; a fixed sleep is not reliable.
     """
@@ -358,7 +454,7 @@ def settle(serial: str, package: str, timeout: float = 60.0) -> bool:
             _start_app(serial, package)
             return False
         try:
-            return view_present(serial, "search")
+            return main_ui_present(serial)
         except Exception:  # noqa: BLE001 - adb hiccup, keep polling
             return False
 
@@ -382,17 +478,125 @@ def restart(serial: str, package: str, wait: float = 5.0) -> None:
     TABS_OPENED = 0
 
 
-def enter_edit(serial: str) -> None:
-    """Focus the address field for navigation then enter edit mode.
+def focused_activity(serial: str) -> str:
+    """The component of the window that has input focus ("" when nothing is focused).
 
-    After entering edit mode the field selects all its text (the address bar's edit
-    guard runs ~400ms in), so a subsequent ``type_text`` replaces the current URL.
-    We deliberately do NOT empty the field first: on the TV-style address bar an empty
-    field drops out of edit mode and shows the label again, which would swallow the
-    typed characters. Replacing the selection avoids that whole class of flakiness.
+    This is the reliable answer to "will a key event reach the address bar?" —
+    `dumpsys activity top` is no good for it: that lists every task (settings first, the
+    launcher second, ...), so its first ACTIVITY line is just the bottom-most task.
+    Fulguris shows a separate SplashActivity window during a cold start and keys sent
+    while it holds focus are swallowed, so anything about to type must check this.
     """
-    key(serial, KEY_SEARCH, 0.7)      # focus for navigation
-    key(serial, KEY_DPAD_CENTER, 0.9)  # enter edit mode; guard selects all text
+    out = _adb(serial, ["shell", "dumpsys", "window"])
+    for line in out.splitlines():
+        line = line.strip()
+        if line.startswith("mCurrentFocus=") and "Window{" in line:
+            inner = line.split("Window{", 1)[1].rstrip("}").strip()
+            parts = inner.split()
+            return parts[-1] if len(parts) >= 2 else ""
+    return ""
+
+def _ensure_foreground(serial: str, package: str) -> None:
+    """Bring the app back to the foreground, or refuse to type anywhere.
+
+    An OEM kill mid-run (the MIUI phone really does this: dumpsys activity exit-info
+    shows LOW_MEMORY exits with ~370 MB PSS during the blob tests) leaves the launcher —
+    or whatever app the user last opened — in front. enter_edit then sends KEYCODE_SEARCH
+    *to that app*, which happily opens its own search UI (the Google app does, with a
+    focused field and the IME up), so the URL is typed into a stranger and every later
+    assertion reads the wrong screen. Observed exactly that during a security run: 50 KB
+    of com.google.android.googlequicksearchbox nodes instead of the page.
+
+    Cheap (one dumpsys) and only fires when the app is genuinely gone from the top.
+    """
+    top = foreground_package(serial)
+    if top == package:
+        return
+    print(f"WARNING: {package} is not foreground on {serial} (top is {top!r}); relaunching")
+    launch(serial, package)
+    top = foreground_package(serial)
+    if top != package:
+        raise RuntimeError(
+            f"{package} could not be brought to the foreground on {serial} "
+            f"(top is {top!r}); refusing to type into whatever is in front"
+        )
+
+
+def enter_edit(serial: str, attempts: int = 3) -> None:
+    """Open the address bar for typing, with the caret in its text field.
+
+    The Compose bar has no navigation-focus state: the only editable surface is the
+    full-screen search overlay, and KEYCODE_SEARCH opens it (the activity routes that
+    key there — the same path as tapping the pill). The overlay pre-fills its field
+    with the current URL but does NOT select it, so a caller that means to *replace*
+    the text must clear_field() first; navigate() does exactly that.
+
+    Retries, then raises. A single KEYCODE_SEARCH is silently swallowed now and then
+    (a page still loading, a transient focus state), and the old version then returned
+    as if the overlay were open — so the caller's ``input text`` went to the *page*
+    instead, navigating to whatever the keystrokes spelled or activating a focused
+    toolbar control. That is what produced the random facebook/netflix pages during a
+    test run. Failing loudly is what keeps that from silently corrupting a test.
+
+    Patience is deliberate: right after a cold start the app's main thread is busy
+    restoring the session and the first keys are simply dropped. Measured on the MIUI
+    test phone, the overlay only opened **15-20 s** after a force-stop + start, so a
+    short retry loop (the old one gave up after ~20 s) failed exactly when a test had
+    just launched the app; under memory pressure a launch can swallow keys for a
+    minute or more. ``attempts`` therefore scales the deadline, not the retries: each
+    attempt gets 60 s of pressing before the whole thing is declared broken.
+
+    The loop polls with dumpsys only (``search_overlay_present(deep=False)`` +
+    ``ime_shown``): a uiautomator dump that is failing retries for minutes, so polling
+    it once per press consumed the entire deadline in failed dumps instead of presses.
+    """
+    # Let a cold-start splash finish first: keys pressed while SplashActivity holds the
+    # focused window are swallowed (see focused_activity()).
+    if not wait_until(lambda: (c := focused_activity(serial)) and "SplashActivity" not in c,
+                      90.0, 1.0):
+        print(f"WARNING: SplashActivity holds the focus on {device_label(serial)}; "
+              f"pressing the search key anyway")
+    deadline = time.monotonic() + 60.0 * max(1, attempts)
+    presses = 0
+    while time.monotonic() < deadline:
+        presses += 1
+        key(serial, KEY_SEARCH, 1.0)  # opens the overlay + focuses its field
+        if _edit_mode_ready(serial):
+            return
+        # SEARCH was swallowed, or this build predates the key route: tapping the pill is
+        # the same action from the user's side. Only every third press — finding the pill
+        # costs a uiautomator dump, which is the slowest thing in this loop when dumps are
+        # failing (they retry for minutes), and repeating SEARCH is what actually works
+        # once a busy startup finishes.
+        if presses % 5 == 0:
+            center = field_center(serial)
+            if center:
+                tap(serial, center[0], center[1], 1.0)
+                if _edit_mode_ready(serial):
+                    return
+        time.sleep(1.0)
+    raise RuntimeError(
+        f"could not open the address field for editing on {serial} "
+        f"({presses} search presses over {60.0 * max(1, attempts):.0f} s; "
+        f"overlay={search_overlay_present(serial, deep=False)}, "
+        f"ime_shown={ime_shown(serial)}, "
+        f"focus={focused_activity(serial)!r})"
+    )
+
+
+def _edit_mode_ready(serial: str) -> bool:
+    """True once the search overlay is up and its field is the one receiving keys.
+
+    The overlay check rides on ``dumpsys activity top`` (reliable), while focus comes
+    from uiautomator *or* the IME visibility — both are accepted because uiautomator
+    dumps intermittently come back empty on this device.
+    """
+    return wait_until(
+        lambda: search_overlay_present(serial, deep=False)
+        and (ime_shown(serial) or field_focused(serial, attempts=1)),
+        5.0,
+        0.4,
+    )
 
 
 # Whether navigate() (when called without an explicit reset=...) restarts the
@@ -465,31 +669,115 @@ def navigate(serial: str, package: str, url: str, reset: bool | None = None) -> 
         restart(serial, package)
     else:
         settle(serial, package)
+        _ensure_foreground(serial, package)
         for _ in range(3):
-            if not field_focused(serial):
+            # Cheap, dumpsys-only probe: uiautomator dumps can stall for minutes while
+            # the app is still starting, and this loop runs before every navigation.
+            if not search_overlay_present(serial, deep=False):
                 break
             key(serial, KEY_BACK, 0.8)
     enter_edit(serial)
-    type_text(serial, url, 0.4)  # replaces the selected URL
+    # Type, then prove the field holds exactly the URL before submitting. CTRL+A
+    # occasionally lands before the IME attaches to the Compose field, so the typed
+    # text is appended to the prefilled URL (".cx.com", "https://x.comapex://home")
+    # and ENTER then navigates somewhere nobody asked for — the cause of the random
+    # facebook/netflix pages seen during a run. Retry the replace instead of
+    # submitting a guess.
+    target = url.strip()
+    typed = ""
+    for _ in range(3):
+        enter_edit(serial)
+        clear_field(serial)  # the overlay pre-fills the URL without selecting it
+        type_text(serial, url, 0.4)
+        typed = field_text(serial).strip()
+        if typed == target:
+            break
+        if not typed:
+            # A uiautomator dump can come back empty mid-edit; read once more slowly.
+            time.sleep(0.8)
+            typed = field_text(serial).strip()
+            if typed == target:
+                break
+        time.sleep(0.3)
+    if typed != target:
+        raise RuntimeError(
+            f"could not type {url!r} into the address field on {serial} "
+            f"(field holds {typed!r}); refusing to press ENTER and navigate randomly"
+        )
     key(serial, KEY_ENTER, 3.0)
     TABS_OPENED += 1
 
 
 def clear_field(serial: str) -> None:
-    """Clear the focused edit field: move to the end then delete a generous number of chars.
+    """Select the whole focused field so the next typed text replaces it.
 
-    Uses the `input keyevent -n <count>` repeat flag so the deletes are one adb
-    call instead of one per key (161 round trips -> 2), which is much faster on
-    Windows where each adb invocation is a subprocess.
+    The search overlay pre-fills its text field with the current URL and leaves the
+    caret at the *start*, so typing without selecting first prepends:
+    ``input text example.org`` on a prefilled field yields
+    ``example.orghttps://kitsu.app/explore/anime`` and Enter reloads the same page.
+
+    Select-all (CTRL+A) then typing is what the native address bar used to do on
+    entering edit mode, and it is one adb round trip. Deleting character by character
+    is not an option here: this device's ``input`` does **not** support the
+    ``keyevent -n <count>`` repeat flag (it sends a single key instead), so a delete
+    burst silently removed one character and the typed URL was appended to the rest.
     """
-    _adb(serial, ["shell", "input", "keyevent", "123"])  # KEYCODE_MOVE_END
-    _adb(serial, ["shell", "input", "keyevent", "-n", "160", "67"])  # KEYCODE_DEL x160
-    time.sleep(0.3)
+    _adb(serial, ["shell", "input", "keycombination", "113", "29"])  # CTRL_LEFT + A
+    time.sleep(0.2)
 
 
 def key(serial: str, keycode: int, wait: float = 0.5) -> None:
     _adb(serial, ["shell", "input", "keyevent", str(keycode)])
     time.sleep(wait)
+
+
+# --- Keeping the device awake -------------------------------------------------
+# A phone left plugged in and untouched drops into Doze (mWakefulness=Dozing) mid-run.
+# While dozing, injected keys are swallowed and uiautomator/dumpsys return an empty
+# hierarchy, so every assertion reads '' / False and tests fail for reasons that have
+# nothing to do with the app (observed on the PHK110: a fully black screencap with the
+# search overlay "missing" and the address field empty). The runner therefore forces
+# the device awake for the duration of a run.
+
+KEY_WAKEUP = 224
+
+
+def wakefulness(serial: str) -> str:
+    """The device's wake state: ``Awake``, ``Dozing``, ``Asleep`` or ``""`` if unknown."""
+    out = _adb(serial, ["shell", "dumpsys", "power"], timeout=30)
+    m = re.search(r"mWakefulness=(\w+)", out)
+    return m.group(1) if m else ""
+
+
+def ensure_awake(serial: str) -> bool:
+    """Wake the device if it is dozing/asleep. True if a wake-up was needed."""
+    if wakefulness(serial) in ("Awake", ""):
+        return False
+    _adb(serial, ["shell", "input", "keyevent", str(KEY_WAKEUP)])
+    _adb(serial, ["shell", "wm", "dismiss-keyguard"], timeout=30)
+    for _ in range(10):
+        time.sleep(0.3)
+        if wakefulness(serial) == "Awake":
+            return True
+    return False
+
+
+def keep_awake(serial: str, enabled: bool) -> bool:
+    """Hold the device awake for a run (``svc power stayon`` + no Doze).
+
+    Returns the setting's previous state so the caller can restore it; passing
+    ``enabled=False`` restores "don't stay on" and re-enables Doze.
+    """
+    previous = "1" == _adb(
+        serial, ["shell", "settings", "get", "global", "stay_on_while_plugged_in"], timeout=30
+    ).strip()
+    if enabled:
+        _adb(serial, ["shell", "svc", "power", "stayon", "true"], timeout=30)
+        _adb(serial, ["shell", "dumpsys", "deviceidle", "disable"], timeout=30)
+    else:
+        _adb(serial, ["shell", "svc", "power", "stayon", "false"], timeout=30)
+        _adb(serial, ["shell", "dumpsys", "deviceidle", "enable"], timeout=30)
+    return previous
 
 
 def key_longpress(serial: str, keycode: int, wait: float = 0.8) -> None:
@@ -603,6 +891,45 @@ def close_tabs(serial: str, count: int, wait: float = 0.9) -> None:
     for _ in range(count):
         key_combination(serial, KEY_CTRL_LEFT, KEY_CTRL_W, wait=wait)
 
+
+def tab_count(serial: str) -> int | None:
+    """The number of open tabs, read from the Compose tab button's description.
+
+    The tab button reads ``Tabs, 3 open tabs. Double-tap to switch tabs.`` — a
+    cheap way to learn the session size without opening the switcher.
+    """
+    for n in nodes(serial):
+        m = re.match(r"Tabs, (\d+) open tab", n.desc or "")
+        if m:
+            return int(m.group(1))
+    return None
+
+
+def close_all_tabs(serial: str, wait: float = 1.5) -> bool:
+    """Close every open tab from the Compose tab switcher, leaving a single home tab.
+
+    The device's session persists across runs and belongs to whoever used the app
+    last, so a leftover page can redirect (or open a popunder) and steal the current
+    tab *while a test is navigating* — the label test then reads another site's
+    domain. Starting from one home tab is what makes navigation deterministic.
+    Returns False if the switcher or its Close All button could not be found.
+    """
+    if tab_count(serial) == 1:
+        return True
+    button = next((n for n in nodes(serial) if n.desc.startswith("Tabs, ")), None)
+    if not button or not button.bounds:
+        return False
+    tap(serial, (button.bounds[0] + button.bounds[2]) // 2,
+        (button.bounds[1] + button.bounds[3]) // 2, wait)
+    close_all = next((n for n in nodes(serial) if n.text.strip() == "Close All"), None)
+    if not close_all or not close_all.bounds:
+        # Leave the switcher the way we found it.
+        key(serial, KEY_BACK, wait)
+        return False
+    tap(serial, (close_all.bounds[0] + close_all.bounds[2]) // 2,
+        (close_all.bounds[1] + close_all.bounds[3]) // 2, wait)
+    return True
+
 # --- Raw input-device injection --------------------------------------------
 # For driving input that `input keyevent` cannot: a gamepad's virtual D-pad (an
 # ABS_HAT axis) or analog sticks. `getevent -pl` lists the input nodes and their
@@ -674,6 +1001,11 @@ def open_tab_switcher(serial: str, wait: float = 1.0) -> bool:
     """Open the tab list by tapping the toolbar tabs button. Returns False if absent."""
     n = find_node(serial, ":id/tabs_button")
     if not n or not n.bounds:
+        for nd in nodes(serial):
+            if nd.desc and nd.desc.startswith("Tabs, ") and nd.bounds:
+                n = nd
+                break
+    if not n or not n.bounds:
         return False
     x1, y1, x2, y2 = n.bounds
     tap(serial, (x1 + x2) // 2, (y1 + y2) // 2, wait)
@@ -681,12 +1013,22 @@ def open_tab_switcher(serial: str, wait: float = 1.0) -> bool:
 
 
 def tab_entries(serial: str) -> list[tuple[str, tuple[int, int]]]:
-    """(title, center) for each tab row in the open tab switcher (`textTab` views)."""
+    """(title, center) for each tab row in the open tab switcher."""
     result: list[tuple[str, tuple[int, int]]] = []
-    for nd in nodes(serial):
+    found = nodes(serial)
+    for nd in found:
         if nd.resource_id.endswith("textTab") and nd.bounds:
             x1, y1, x2, y2 = nd.bounds
             result.append((nd.text, ((x1 + x2) // 2, (y1 + y2) // 2)))
+    if result:
+        return result
+    for nd in found:
+        if nd.desc == "New Tab" and nd.bounds:
+            x1, y1, x2, y2 = nd.bounds
+            result.append(("New Tab", ((x1 + x2) // 2, (y1 + y2) // 2)))
+        elif nd.desc and nd.desc.startswith("Tab: ") and nd.bounds:
+            x1, y1, x2, y2 = nd.bounds
+            result.append((nd.desc, ((x1 + x2) // 2, (y1 + y2) // 2)))
     return result
 
 
@@ -697,9 +1039,91 @@ def type_text(serial: str, text: str, wait: float = 0.5) -> None:
     time.sleep(wait)
 
 
-def dump_ui(serial: str) -> str:
-    _adb(serial, ["shell", "uiautomator", "dump", "/sdcard/w.xml"], timeout=30)
-    return _adb(serial, ["shell", "cat", "/sdcard/w.xml"])
+#: Per-attempt budget for ``uiautomator dump``. Generous on purpose: wireless adb plus a
+#: large Compose hierarchy can take 15-40 s, and a timed-out dump is worse than a slow one.
+DUMP_TIMEOUT = 60
+
+#: Wait between dump attempts, by attempt index.
+#:
+#: A dump fails for reasons that clear on their own: ``null root node`` while a window
+#: animates, and — on memory-tight MIUI builds — a SIGKILL of the ``app_process`` dump
+#: (``rc=137``). Both are transient, so retrying 0.4 s apart just re-hits the same
+#: pressure; the waits widen instead.
+#:
+#: The kill rate is the reason for the length of this ladder. Measured on the Redmi test
+#: phone it drifts from "one attempt in four" up to roughly one in two — and it is a
+#: property of the device, not of what is on screen (the launcher in front and a Compose
+#: screen in front both kill about half). At one-in-two, 5 attempts still leave ~3% of
+#: dumps empty, and a single test takes half a dozen dumps, so the suite goes red for
+#: reasons that have nothing to do with the app. 8 attempts put that under ~0.4%.
+_DUMP_BACKOFF = (0.5, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0)
+
+
+def _clear_stale_ui_automation(serial: str) -> None:
+    """Kill an orphaned ``uiautomator dump`` that still owns the UiAutomation slot.
+
+    Only one UiAutomation service can be registered at a time. A dump whose host
+    process went away (a timed-out test, a closed terminal, a killed agent) keeps the
+    registration, so every later dump exits with ``UiAutomationService ... already
+    registered!``. ``adb`` still reports success, the ``rm`` above removed the file,
+    and the caller silently gets an EMPTY hierarchy — which to a test looks exactly
+    like "the feature is not there". Clearing the leftovers first is cheap (~70 ms).
+    """
+    try:
+        # SIGKILL, not the default SIGTERM, and matched on the bare class prefix: a dump
+        # that is wedged mid-walk ignores TERM, and the registration is only released
+        # when the holder actually dies. The observed symptom of a survivor is every
+        # later attempt dying instantly with "UiAutomationService ... already
+        # registered!", which no amount of backoff clears.
+        _adb(serial, ["shell", "pkill", "-9", "-f", "com.android.commands.uiautomator"],
+             timeout=15)
+    except Exception:  # noqa: BLE001 - best effort, the dump retry still applies
+        pass
+
+
+def dump_ui(serial: str, attempts: int = 8) -> str:
+    """Dump the UI hierarchy, never returning a dump left over from an earlier call.
+
+    ``uiautomator dump`` only writes its file on success: when it fails (no idle root
+    node right after a launch, a busy WebView, a transient adb hiccup) it leaves the
+    previous ``/sdcard/w.xml`` in place, so a plain ``cat`` silently returns a STALE
+    hierarchy — the state from a second (or a test run) ago. That is the failure mode
+    behind tests that pass alone and fail in a suite: the assertion ran against the
+    previous state. Remove the file first so a failed dump is visible, and retry it.
+
+    A kill mid-dump (MIUI memory pressure) leaves the UiAutomation slot registered, so
+    each retry clears leftovers first and waits ``_DUMP_BACKOFF`` — fast retries just
+    re-hit the pressure that caused the failure.
+    """
+    _clear_stale_ui_automation(serial)
+    remote = "/sdcard/w.xml"
+    xml = ""
+    for attempt in range(attempts):
+        if attempt:
+            # A dump that failed can leave its own registration behind; clear it or
+            # every retry dies with "already registered" and returns an empty tree.
+            _clear_stale_ui_automation(serial)
+        _adb(serial, ["shell", "rm", "-f", remote])
+        try:
+            # Accessibility dumps are slow on some devices — a big Compose screen over
+            # wireless adb takes 15-40 s, which the old 30 s cut-off turned into a hard
+            # TimeoutExpired for a dump that was about to succeed. Retry instead.
+            _adb(serial, ["shell", "uiautomator", "dump", remote], timeout=DUMP_TIMEOUT)
+        except Exception:
+            if attempt + 1 < attempts:
+                time.sleep(_DUMP_BACKOFF[min(attempt, len(_DUMP_BACKOFF) - 1)])
+            continue
+        xml = _adb(serial, ["shell", "cat", remote])
+        if xml.lstrip().startswith("<?xml"):
+            return xml
+        if attempt + 1 < attempts:
+            time.sleep(_DUMP_BACKOFF[min(attempt, len(_DUMP_BACKOFF) - 1)])
+    # Never let a failed dump masquerade as "this screen has no nodes": every
+    # caller would then assert against an empty hierarchy and report a feature as
+    # missing. Say it out loud instead.
+    print(f"WARNING: uiautomator dump failed on {serial} after {attempts} attempts "
+          f"(returning {len(xml)} bytes)", file=sys.stderr)
+    return xml
 
 
 @dataclass
@@ -722,27 +1146,46 @@ def _parse_bounds(value: str) -> tuple[int, int, int, int] | None:
     return tuple(int(g) for g in m.groups())  # type: ignore[return-value]
 
 
-def nodes(serial: str) -> list[Node]:
-    xml = dump_ui(serial)
-    result: list[Node] = []
+def _node_from(el) -> Node:
+    return Node(
+        resource_id=el.get("resource-id", ""),
+        cls=el.get("class", ""),
+        text=el.get("text", ""),
+        desc=el.get("content-desc", ""),
+        focused=el.get("focused", "false") == "true",
+        bounds=_parse_bounds(el.get("bounds", "")),
+        checked=el.get("checked", "false") == "true",
+        selected=el.get("selected", "false") == "true",
+        clickable=el.get("clickable", "false") == "true",
+    )
+
+
+def nodes(serial: str, skip_subtrees: tuple[str, ...] = (), attempts: int = 8) -> list[Node]:
+    """Every accessibility node on screen, parents before children.
+
+    "skip_subtrees" drops whole subtrees by class name. Passing
+    ("android.webkit.WebView",) ignores web page content, which matters because the
+    browser keeps the home page's WebView in the hierarchy *underneath* the Compose
+    home: its greeting and tile nodes are laid out at real coordinates and would
+    otherwise pass for on-screen content.
+    """
+    xml = dump_ui(serial, attempts)
     try:
         root = ET.fromstring(xml)
     except ET.ParseError:
-        return result
-    for el in root.iter("node"):
-        result.append(
-            Node(
-                resource_id=el.get("resource-id", ""),
-                cls=el.get("class", ""),
-                text=el.get("text", ""),
-                desc=el.get("content-desc", ""),
-                focused=el.get("focused", "false") == "true",
-                bounds=_parse_bounds(el.get("bounds", "")),
-                checked=el.get("checked", "false") == "true",
-                selected=el.get("selected", "false") == "true",
-                clickable=el.get("clickable", "false") == "true",
-            )
-        )
+        return []
+
+    def build(el, out: list[Node]) -> None:
+        node = _node_from(el)
+        out.append(node)
+        if node.cls in skip_subtrees:
+            return
+        for child in el:
+            build(child, out)
+
+    result: list[Node] = []
+    for child in root.findall("node"):
+        build(child, result)
     return result
 
 
@@ -753,25 +1196,81 @@ def find_node(serial: str, id_suffix: str) -> Node | None:
     return None
 
 
-#: Resource ids of the app's address/search fields.
+#: The Compose address bar replaced the native SearchView, so ``:id/search`` no longer
+#: exists. The bar has two states, and each exposes the field differently:
 #:
-#: There is only one: the toolbar pill's field. The full-screen search overlay
-#: (search_overlay.xml) has no field of its own — the toolbar field stays the single
-#: search field and the host pushes its text into the overlay — so the overlay being
-#: up makes no difference to field_text() / field_focused().
-FIELD_IDS = (":id/search",)
+#: * resting — one Compose node whose accessible description carries the label::
+#:
+#:     content-desc="Address: example.com. Secure connection. Double-tap to edit URL, ..."
+#:     content-desc="Search or enter address. Double-tap to search."
+#:
+#: * editing — the full-screen search overlay (``search_compose_view``) holds the only
+#:   real text field: a plain ``android.widget.EditText`` with no resource id.
+#:
+#: ``field_node()`` hides that difference from callers: it returns the overlay's field
+#: while editing, and a synthesized node carrying the pill's label while resting.
+PILL_DESC_PREFIXES = ("Address: ", "Search or enter address")
+SEARCH_OVERLAY_ID = ":id/search_compose_view"
+
+#: Label the resting pill shows when no page is loaded.
+RESTING_HOME_LABEL = "Search or enter address"
 
 
-def field_node(serial: str) -> Node | None:
-    """The address/search field.
+def pill_label(desc: str) -> str:
+    """The label from a Compose pill's content-desc.
 
-    Kept as a lookup over FIELD_IDS (and preferring a focused match) so a second
-    field can be added here without touching any caller.
+    ``"Address: example.com. Secure connection. Double-tap to edit URL, ..."`` yields
+    ``"example.com"`` — the domain the bar visibly shows for a page.
     """
-    found = [n for n in nodes(serial) if any(n.resource_id.endswith(i) for i in FIELD_IDS)]
-    if not found:
-        return None
-    return next((n for n in found if n.focused), found[0])
+    if desc.startswith("Address: "):
+        return desc[len("Address: "):].split(". ")[0].strip()
+    return RESTING_HOME_LABEL
+
+
+def field_node(serial: str, attempts: int = 8) -> Node | None:
+    """The address/search field, as the bar currently exposes it.
+
+    While the overlay is up its text field *is* the field (that is where typing goes);
+    otherwise the resting pill is, with its label parsed out of the content-desc.
+    Callers never need to know which state they are in — but note that
+    ``field_focused()`` therefore means "the overlay has the caret", because the
+    resting pill is not an editable control.
+
+    The tree can hold several ``EditText`` nodes at once: the Compose overlay's field,
+    the legacy (hidden) SearchView's ``:id/search``, and a zero-height one inside the
+    web view. Only one of them is the surface the user types into, so the focused node
+    always wins; failing that, a node that actually holds text; failing that, the
+    bottom-most one (the overlay field sits at the bottom of the window, the legacy
+    bar at the top).
+    """
+    found = nodes(serial, attempts=attempts)
+    overlay_present = any(n.resource_id.endswith(SEARCH_OVERLAY_ID) for n in found)
+    legacy_search = any(n.resource_id.endswith(":id/search") for n in found)
+    if overlay_present or legacy_search:
+        edits = [n for n in found if n.cls == "android.widget.EditText" and n.bounds]
+        focused_edit = next((n for n in edits if n.focused), None)
+        if focused_edit is not None:
+            return focused_edit
+        with_text = [n for n in edits if n.text]
+        if with_text:
+            return with_text[0]
+        if edits:
+            return max(edits, key=lambda n: n.bounds[1])
+
+    pills = [n for n in found if n.desc.startswith(PILL_DESC_PREFIXES)]
+    if not pills:
+        edits = [n for n in found if n.cls == "android.widget.EditText" and n.bounds]
+        return next((n for n in edits if n.focused), edits[0] if edits else None)
+    pill = next((n for n in pills if n.focused), pills[0])
+    return Node(
+        resource_id=pill.resource_id,
+        cls=pill.cls,
+        text=pill_label(pill.desc),
+        desc=pill.desc,
+        focused=pill.focused,
+        bounds=pill.bounds,
+        clickable=pill.clickable,
+    )
 
 
 #: A line of `dumpsys activity top`'s view tree looks like::
@@ -787,34 +1286,51 @@ def view_visible_in_activity_top(serial: str, id_suffix: str) -> bool:
     currently GONE, so mere presence is not enough — the visibility flag is checked.
     Used as a fallback when uiautomator returns an empty hierarchy.
     """
-    pattern = re.compile(r"\{[0-9a-f]+ V[^}]*app:id/%s(?![\w])" % re.escape(id_suffix.lstrip(":")))
+    return view_state_in_activity_top(serial, id_suffix) == "visible"
+
+
+def view_state_in_activity_top(serial: str, id_suffix: str) -> str:
+    """``"visible"`` / ``"hidden"`` for this view in the top activity, ``""`` if absent.
+
+    One dumpsys call answers both directions: the visibility flag is authoritative, so
+    "the overlay is GONE" needs no uiautomator confirmation.
+    """
+    name = re.escape(id_suffix.lstrip(":"))
     out = _adb(serial, ["shell", "dumpsys", "activity", "top"], timeout=60)
-    return bool(pattern.search(out))
+    m = re.search(r"\{[0-9a-f]+ ([A-Z])[^}]*app:id/%s(?![\w])" % name, out)
+    if not m:
+        return ""
+    return "visible" if m.group(1) == "V" else "hidden"
 
 
-def search_overlay_present(serial: str) -> bool:
+def search_overlay_present(serial: str, deep: bool = True) -> bool:
     """True if the full-screen search overlay is on screen.
 
-    The overlay is a plain view in the activity hierarchy (not a separate window), so
-    uiautomator normally sees it directly: GONE views are omitted from the dump, so the
-    mere presence of the card is the signal.
+    The answer comes from ``dumpsys activity top``, which reports each view's visibility
+    flag: ``search_compose_view`` (the Compose overlay that replaced the native
+    suggestion popup) is clearly GONE or VISIBLE there, so both directions are
+    authoritative and cost one ~0.3 s dumpsys call.
 
-    Some devices/ROMs return an empty hierarchy from ``uiautomator dump`` (0 nodes) no
-    matter which app is in front, which would make this report "not present" forever and
-    silently fail every overlay test. When that happens, fall back to
-    ``dumpsys activity top``, which reports each view's visibility flag.
-
-    The fallback keys on ``search_overlay_root`` rather than the card: Android visibility
-    is per-view and NOT inherited, so the card keeps reporting VISIBLE while its parent
-    root is GONE. Only the root is toggled.
+    ``deep=True`` (the default, for one-off assertions) keeps the old uiautomator second
+    opinion for builds that predate the Compose overlay. Pass ``deep=False`` in polling
+    loops: a failed uiautomator dump retries for minutes on this device, and a loop that
+    probes twice per iteration then burns its whole deadline on dumps instead of acting
+    (that is exactly what happened to ``enter_edit`` after a cold start).
     """
-    if find_node(serial, ":id/search_overlay_card") is not None:
-        return True
-    return view_visible_in_activity_top(serial, "search_overlay_root")
+    seen_any = False
+    for view_id in ("search_compose_view", "search_overlay_root"):
+        state = view_state_in_activity_top(serial, view_id)
+        if state == "visible":
+            return True
+        if state:
+            seen_any = True
+    if seen_any or not deep:
+        return False
+    return find_node(serial, ":id/search_overlay_card") is not None
 
 
-def field_focused(serial: str) -> bool:
-    n = field_node(serial)
+def field_focused(serial: str, attempts: int = 8) -> bool:
+    n = field_node(serial, attempts)
     return bool(n and n.focused)
 
 
@@ -839,8 +1355,25 @@ def field_center(serial: str) -> tuple[int, int] | None:
 
 
 def ime_shown(serial: str) -> bool:
-    out = _adb(serial, ["shell", "dumpsys", "input_method"])
-    m = re.search(r"mInputShown=(\w+)", out)
+    """True when the soft keyboard is on screen.
+
+    ``dumpsys input_method`` is the textbook source, but on the MIUI/Android-14 test
+    phone that service answers with NOTHING (0 bytes, no error) — so a probe built on
+    ``mInputShown`` was permanently False there, which wedged ``enter_edit``: the search
+    overlay was up and receiving keys while the harness insisted the field was closed.
+    The window manager reports the same fact and does answer:
+    ``mInputMethodWindowVisibleHeight`` is the IME height in px (0 when hidden).
+    """
+    out = _adb(serial, ["shell", "dumpsys", "window"], timeout=40)
+    m = re.search(r"mInputMethodWindowVisibleHeight=(\d+)", out)
+    if m:
+        return int(m.group(1)) > 0
+    # Older builds without that line: fall back to the input-method service.
+    try:
+        im = _adb(serial, ["shell", "dumpsys", "input_method"], timeout=20)
+    except Exception:  # noqa: BLE001 - a probe must never raise
+        return False
+    m = re.search(r"mInputShown=(\w+)", im)
     return bool(m and m.group(1) == "true")
 
 

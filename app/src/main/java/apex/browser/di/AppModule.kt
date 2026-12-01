@@ -207,6 +207,15 @@ class AppModule {
 
     @Provides
     fun providesBlobHook(): BlobHook = mezzanine<BlobHook>()
+
+    @Provides
+    fun providesMediaPlayback(): apex.browser.js.MediaPlayback = mezzanine<apex.browser.js.MediaPlayback>()
+
+    @Provides
+    fun providesGmApi(): apex.browser.js.GmApi = mezzanine<apex.browser.js.GmApi>()
+
+    @Provides
+    fun providesDocumentStart(): apex.browser.js.DocumentStart = mezzanine<apex.browser.js.DocumentStart>()
 }
 
 @Qualifier

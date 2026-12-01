@@ -7,6 +7,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import android.os.Build
 import androidx.core.app.NotificationCompat
 
@@ -34,6 +35,7 @@ class IncognitoNotification(
         val channelName = context.getString(R.string.notification_incognito_running_description)
         val channel = NotificationChannel(channelId, channelName, NotificationManager.IMPORTANCE_LOW)
         channel.enableVibration(false)
+        channel.setShowBadge(false)
         notificationManager.createNotificationChannel(channel)
     }
 
@@ -47,19 +49,40 @@ class IncognitoNotification(
         require(number > 0)
         val incognitoIntent = IncognitoActivity.createIntent(context)
 
-        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+        // PendingIntent flags. Named `pendingFlags` (not `flags`) because inside the
+        // `apply` below `flags` must resolve to Intent.flags, not to this local.
+        val pendingFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             PendingIntent.FLAG_IMMUTABLE
         } else {
             PendingIntent.FLAG_UPDATE_CURRENT
         }
 
+        val closeIntent = Intent(context, IncognitoActivity::class.java).apply {
+            action = IncognitoActivity.ACTION_CLOSE_ALL_INCOGNITO
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val closePendingIntent = PendingIntent.getActivity(context, 101, closeIntent, pendingFlags)
+        val closeAction = NotificationCompat.Action.Builder(
+            R.drawable.ic_close_rounded,
+            context.getString(R.string.close_all_tabs),
+            closePendingIntent
+        ).build()
+
         val incognitoNotification = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_incognito)
+            // Midnight lavender rather than the old iOS indigo, so the incognito
+            // notification matches the launcher plate and the Midnight theme.
+            .setColor(0xFF9B8CFF.toInt())
             .setContentTitle(context.resources.getQuantityString(R.plurals.notification_incognito_running_title, number, number))
-            .setContentIntent(PendingIntent.getActivity(context, 0, incognitoIntent, flags))
+            .setContentIntent(PendingIntent.getActivity(context, 0, incognitoIntent, pendingFlags))
             .setContentText(context.getString(R.string.notification_incognito_running_message))
+            .addAction(closeAction)
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
             .setAutoCancel(false)
             .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setShowWhen(false)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
             .build()
 
         notificationManager.notify(incognitoNotificationId, incognitoNotification)

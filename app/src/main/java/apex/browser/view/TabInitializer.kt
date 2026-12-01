@@ -77,7 +77,7 @@ class HomePageInitializer @Inject constructor(
     }
 
     override fun url(): String {
-        return Uris.FulgurisHome
+        return Uris.ApexHome
     }
 }
 
@@ -101,7 +101,7 @@ class IncognitoPageInitializer @Inject constructor(
     }
 
     override fun url(): String {
-        return Uris.FulgurisIncognito
+        return Uris.ApexIncognito
     }
 
 }
@@ -116,7 +116,7 @@ class StartPageInitializer @Inject constructor(
     @MainScheduler foregroundScheduler: Scheduler
 ) : HtmlPageFactoryInitializer(homePageFactory, diskScheduler, foregroundScheduler) {
     override fun url(): String {
-        return Uris.FulgurisStart
+        return Uris.ApexStart
     }
 }
 
@@ -130,7 +130,7 @@ class StartIncognitoPageInitializer @Inject constructor(
     @MainScheduler foregroundScheduler: Scheduler
 ) : HtmlPageFactoryInitializer(incognitoPageFactory, diskScheduler, foregroundScheduler) {
     override fun url(): String {
-        return Uris.FulgurisIncognito
+        return Uris.ApexIncognito
     }
 }
 
@@ -146,7 +146,7 @@ class BookmarkPageInitializer @Inject constructor(
     @MainScheduler foregroundScheduler: Scheduler
 ) : HtmlPageFactoryInitializer(bookmarkPageFactory, diskScheduler, foregroundScheduler) {
     override fun url(): String {
-        return Uris.FulgurisBookmarks
+        return Uris.ApexBookmarks
     }
 }
 
@@ -160,7 +160,7 @@ class DownloadPageInitializer @Inject constructor(
     @MainScheduler foregroundScheduler: Scheduler
 ) : HtmlPageFactoryInitializer(downloadPageFactory, diskScheduler, foregroundScheduler) {
     override fun url(): String {
-        return Uris.FulgurisDownloads
+        return Uris.ApexDownloads
     }
 }
 
@@ -174,7 +174,7 @@ class HistoryPageInitializer @Inject constructor(
     @MainScheduler foregroundScheduler: Scheduler
 ) : HtmlPageFactoryInitializer(historyPageFactory, diskScheduler, foregroundScheduler) {
     override fun url(): String {
-        return Uris.FulgurisHistory
+        return Uris.ApexHistory
     }
 }
 
@@ -286,7 +286,7 @@ class NoOpInitializer @Inject constructor() :
     override fun initialize(webView: WebView, headers: Map<String, String>) = Unit
 
     override fun url(): String {
-        return Uris.FulgurisNoop
+        return Uris.ApexNoop
     }
 }
 

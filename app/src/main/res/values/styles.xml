@@ -61,20 +61,37 @@ colorControlNormal:
     Define our splash screen
     -->
     <style name="Theme.App.SplashScreen" parent="Theme.SplashScreen">
-        <item name="windowSplashScreenBackground">@color/ic_launcher_background</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
-        <item name="windowSplashScreenAnimationDuration">0</item>
+        <item name="windowSplashScreenBackground">@color/splash_screen_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_icon</item>
+        <item name="windowSplashScreenIconBackgroundColor">@android:color/transparent</item>
         <item name="postSplashScreenTheme">@style/Theme.App.DayNight</item>
     </style>
 
 
     <!-- Light theme -->
     <style name="Theme.App.Light.Base" parent="Theme.Material3.Light.NoActionBar">
+        <!-- Settings redesign palette (light). Kept on the Base style so qualifier
+             variants that redeclare the concrete themes (values-v27, values-night)
+             can never drop these attributes again. -->
+        <item name="settingsBackground">@color/settings_background_light</item>
+        <item name="settingsCard">@color/settings_card_light</item>
+        <item name="settingsStroke">@color/settings_stroke_light</item>
+        <item name="settingsTitleColor">@color/settings_title_light</item>
+        <item name="settingsSummaryColor">@color/settings_summary_light</item>
+        <item name="settingsTile">@color/settings_tile_light</item>
+        <item name="settingsTileIcon">@color/settings_tile_icon_light</item>
+        <!-- System bar icon appearance follows the theme instead of being set by hand on
+             each screen: dark icons on the light themes, light icons on the dark ones.
+             Declared on the Base style for the same reason as the palette above — every
+             qualifier variant inherits it, so a new screen can no longer start out with
+             unreadable bar icons (minSdk 30, both attributes always apply). -->
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
         <!--        Use this for larger preferences titles and summaries-->
         <!--        <item name="android:textAppearanceListItem">@style/TextAppearance.Material3.TitleLarge</item>-->
         <!--        <item name="android:textAppearanceListItemSecondary">@style/TextAppearance.Material3.BodyLarge</item>-->
         <!--        Needed for preference dialogs such as in TermsActivity -->
-        <item name="preferenceTheme">@style/PreferenceThemeOverlay.Slions</item>
+        <item name="preferenceTheme">@style/PreferenceThemeOverlay.Settings</item>
         <!-- Theme colors
         See: https://material.io/develop/android/theming/color
         -->
@@ -278,11 +295,26 @@ colorControlNormal:
 
     <!-- White theme -->
     <style name="Theme.App.White.Base" parent="Theme.Material3.Light.NoActionBar">
+        <!-- Settings redesign palette (neutral set; White is the neutral variant) -->
+        <item name="settingsBackground">@color/settings_background_white</item>
+        <item name="settingsCard">@color/settings_card_white</item>
+        <item name="settingsStroke">@color/settings_stroke_white</item>
+        <item name="settingsTitleColor">@color/settings_title_white</item>
+        <item name="settingsSummaryColor">@color/settings_summary_white</item>
+        <item name="settingsTile">@color/settings_tile_white</item>
+        <item name="settingsTileIcon">@color/settings_tile_icon_white</item>
+        <!-- System bar icon appearance follows the theme instead of being set by hand on
+             each screen: dark icons on the light themes, light icons on the dark ones.
+             Declared on the Base style for the same reason as the palette above — every
+             qualifier variant inherits it, so a new screen can no longer start out with
+             unreadable bar icons (minSdk 30, both attributes always apply). -->
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
         <!--        Use this for larger preferences titles and summaries-->
         <!--        <item name="android:textAppearanceListItem">@style/TextAppearance.Material3.TitleLarge</item>-->
         <!--        <item name="android:textAppearanceListItemSecondary">@style/TextAppearance.Material3.BodyLarge</item>-->
         <!--        Needed for preference dialogs such as in TermsActivity -->
-        <item name="preferenceTheme">@style/PreferenceThemeOverlay.Slions</item>
+        <item name="preferenceTheme">@style/PreferenceThemeOverlay.Settings</item>
         <!-- Theme colors
         See: https://material.io/develop/android/theming/color
         -->
@@ -460,11 +492,26 @@ colorControlNormal:
 
     <!-- Dark theme -->
     <style name="Theme.App.Dark.Base" parent="Theme.Material3.Dark.NoActionBar">
+        <!-- Settings redesign palette (dark) -->
+        <item name="settingsBackground">@color/settings_background_dark</item>
+        <item name="settingsCard">@color/settings_card_dark</item>
+        <item name="settingsStroke">@color/settings_stroke_dark</item>
+        <item name="settingsTitleColor">@color/settings_title_dark</item>
+        <item name="settingsSummaryColor">@color/settings_summary_dark</item>
+        <item name="settingsTile">@color/settings_tile_dark</item>
+        <item name="settingsTileIcon">@color/settings_tile_icon_dark</item>
+        <!-- System bar icon appearance follows the theme instead of being set by hand on
+             each screen: dark icons on the light themes, light icons on the dark ones.
+             Declared on the Base style for the same reason as the palette above — every
+             qualifier variant inherits it, so a new screen can no longer start out with
+             unreadable bar icons (minSdk 30, both attributes always apply). -->
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
         <!--        Use this for larger preferences titles and summaries-->
         <!--        <item name="android:textAppearanceListItem">@style/TextAppearance.Material3.TitleLarge</item>-->
         <!--        <item name="android:textAppearanceListItemSecondary">@style/TextAppearance.Material3.BodyLarge</item>-->
         <!--        Needed for preference dialogs such as in TermsActivity -->
-        <item name="preferenceTheme">@style/PreferenceThemeOverlay.Slions</item>
+        <item name="preferenceTheme">@style/PreferenceThemeOverlay.Settings</item>
         <!-- Theme colors
         See: https://material.io/develop/android/theming/color
         -->
@@ -665,11 +712,26 @@ colorControlNormal:
 
 
     <style name="Theme.App.Black.Base" parent="Theme.Material3.Dark">
+        <!-- Settings redesign palette (black variant: pure black background) -->
+        <item name="settingsBackground">@android:color/black</item>
+        <item name="settingsCard">@color/settings_card_dark</item>
+        <item name="settingsStroke">@color/settings_stroke_dark</item>
+        <item name="settingsTitleColor">@color/settings_title_dark</item>
+        <item name="settingsSummaryColor">@color/settings_summary_dark</item>
+        <item name="settingsTile">@color/settings_tile_dark</item>
+        <item name="settingsTileIcon">@color/settings_tile_icon_dark</item>
+        <!-- System bar icon appearance follows the theme instead of being set by hand on
+             each screen: dark icons on the light themes, light icons on the dark ones.
+             Declared on the Base style for the same reason as the palette above — every
+             qualifier variant inherits it, so a new screen can no longer start out with
+             unreadable bar icons (minSdk 30, both attributes always apply). -->
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
 <!--        Use this for larger preferences titles and summaries-->
 <!--        <item name="android:textAppearanceListItem">@style/TextAppearance.Material3.TitleLarge</item>-->
 <!--        <item name="android:textAppearanceListItemSecondary">@style/TextAppearance.Material3.BodyLarge</item>-->
 <!--        Needed for preference dialogs such as in TermsActivity -->
-        <item name="preferenceTheme">@style/PreferenceThemeOverlay.Slions</item>
+        <item name="preferenceTheme">@style/PreferenceThemeOverlay.Settings</item>
         <!-- Theme colors
         See: https://material.io/develop/android/theming/color
         -->
@@ -864,17 +926,15 @@ colorControlNormal:
 <!--        <item name="android:windowFullscreen">true</item>-->
     </style>
 
-    <style name="Theme.App.Light" parent="Theme.App.Light.Base">
-    </style>
+    <!-- Palette now lives on the .Base themes above; these concrete shells keep
+         their parent so values-v27 / values-night overrides stay compatible. -->
+    <style name="Theme.App.Light" parent="Theme.App.Light.Base" />
 
-    <style name="Theme.App.White" parent="Theme.App.White.Base">
-    </style>
+    <style name="Theme.App.White" parent="Theme.App.White.Base" />
 
-    <style name="Theme.App.Dark" parent="Theme.App.Dark.Base">
-    </style>
+    <style name="Theme.App.Dark" parent="Theme.App.Dark.Base" />
 
-    <style name="Theme.App.Black" parent="Theme.App.Black.Base">
-    </style>
+    <style name="Theme.App.Black" parent="Theme.App.Black.Base" />
 
     <!-- Day theme to be used when following system default dark theme -->
     <style name="Theme.App.DayNight" parent="Theme.App.Light" />
@@ -896,26 +956,38 @@ colorControlNormal:
     <style name="BrowserTextMenuItem" parent="@style/Widget.AppCompat.ActionButton">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:minHeight">48dp</item>
+        <!-- 48dp is the Material minimum touch target; this row used to be 46dp. -->
+        <item name="android:minHeight">@dimen/material_grid_touch_medium</item>
 
-        <item name="android:paddingEnd">30dp</item>
-        <item name="android:paddingStart">30dp</item>
-        <item name="android:textSize">16sp</item>
-        <item name="android:fontFamily">sans-serif</item>
+        <!-- Menu redesign: matches the settings palette (Plus Jakarta Sans titles,
+             mint-tinted icons). Colors follow the app theme via the settings* attrs. -->
+        <item name="android:paddingStart">@dimen/settings_space_m</item>
+        <item name="android:paddingLeft">@dimen/settings_space_m</item>
+        <item name="android:paddingEnd">@dimen/settings_space_l</item>
+        <item name="android:paddingRight">@dimen/settings_space_l</item>
+        <item name="android:textSize">@dimen/settings_text_body</item>
+        <item name="android:fontFamily">@font/plus_jakarta_sans</item>
+        <item name="fontFamily">@font/plus_jakarta_sans</item>
         <item name="android:textStyle">normal</item>
+        <item name="android:textColor">?attr/settingsTitleColor</item>
+        <item name="android:drawableTint">?attr/settingsTileIcon</item>
 
         <item name="android:gravity">start|center_vertical</item>
         <item name="android:textAlignment">viewStart</item>
-        <item name="android:drawablePadding">8dp</item>
-        <item name="android:paddingLeft">12dp</item>
+        <item name="android:drawablePadding">@dimen/settings_space_l</item>
 
         <item name="android:background">?attr/selectableItemBackground</item>
+    </style>
 
-        <!--
-        <item name="android:textColor">?attr/colorControlNormal</item>
-        <item name="android:background">?attr/selectableItemBackground</item>
-        <item name="android:color">?attr/colorControlNormal</item>
-        -->
+    <!-- Shortcut buttons in the browser menu header: soft tile behind the glyph,
+         tinted like the settings tiles. Keeps a 48dp touch target (a11y) even
+         though the visible tile is smaller. -->
+    <style name="MenuShortcutButton">
+        <item name="android:background">@drawable/bg_settings_tile</item>
+        <item name="android:layout_margin">3dp</item>
+        <item name="android:minWidth">48dp</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:scaleType">centerInside</item>
     </style>
 
     <style name="AnimationMenuAlt">
@@ -941,6 +1013,17 @@ colorControlNormal:
     <style name="AnimationMenuDesktopBottom">
         <item name="android:windowEnterAnimation">@anim/menu_drop_up_open</item>
         <item name="android:windowExitAnimation">@anim/menu_drop_up_close</item>
+    </style>
+
+    <!--
+        Premium dialog window animation: spring-like scale-up with overshoot on
+        open, quick confident scale-down on close. Applied in
+        MaterialAlertDialogBuilder.launch() so every Material dialog in the app
+        gets it without touching individual call sites.
+    -->
+    <style name="AnimationDialogPremium">
+        <item name="android:windowEnterAnimation">@anim/dialog_enter_premium</item>
+        <item name="android:windowExitAnimation">@anim/dialog_exit_premium</item>
     </style>
 
     <!--

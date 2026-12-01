@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="160dp"
+    android:height="160dp"
+    android:viewportWidth="160"
+    android:viewportHeight="160">
+
+    <!-- Soft ambient glow behind squircle emblem -->
+    <path
+        android:fillColor="#24007AFF"
+        android:pathData="M 80,26
+            C 118,26 132,40 132,80
+            C 132,120 118,134 80,134
+            C 42,134 28,120 28,80
+            C 28,40 42,26 80,26 Z" />
+
+    <!-- Craft iOS-style Squircle Emblem -->
+    <path
+        android:fillColor="#007AFF"
+        android:pathData="M 80,32
+            C 112,32 124,44 124,80
+            C 124,116 112,128 80,128
+            C 48,128 36,116 36,80
+            C 36,44 48,32 80,32 Z" />
+
+    <!-- Crisp Centered Bolt with Subtle Shadow -->
+    <group
+        android:scaleX="0.072"
+        android:scaleY="0.072"
+        android:translateX="45.44"
+        android:translateY="45.44">
+        <!-- Bolt subtle drop shadow -->
+        <path
+            android:fillColor="#33000000"
+            android:pathData="M335,895L375,615L175,615L535,95L615,95L575,415L815,415L415,895L335,895Z" />
+        <!-- Sharp White Signature Bolt -->
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M320,880L360,600L160,600L520,80L600,80L560,400L800,400L400,880L320,880Z" />
+    </group>
+</vector>

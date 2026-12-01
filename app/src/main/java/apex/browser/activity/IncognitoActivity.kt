@@ -39,14 +39,20 @@ class IncognitoActivity : WebBrowserActivity() {
      *
      */
     override fun onNewIntent(intent: Intent) {
+        if (intent.action == ACTION_CLOSE_ALL_INCOGNITO) {
+            closeBrowser()
+            return
+        }
         handleNewIntent(intent)
         super.onNewIntent(intent)
     }
 
-    /**
-     *
-     */
     override fun onCreate(savedInstanceState: Bundle?) {
+        if (intent?.action == ACTION_CLOSE_ALL_INCOGNITO) {
+            super.onCreate(savedInstanceState)
+            closeBrowser()
+            return
+        }
         // Prevent screenshots and screen recordings
         window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
         super.onCreate(savedInstanceState)
@@ -61,6 +67,8 @@ class IncognitoActivity : WebBrowserActivity() {
 
 
     companion object {
+        const val ACTION_CLOSE_ALL_INCOGNITO = "apex.browser.action.CLOSE_ALL_INCOGNITO"
+
         /**
          * Creates the intent with which to launch the activity. Adds the reorder to front flag.
          */

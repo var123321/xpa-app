@@ -52,5 +52,6 @@
     <item name="action_translate" type="id" />
     <item name="action_toggle_cursor" type="id" />
     <item name="onConfigurationChange" type="id" />
+    <item name="tag_stagger_entered" type="id" />
 
 </resources>

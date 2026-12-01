@@ -1,0 +1,26 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>blob bridge probe</title></head>
+<body>
+<h1>blob bridge probe</h1>
+<!-- One text node holding "status: <value>": page_status() reads the first node whose
+     text starts with "status: ", and a split <span> would leave the bare prefix behind. -->
+<p id="s">status: starting</p>
+<p id="o"></p>
+<p>The page itself calls nothing. The iframe below is served from the <em>other</em>
+authority (localhost vs 127.0.0.1), so it is a cross-origin frame, and it calls the
+native <code>_apexBlobDownload</code> bridge on load with no user gesture.</p>
+<iframe id="f" style="width:320px;height:140px;border:1px solid #888"></iframe>
+<script>
+  var s = document.getElementById("s");
+  document.getElementById("o").textContent = "top origin: " + location.origin;
+  window.addEventListener("message", function (e) {
+    s.textContent = "status: " + String(e.data || "no-message");
+  });
+  var host = (location.hostname === "127.0.0.1")
+    ? "http://localhost:" + location.port
+    : "http://127.0.0.1:" + location.port;
+  document.getElementById("f").src = host + "/blob_frame.html";
+</script>
+</body>
+</html>

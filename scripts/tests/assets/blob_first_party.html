@@ -1,0 +1,42 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>first party blob</title></head>
+<body>
+<h1>first party blob</h1>
+<!-- One text node holding "status: <value>": page_status() reads the first node whose
+     text starts with "status: ", and a split <span> would leave the bare prefix behind. -->
+<p id="s">status: starting</p>
+<p>The top document fetches a synthetic attachment response and calls <code>.blob()</code> on
+it. BlobHook.js is injected at the end of the page load, so the call is delayed until it is
+there. This must still raise the early "Download file?" dialog: the page-load token gates the
+dialog, and the top document is the one that holds it.</p>
+<script>
+  var s = document.getElementById("s");
+  function probe() {
+    try {
+      var resp = new Response(new Blob([new Uint8Array(2048)]), {
+        headers: {
+          "content-type": "application/pdf",
+          "content-length": "2048",
+          "content-disposition": "attachment; filename=\"invoice.pdf\""
+        }
+      });
+      resp.blob().then(
+        function () { s.textContent = "status: blob-returned"; },
+        function (e) { s.textContent = "status: blob-failed: " + e; }
+      );
+    } catch (e) {
+      s.textContent = "status: error: " + e;
+    }
+  }
+  window.addEventListener("load", function () {
+    // Announce readiness well before the fetch, so the harness can read the status
+    // while no dialog owns the screen yet.
+    setTimeout(function () {
+      s.textContent = "status: asked";
+      setTimeout(probe, 1500);
+    }, 1200);
+  });
+</script>
+</body>
+</html>

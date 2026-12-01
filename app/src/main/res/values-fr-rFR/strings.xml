@@ -148,9 +148,6 @@
     <string name="download_status_unknown">État inconnu</string>
     <string name="downloads_could_not_remove">Certains téléchargements n\'ont pas pu être supprimés</string>
     <string name="error_cant_open_file">Erreur : Impossible d\'ouvrir le fichier</string>
-    <string name="dialog_title_install_apk">Ouvrir les paramètres système?</string>
-    <string name="dialog_message_install_apk">Pour installer des fichiers APK, vous devez activer \"Autoriser les installations d\'applications\" dans les paramètres système</string>
-    <string name="install_permission_denied">Impossible d\'installer l\'APK sans autorisation</string>
     <string name="action_clear">Effacer</string>
     <string name="action_clean">Nettoyer</string>
     <string name="action_incognito">Furtif</string>

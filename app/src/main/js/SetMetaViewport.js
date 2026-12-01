@@ -44,7 +44,7 @@
         // Remove all existing meta viewport elements
         metaViewports.forEach((aMetaViewport) => {
           //log("remove meta viewport: " + aMetaViewport.outerHTML);
-          if (aMetaViewport.hasAttribute('data-fulguris')) {
+          if (aMetaViewport.hasAttribute('data-apex')) {
             // We already injected our own meta viewport, don't remove it
             metaViewport = aMetaViewport
             log("found our meta viewport");
@@ -66,10 +66,10 @@
         var widthOrg = window.innerWidth;
 
         // Check if that meta viewport is ours
-        if (metaViewport.hasAttribute('data-fulguris')) {
+        if (metaViewport.hasAttribute('data-apex')) {
             // We already did our thing, bail out then
             log("meta viewport already set");
-            widthOrg = metaViewport.getAttribute('data-fulguris');
+            widthOrg = metaViewport.getAttribute('data-apex');
             log("set it again anyway");
             // We notably can't return here for walmart.com otherwise desktop mode ain't working for some reason
             //return;
@@ -82,7 +82,7 @@
         // By saving the original width we avoid growing on every resize
         // The downside of that is that if there is a genuine activity resize user will need to reload the page for desktop mode to update
         // TODO: Could we somehow distinguish genuine resize from resize we did trigger and then actually update our original size
-        metaViewport.setAttribute('data-fulguris', widthOrg);
+        metaViewport.setAttribute('data-apex', widthOrg);
         // Add meta viewport element to our DOM
         // Setting this will trigger a resize event
         head.appendChild(metaViewport);
@@ -112,7 +112,7 @@
      * @param aString String to log
      */
     function log(aString) {
-        console.log("Fulguris: " + aString);
+        console.log("Apex: " + aString);
     }
 
     // Reapply our meta viewport again whenever our page is resized

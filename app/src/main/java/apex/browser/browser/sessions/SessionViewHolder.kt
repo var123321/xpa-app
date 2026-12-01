@@ -24,6 +24,7 @@ package apex.browser.browser.sessions
 
 import apex.browser.R
 import apex.browser.activity.WebBrowserActivity
+import apex.browser.animation.PremiumAnimations
 import apex.browser.browser.SessionsManager
 import apex.browser.browser.WebBrowser
 import apex.browser.dialog.BrowserDialog
@@ -33,6 +34,8 @@ import apex.browser.utils.FileNameInputFilter
 import apex.browser.utils.ItemDragDropSwipeViewHolder
 import android.app.Activity
 import android.app.Dialog
+import android.content.Context
+import android.content.Intent
 import android.text.InputFilter
 import android.view.LayoutInflater
 import android.view.View
@@ -62,11 +65,16 @@ class SessionViewHolder(
     // Using view binding won't give us much
     val textName: TextView = view.findViewById(R.id.text_name)
     val textTabCount: TextView = view.findViewById(R.id.text_tab_count)
+    val buttonShare: ImageView = view.findViewById(R.id.button_share)
     val buttonEdit: ImageView = view.findViewById(R.id.button_edit)
     val buttonDelete: View = view.findViewById(R.id.button_delete)
     val iCardView: MaterialCardView = view.findViewById(R.id.layout_background)
 
     init {
+        // Share this session as a "Focus Space" link. A space is a named set of tabs
+        // encoded into an apex://space/v1/… link, so another Apex user can restore it
+        // in one tap. See apex.browser.browser.sessions.FocusSpaces.
+        buttonShare.setOnClickListener { shareSpace(it.context) }
         // Delete a session
         buttonDelete.setOnClickListener {
             // Just don't delete current session for now
@@ -178,6 +186,7 @@ class SessionViewHolder(
         }
 
         iCardView.setOnLongClickListener(this)
+        PremiumAnimations.attachListItemFeedback(iCardView)
     }
 
 
@@ -193,9 +202,46 @@ class SessionViewHolder(
     }
 
     override fun onLongClick(v: View): Boolean {
-        //uiController.showCloseDialog(adapterPosition)
-        //return true
+        // Deliberately unused: long-press on a session row is already taken by
+        // ItemTouchHelper's drag-to-reorder (SessionsPopupWindow passes
+        // `aLongPressDragEnabled = true`). Sharing is the row's share button instead.
         return false
+    }
+
+    /**
+     * Encode this session as a Focus Space link and hand it to the system share sheet.
+     *
+     * The link carries only URLs and titles — never cookies, form data or WebView
+     * state — so sharing a session cannot leak a logged-in page's contents.
+     */
+    private fun shareSpace(context: Context) {
+        val activity = iWebBrowser as? WebBrowserActivity ?: return
+        val sessionName = textName.tag as? String ?: return
+        val space = activity.buildFocusSpace(sessionName)
+        if (space == null || space.tabs.isEmpty()) {
+            context.toast(R.string.focus_space_empty)
+            return
+        }
+        val link = FocusSpaces.encode(space)
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(
+                Intent.EXTRA_SUBJECT,
+                context.getString(R.string.focus_space_share_subject, space.name)
+            )
+            putExtra(
+                Intent.EXTRA_TEXT,
+                context.getString(
+                    R.string.focus_space_share_body,
+                    space.name,
+                    space.tabs.size,
+                    link
+                )
+            )
+        }
+        context.startActivity(
+            Intent.createChooser(send, context.getString(R.string.action_share_space))
+        )
     }
 
     // From ItemTouchHelperViewHolder
@@ -224,9 +270,11 @@ class SessionViewHolder(
                     if (editMode) {
                         buttonEdit.visibility = View.VISIBLE
                         buttonDelete.visibility = View.VISIBLE
+                        buttonShare.visibility = View.GONE
                     } else {
                         buttonEdit.visibility = View.GONE
                         buttonDelete.visibility = View.GONE
+                        buttonShare.visibility = View.VISIBLE
                     }
 
                 }

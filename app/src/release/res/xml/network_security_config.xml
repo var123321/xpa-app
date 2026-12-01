@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Release network security configuration.
+
+    Differences from app/src/main/res/xml/network_security_config.xml (debug):
+
+    * Only SYSTEM certificate authorities are trusted. A user-installed CA
+      (mitmproxy, Charles, a corporate proxy, a "free VPN" app that installs a
+      root) therefore cannot transparently intercept the browser's own traffic
+      in a released build.
+
+    * Cleartext stays permitted because Apex is a general purpose browser: users
+      must still be able to open plain http:// pages.
+
+    The debug build keeps the main configuration (system + user CAs) so
+    interception proxies keep working while developing.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

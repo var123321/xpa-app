@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Enhanced chip button background with a more responsive ripple.
+     The ripple color uses a slightly more visible warm ink so press feedback
+     is immediately apparent, while the mask ensures the ripple stays circular. -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="@color/hatch_ripple">
+    <item android:id="@android:id/mask">
+        <shape android:shape="oval">
+            <solid android:color="@android:color/white" />
+        </shape>
+    </item>
+    <item>
+        <inset
+            android:drawable="@drawable/hatch_chip_circle"
+            android:inset="@dimen/settings_chip_inset" />
+    </item>
+</ripple>

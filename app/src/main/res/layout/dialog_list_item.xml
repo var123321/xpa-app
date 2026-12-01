@@ -10,8 +10,8 @@
         android:id="@+id/icon"
         android:layout_width="@dimen/material_grid_small_icon"
         android:layout_height="@dimen/material_grid_small_icon"
-        android:layout_marginLeft="@dimen/material_grid_margin"
-        android:layout_marginRight="@dimen/material_grid_margin"
+        android:layout_marginStart="@dimen/material_grid_margin"
+        android:layout_marginEnd="@dimen/material_grid_margin"
         android:contentDescription="@null"
         android:gravity="center_vertical" />
 

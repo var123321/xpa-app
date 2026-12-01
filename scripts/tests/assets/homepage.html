@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>security homepage probe</title>
+<style>
+  body { font: 16px sans-serif; margin: 8px; }
+</style>
+</head>
+<body>
+<h3>security homepage probe</h3>
+<div id="st">status: loading</div>
+<script>
+  // Served at /homepage.html so the old suffix-only "is this our homepage?"
+  // check treats it as the app's own page. No userscript is installed for it,
+  // so the console commands below must be ignored by a fixed build.
+  function setStatus(v) {
+    document.getElementById("st").textContent = "status: " + v;
+  }
+  setStatus("loading");
+  console.debug("apex: apex-theme: Midnight");
+  console.debug("apex: apex-immersive: 1");
+  setStatus("printed");
+</script>
+</body>
+</html>

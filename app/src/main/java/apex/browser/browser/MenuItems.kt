@@ -107,21 +107,12 @@ object MenuItems {
         MenuItemId.NewTab to MenuItem(
             id = MenuItemId.NewTab,
             labelId = R.string.action_new_tab,
-            iconId = R.drawable.ic_action_plus,
+            iconId = R.drawable.ic_add_rounded,
             viewId = R.id.menuItemNewTab,
             canBeInMainMenu = true,
             canBeInTabMenu = true,
             defaultMenu = MenuType.HiddenMenu,
             preferredMenu = MenuType.MainMenu
-        ),
-        MenuItemId.Incognito to MenuItem(
-            id = MenuItemId.Incognito,
-            labelId = R.string.action_incognito,
-            iconId = R.drawable.ic_incognito,
-            viewId = R.id.menuItemIncognito,
-            canBeInMainMenu = true,
-            canBeInTabMenu = true,
-            defaultMenu = MenuType.MainMenu
         ),
         MenuItemId.Options to MenuItem(
             id = MenuItemId.Options,

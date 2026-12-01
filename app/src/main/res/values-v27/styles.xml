@@ -10,11 +10,21 @@
     We are now indeed doing that in code and using a configuration option.
     -->
 
+        <!-- White belongs here too. It is currently an exact re-parent with no
+             overrides, so omitting it changed nothing today — but the day someone
+             adds a real v27 override here, White would silently miss it and no
+             test would catch it (the token test only inspects the *.Base styles). -->
+        <style name="Theme.App.White" parent="Theme.App.White.Base">
+<!--            <item name="android:windowLayoutInDisplayCutoutMode">-->
+<!--                shortEdges &lt;!&#8211; default, shortEdges, or never &lt;&lt;-->
+<!--            </item>-->
+        </style>
+
         <style name="Theme.App.Light" parent="Theme.App.Light.Base">
 <!--            <item name="android:windowLayoutInDisplayCutoutMode">-->
 <!--                shortEdges &lt;!&ndash; default, shortEdges, or never &ndash;&gt;-->
 <!--            </item>-->
-        </style>>
+        </style>
 
         <style name="Theme.App.Dark" parent="Theme.App.Dark.Base">
 <!--            <item name="android:windowLayoutInDisplayCutoutMode">-->

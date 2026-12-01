@@ -39,7 +39,8 @@ import jp.hazuki.yuzubrowser.adblock.filter.unified.io.ElementWriter
 import jp.hazuki.yuzubrowser.adblock.filter.unified.io.FilterWriter
 import jp.hazuki.yuzubrowser.adblock.repository.abp.AbpDao
 import jp.hazuki.yuzubrowser.adblock.repository.abp.AbpEntity
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.BufferedReader
@@ -66,24 +67,21 @@ class AbpListUpdater @Inject constructor(val context: Context) {
 
     val abpDao = AbpDao(context)
 
-    fun updateAll(forceUpdate: Boolean): Boolean {
+    suspend fun updateAll(forceUpdate: Boolean): Boolean = withContext(Dispatchers.IO) {
         var result = false
-        runBlocking {
-
-            var nextUpdateTime = Long.MAX_VALUE
-            val now = System.currentTimeMillis()
-            abpDao.getAll().forEach {
-                if (forceUpdate || (needsUpdate(it) && it.enabled)) {
-                    val localResult = updateInternal(it, forceUpdate)
-                    if (localResult && it.expires > 0) {
-                        val nextTime = it.expires * AN_HOUR + now
-                        if (nextTime < nextUpdateTime) nextUpdateTime = nextTime
-                    }
-                    result = result or localResult
+        var nextUpdateTime = Long.MAX_VALUE
+        val now = System.currentTimeMillis()
+        abpDao.getAll().forEach {
+            if (forceUpdate || (needsUpdate(it) && it.enabled)) {
+                val localResult = updateInternal(it, forceUpdate)
+                if (localResult && it.expires > 0) {
+                    val nextTime = it.expires * AN_HOUR + now
+                    if (nextTime < nextUpdateTime) nextUpdateTime = nextTime
                 }
+                result = result or localResult
             }
         }
-        return result
+        result
     }
 
     fun removeFiles(entity: AbpEntity) {
@@ -97,7 +95,7 @@ class AbpListUpdater @Inject constructor(val context: Context) {
         elementWriter.write(dir.getFilterFile(ABP_PREFIX_ELEMENT, entity), listOf())
     }
 
-    fun updateAbpEntity(entity: AbpEntity, forceUpdate: Boolean) = runBlocking {
+    suspend fun updateAbpEntity(entity: AbpEntity, forceUpdate: Boolean): Boolean = withContext(Dispatchers.IO) {
         updateInternal(entity, forceUpdate)
     }
 

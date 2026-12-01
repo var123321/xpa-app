@@ -7,6 +7,9 @@ import apex.browser.database.downloads.DownloadsRepository
 import apex.browser.html.HtmlPageFactory
 import apex.browser.html.ListPageReader
 import apex.browser.settings.preferences.UserPreferences
+import apex.browser.App
+import apex.browser.utils.ThemeUtils
+import apex.browser.utils.htmlColor
 import android.app.Application
 import dagger.Reusable
 import apex.browser.html.jsoup.andBuild
@@ -36,10 +39,22 @@ class DownloadPageFactory @Inject constructor(
     override fun buildPage(): Single<String> = manager
         .getAllDownloads()
         .map { list ->
-            parse(listPageReader.provideHtml()) andBuild {
+            // Theme the page and fill the empty state. This page previously rendered
+            // with the raw ${...} tokens still in the CSS (i.e. no theming at all).
+            parse(listPageReader.provideHtml()
+                .replace("\${pageTitle}", application.getString(R.string.action_downloads))
+                .replace("\${backgroundColor}", htmlColor(ThemeUtils.getSurfaceColor(App.currentContext())))
+                .replace("\${textColor}", htmlColor(ThemeUtils.getColor(App.currentContext(),R.attr.colorOnSurface)))
+                .replace("\${secondaryTextColor}", htmlColor(ThemeUtils.getColor(App.currentContext(),R.attr.colorSecondary)))
+                .replace("\${dividerColor}", htmlColor(ThemeUtils.getColor(App.currentContext(),R.attr.colorOutline)))
+                .replace("\${emptyTitle}", application.getString(R.string.downloads_empty_title))
+                .replace("\${emptyMessage}", application.getString(R.string.downloads_empty_message))
+            ) andBuild {
                 title { application.getString(R.string.action_downloads) }
                 body {
                     val repeatableElement = id("repeated").removeElement()
+                    // Empty state, re-appended below only when there is nothing to list.
+                    val emptyElement = id("empty").removeElement()
                     id("content") {
                         list.forEach {
                             appendChild(repeatableElement.clone {
@@ -47,6 +62,9 @@ class DownloadPageFactory @Inject constructor(
                                 id("title") { text(createFileTitle(it)) }
                                 id("url") { text(it.url) }
                             })
+                        }
+                        if (list.isEmpty()) {
+                            appendChild(emptyElement)
                         }
                     }
                 }

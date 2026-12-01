@@ -1,5 +1,5 @@
 # Fulguris UI test run — 22120RN86G · portrait-0-sw360
-timestamp: '2026-12-01T11:00:47+00:00'
+timestamp: '2026-12-01T15:21:01+00:00'
 device:
   serial: adb-u8qg5h5lbmfijv89-cx68ZV (2)._adb-tls-connect._tcp
   model: 22120RN86G
@@ -17,31 +17,29 @@ options:
   keep_tabs: false
   orientation: null
   test_filter: null
-  group: toolbar-hide
+  group: smoke
 summary:
-  passed: 7
-  failed: 0
-  total: 7
-  duration_s: 356.8
+  passed: 1
+  failed: 4
+  total: 5
+  duration_s: 1232.7
 tests:
-- name: test_toolbar_hides_after_timeout
+- name: test_smoke_launch
   status: pass
-  duration_s: 48.6
-- name: test_toolbar_not_starved_on_busy_page
-  status: pass
-  duration_s: 53.0
-- name: test_toolbar_not_reset_by_interaction
-  status: pass
-  duration_s: 49.9
-- name: test_toolbar_rearms_on_focus_gain
-  status: pass
-  duration_s: 80.6
-- name: test_toolbar_rehides_after_back_reshow
-  status: pass
-  duration_s: 64.7
-- name: test_cursor_toolbar_rehides_after_back_reshow
-  status: pass
-  duration_s: 0.1
-- name: test_toolbar_disabled_at_zero
-  status: pass
-  duration_s: 50.4
+  duration_s: 5.4
+- name: test_smoke_open_website
+  status: fail
+  duration_s: 81.3
+  message: 'app lost the foreground while loading the site (top: ''com.google.android.googlequicksearchbox'')'
+- name: test_smoke_open_settings
+  status: fail
+  duration_s: 1018.1
+  message: 'settings screen did not render (nodes: [])'
+- name: test_smoke_background_app_switch
+  status: fail
+  duration_s: 62.7
+  message: 'precondition: app in the foreground'
+- name: test_smoke_background_home
+  status: fail
+  duration_s: 62.8
+  message: 'precondition: app in the foreground'

@@ -1,15 +1,49 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Suggestion popup: zine paper card — rounded corners, ink stroke, slight drop -->
+<!-- Suggestion popup: floating zine paper card.
+     The card is inset from the popup window edges (transparent halo left/right/top/bottom)
+     so it reads as a card hovering under the address field, not a sheet glued to it.
+     Rows in two_line_autocomplete.xml add matching horizontal padding so content
+     lines up inside the card.
+
+     The paper radius is deliberately 15dp, one less than the stroke's 16dp: the
+     paper sits 1dp inside the stroke, so shrinking the radius by the same 1dp is
+     what keeps the two corners concentric. Matching them at 16dp would make the
+     paper's corner bulge past the stroke.
+-->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item>
+
+    <!-- Soft drop-shadow hint (only under the card, keeps the ink-stroke crisp) -->
+    <item
+        android:left="12dp"
+        android:right="12dp"
+        android:top="4dp"
+        android:bottom="2dp">
         <shape android:shape="rectangle">
-            <corners android:radius="14dp" />
+            <corners android:radius="@dimen/settings_radius_card" />
+            <solid android:color="@color/suggestion_popup_shadow" />
+        </shape>
+    </item>
+
+    <!-- Ink stroke layer -->
+    <item
+        android:left="12dp"
+        android:right="12dp"
+        android:top="3dp"
+        android:bottom="5dp">
+        <shape android:shape="rectangle">
+            <corners android:radius="@dimen/settings_radius_card" />
             <solid android:color="@color/suggestion_popup_stroke" />
         </shape>
     </item>
-    <item android:top="1dp" android:left="1dp" android:right="1dp" android:bottom="2dp">
+
+    <!-- Paper surface, 1dp inside the stroke (hence the 15dp concentric radius) -->
+    <item
+        android:left="13dp"
+        android:right="13dp"
+        android:top="4dp"
+        android:bottom="6dp">
         <shape android:shape="rectangle">
-            <corners android:radius="13dp" />
+            <corners android:radius="15dp" />
             <solid android:color="@color/suggestion_popup_surface" />
         </shape>
     </item>

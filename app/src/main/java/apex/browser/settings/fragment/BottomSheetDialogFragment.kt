@@ -2,6 +2,7 @@ package apex.browser.settings.fragment
 
 
 import apex.browser.R
+import apex.browser.extensions.applyPremiumSheetPhysics
 import apex.browser.utils.Observers
 import android.app.Dialog
 import android.content.DialogInterface
@@ -92,7 +93,10 @@ class BottomSheetDialogFragment : BottomSheetDialogFragment {
         super.onViewCreated(view, savedInstanceState)
         // We want our bottom sheet to be extended
         // Also make sure it is extended too when opening a new fragment
-        (dialog as? BottomSheetDialog)?.behavior?.state = STATE_EXPANDED
+        (dialog as? BottomSheetDialog)?.behavior?.let {
+            it.state = STATE_EXPANDED
+            it.applyPremiumSheetPhysics()
+        }
     }
 
     /**

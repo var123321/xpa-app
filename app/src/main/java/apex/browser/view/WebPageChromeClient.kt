@@ -8,6 +8,7 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Message
+import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.webkit.ConsoleMessage
@@ -20,15 +21,19 @@ import android.webkit.WebChromeClient
 import android.webkit.WebView
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.graphics.drawable.toBitmap
+import androidx.core.net.toUri
 import androidx.core.text.parseAsHtml
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import dagger.hilt.android.EntryPointAccessors
 import apex.browser.R
 import apex.browser.browser.WebBrowser
 import apex.browser.di.HiltEntryPoint
+import apex.browser.di.configPrefs
 import apex.browser.dialog.BrowserDialog
 import apex.browser.dialog.DialogItem
 import apex.browser.extensions.launch
+import apex.browser.extensions.makeSnackbar
+import apex.browser.extensions.topPrivateDomain
 import apex.browser.extensions.originToDomain
 import apex.browser.favicon.FaviconModel
 import apex.browser.permissions.PermissionsManager
@@ -37,6 +42,9 @@ import apex.browser.settings.preferences.UserPreferences
 import apex.browser.view.webrtc.WebRtcPermissionsModel
 import apex.browser.view.webrtc.WebRtcPermissionsView
 import io.reactivex.Scheduler
+import apex.browser.utils.isSpecialUrl
+import apex.browser.utils.isStartPageUrl
+import apex.browser.utils.isHomeUri
 import timber.log.Timber
 
 /**
@@ -303,12 +311,25 @@ class WebPageChromeClient(
 
 
     override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message): Boolean {
-        Timber.d("onCreateWindow")
-        // TODO: redo that
+        Timber.d("onCreateWindow - isUserGesture: $isUserGesture")
+
+        // Suppress script-initiated popups (ads, redirects); keep genuine user gestures
+        // (long-press menu "open in new tab", target=_blank link taps).
+        if (!isUserGesture) {
+            val host = (webPageTab.url ?: view.url)?.toUri()?.host
+            val domain = host?.topPrivateDomain ?: host ?: view.url ?: "page"
+            activity.runOnUiThread {
+                activity.makeSnackbar(
+                    activity.getString(R.string.message_popup_blocked, domain),
+                    com.google.android.material.snackbar.Snackbar.LENGTH_LONG,
+                    if (activity.configPrefs.toolbarsBottom) Gravity.TOP else Gravity.BOTTOM
+                ).show()
+            }
+            return false
+        }
+
         webBrowser.onCreateWindow(resultMsg)
-        //TODO: surely that can't be right,
         return true
-        //return false
     }
 
     override fun onCloseWindow(window: WebView) {
@@ -398,26 +419,81 @@ class WebPageChromeClient(
             // Collect the console message object in WebPageTab
             webPageTab.addConsoleMessage(consoleMessage)
 
-            // Check if this is a Fulguris meta tag notification from our MutationObserver
+            // Check if this is an Apex meta tag notification from our MutationObserver
             val msg = message()
 
             // Our homepage reports the zine theme the user picked (also on page load) so the
             // floating toolbar pill can tint to subtly match it. Not gated by color mode:
             // this is our own page's theming, not website color adaptation.
-            if (msg.startsWith("fulguris: apex-theme: ")) {
+            // Only the generated homepage file may drive these native channels: a website
+            // can print the same console line (and can even be named homepage.html).
+            if (msg.startsWith("apex: apex-theme: ") && isOurHomepage()) {
                 val level = messageLevel()
                 if (level == ConsoleMessage.MessageLevel.TIP || level == ConsoleMessage.MessageLevel.LOG) {
-                    webBrowser.onHomepageThemeChanged(msg.substringAfter("fulguris: apex-theme: ").trim())
+                    webBrowser.onHomepageThemeChanged(msg.substringAfter("apex: apex-theme: ").trim())
+                }
+            }
+
+            // Our homepage enters an immersive mode (e.g. the full-screen pack editor) and
+            // asks for the native tool bar to stay hidden while it is up. Same console.debug
+            // channel as the apex-theme message above.
+            if (msg.startsWith("apex: apex-immersive: ") && isOurHomepage()) {
+                val level = messageLevel()
+                if (level == ConsoleMessage.MessageLevel.TIP || level == ConsoleMessage.MessageLevel.LOG) {
+                    val active = msg.substringAfter("apex: apex-immersive: ").trim() == "1"
+                    webBrowser.onHomepageImmersive(webPageTab, active)
+                }
+            }
+
+            // Our homepage polls the protection stats: reply with the real counters from
+            // the ad blocker (ads/trackers blocked, estimated data saved) plus the live
+            // tab count, the blocker on/off state and the Secure proxy toggle. Same
+            // console.debug channel as apex-theme above. Only answered on our own zine
+            // homepage so websites can't pull our statistics.
+            if (msg.startsWith("apex: apex-stats-request:") && isOurHomepage()) {
+                val level = messageLevel()
+                if (level == ConsoleMessage.MessageLevel.TIP || level == ConsoleMessage.MessageLevel.LOG) {
+                    pushProtectionStats()
+                }
+            }
+
+            // Homepage requests currently open browser tabs to bundle into a Community Pack
+            if (msg.startsWith("apex: apex-tabs-request") && isOurHomepage()) {
+                val level = messageLevel()
+                if (level == ConsoleMessage.MessageLevel.TIP || level == ConsoleMessage.MessageLevel.LOG) {
+                    pushOpenTabs()
+                }
+            }
+
+            // Homepage requests bookmark folders and bookmarks to bundle into a Community Pack
+            if (msg.startsWith("apex: apex-bookmarks-request") && isOurHomepage()) {
+                val level = messageLevel()
+                if (level == ConsoleMessage.MessageLevel.TIP || level == ConsoleMessage.MessageLevel.LOG) {
+                    pushBookmarks()
+                }
+            }
+
+            // Our homepage reports the Secure proxy toggle: persist it natively so the
+            // choice survives restarts and is reflected in the onboarding/banner state.
+            // Same homepage-only guard as the stats request above.
+            if (msg.startsWith("apex: apex-proxy: ") && isOurHomepage()) {
+                val level = messageLevel()
+                if (level == ConsoleMessage.MessageLevel.TIP || level == ConsoleMessage.MessageLevel.LOG) {
+                    val enabled = msg.substringAfter("apex: apex-proxy: ").trim() == "1"
+                    if (userPreferences.homepageSecureProxy != enabled) {
+                        Timber.i("Secure proxy toggled: $enabled")
+                        userPreferences.homepageSecureProxy = enabled
+                    }
                 }
             }
 
             if (messageLevel() == ConsoleMessage.MessageLevel.TIP
                 && userPreferences.colorModeEnabled
-                && msg.startsWith("fulguris: ")) {
+                && msg.startsWith("apex: ")) {
                 when {
-                    msg.startsWith("fulguris: meta-theme-color: ") -> {
+                    msg.startsWith("apex: meta-theme-color: ") -> {
                         // Extract theme-color value after the prefix
-                        val colorValue = msg.substringAfter("fulguris: meta-theme-color: ").trim()
+                        val colorValue = msg.substringAfter("apex: meta-theme-color: ").trim()
                         try {
                             // Color.parseColor handles hex (#RGB, #RRGGBB, #AARRGGBB), rgb(), rgba(), and named colors
                             val color = Color.parseColor(colorValue)
@@ -432,9 +508,9 @@ class WebPageChromeClient(
                             Timber.w("Could not parse theme color: $colorValue - ${e.message}")
                         }
                     }
-                    msg.startsWith("fulguris: meta-color-scheme: ") -> {
+                    msg.startsWith("apex: meta-color-scheme: ") -> {
                         // Extract color-scheme value after the prefix
-                        val schemeValue = msg.substringAfter("fulguris: meta-color-scheme: ").trim()
+                        val schemeValue = msg.substringAfter("apex: meta-color-scheme: ").trim()
                         Timber.i("New meta color-scheme: $schemeValue")
                         // TODO: Handle color-scheme changes (light, dark, light dark, etc.)
                         // This could be used to automatically switch between light/dark themes
@@ -463,6 +539,86 @@ class WebPageChromeClient(
             }
         }
         return true
+    }
+
+    /**
+     * True only when this tab shows our own zine homepage: the stats reply is
+     * only ever sent there so websites cannot pull our statistics, change the
+     * zine theme, or hide the toolbar by printing the request marker.
+     *
+     * Matches the generated file URL exactly rather than a URL suffix, which
+     * any site can satisfy (e.g. `https://evil.test/homepage.html`).
+     */
+    private fun isOurHomepage(): Boolean {
+        return try {
+            hiltEntryPoint.homePageFactory.isHomePageUrl(webPageTab.url)
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    /**
+     * Push the real protection numbers into the homepage: persistent counters
+     * from [AdblockStats], the live tab count and the blocker on/off state.
+     * ChromeClient callbacks run on the UI thread, so evaluateJavascript is fine.
+     */
+    private fun pushProtectionStats() {
+        try {
+            val tabsOpen = hiltEntryPoint.tabsManager.allTabs.size
+            val json = hiltEntryPoint.adblockStats.toJson(
+                tabsOpen,
+                userPreferences.adBlockEnabled,
+                userPreferences.homepageSecureProxy
+            )
+            webPageTab.webView?.evaluateJavascript("window.apexStats&&window.apexStats($json)", null)
+        } catch (e: Exception) {
+            Timber.w(e, "could not push protection stats to homepage")
+        }
+    }
+
+    private fun pushOpenTabs() {
+        try {
+            val tabs = hiltEntryPoint.tabsManager.allTabs
+                .filter { tab ->
+                    val u = tab.url
+                    !u.isNullOrBlank() && !u.isSpecialUrl() && !u.isStartPageUrl() && !u.isHomeUri()
+                }
+                .map { tab ->
+                    val rawTitle = tab.title?.takeIf { it.isNotBlank() } ?: tab.url.originToDomain() ?: "Web Page"
+                    val title = org.json.JSONObject.quote(rawTitle)
+                    val url = org.json.JSONObject.quote(tab.url ?: "")
+                    """{"title":$title,"url":$url}"""
+                }
+            val json = "[${tabs.joinToString(",")}]"
+            webPageTab.webView?.evaluateJavascript("window.apexReceiveOpenTabs&&window.apexReceiveOpenTabs($json)", null)
+        } catch (e: Exception) {
+            Timber.w(e, "could not push open tabs to homepage")
+        }
+    }
+
+    private fun pushBookmarks() {
+        try {
+            hiltEntryPoint.bookmarkRepository.getAllBookmarksSorted()
+                .subscribeOn(hiltEntryPoint.databaseScheduler())
+                .observeOn(hiltEntryPoint.mainScheduler())
+                .subscribe({ list ->
+                    val items = list
+                        .filter { b -> !b.url.isNullOrBlank() && !b.url.isSpecialUrl() }
+                        .map { b ->
+                            val rawTitle = b.title.takeIf { it.isNotBlank() } ?: b.url.originToDomain() ?: "Bookmark"
+                            val title = org.json.JSONObject.quote(rawTitle)
+                            val url = org.json.JSONObject.quote(b.url)
+                            val folder = org.json.JSONObject.quote(b.folder.title.ifBlank { "All Bookmarks" })
+                            """{"title":$title,"url":$url,"folder":$folder}"""
+                        }
+                    val json = "[${items.joinToString(",")}]"
+                    webPageTab.webView?.evaluateJavascript("window.apexReceiveBookmarks&&window.apexReceiveBookmarks($json)", null)
+                }, { err ->
+                    Timber.w(err, "could not load bookmarks for homepage")
+                })
+        } catch (e: Exception) {
+            Timber.w(e, "could not push bookmarks to homepage")
+        }
     }
 
 }

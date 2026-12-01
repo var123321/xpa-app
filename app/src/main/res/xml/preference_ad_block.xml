@@ -16,7 +16,7 @@
         android:key="@string/pref_key_blocklist_auto_update"
         android:title="@string/blocklist_update_mode"
         android:dependency="@string/pref_key_content_control"
-        app:icon="@drawable/ic_action_refresh"
+        app:icon="@drawable/ic_refresh_rounded"
         app:singleLineTitle="false" />
 
     <Preference

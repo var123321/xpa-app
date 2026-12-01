@@ -111,7 +111,7 @@
         <x.SwitchPreference
             android:defaultValue="true"
             android:key="password"
-            android:summary="@string/recommended"
+            android:summary="@string/pref_summary_password"
             android:title="@string/password"
             app:icon="@drawable/ic_password"
             app:singleLineTitle="false"

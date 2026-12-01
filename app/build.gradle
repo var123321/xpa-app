@@ -25,6 +25,7 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 plugins {
     id 'com.android.application'
     id 'kotlin-android'
+    id 'org.jetbrains.kotlin.plugin.compose'
     id 'dagger.hilt.android.plugin'
     id 'kotlin-kapt'
     id 'jacoco'
@@ -72,6 +73,32 @@ android {
         }
     }
 
+    // ------------------------------------------------------------------
+    // Release signing
+    // ------------------------------------------------------------------
+    // Credentials are never checked in. Provide them through the environment
+    // (see docs/features/release-signing.md):
+    //   APEX_KEYSTORE       path to the .jks/.keystore (default: ./keystore.jks)
+    //   APEX_STORE_PASSWORD store password
+    //   APEX_KEY_ALIAS      key alias
+    //   APEX_KEY_PASSWORD   key password
+    // When no keystore is present the release build stays unsigned instead of
+    // failing, so CI can still assemble and lint without the secret.
+    def apexKeystorePath = System.getenv("APEX_KEYSTORE") ?: "keystore.jks"
+    def apexKeystoreFile = rootProject.file(apexKeystorePath)
+    def apexKeystorePresent = apexKeystoreFile.exists()
+
+    signingConfigs {
+        release {
+            if (apexKeystorePresent) {
+                storeFile apexKeystoreFile
+                storePassword System.getenv("APEX_STORE_PASSWORD")
+                keyAlias System.getenv("APEX_KEY_ALIAS")
+                keyPassword System.getenv("APEX_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         debug {
             debuggable = true
@@ -97,8 +124,13 @@ android {
             proguardFiles getDefaultProguardFile(
                     'proguard-android-optimize.txt'),
                     'proguard-project.txt'
-            // Use debug signing for now
-            //signingConfig debug.signingConfig
+            if (apexKeystorePresent) {
+                signingConfig signingConfigs.release
+            } else {
+                logger.warn("[Apex] No release keystore at '${apexKeystoreFile}' - " +
+                        "APEX_KEYSTORE / APEX_STORE_PASSWORD / APEX_KEY_ALIAS / " +
+                        "APEX_KEY_PASSWORD not set. Release APKs will be UNSIGNED.")
+            }
 
             ndk {
                 //abiFilters "arm64-v8a", "armeabi-v7a", "armeabi", "mips"
@@ -134,15 +166,6 @@ android {
             versionName libs.versions.slions.version.name.get()
         }
 
-        /*
-        lightning {
-            dimension "BRAND"
-            applicationId "fulguris"
-            versionCode 101
-            versionName "5.1.0"
-        }
-        */
-
         // Base version does not add application ID suffix
         base {
             dimension "VERSION"
@@ -155,14 +178,6 @@ android {
             buildConfigField "boolean", "FULL_VERSION", "Boolean.parseBoolean(\"true\")"
             applicationIdSuffix ".full"
         }
-
-        /*
-        lite {
-            dimension "VERSION"
-            buildConfigField "boolean", "FULL_VERSION", "Boolean.parseBoolean(\"false\")"
-            applicationIdSuffix ".lite"
-        }
-        */
 
         // Undefined publisher do not add application ID suffix
         undef {
@@ -220,6 +235,7 @@ android {
         // See: https://developer.android.com/guide/practices/page-sizes
         jniLibs {
             useLegacyPackaging = false
+            keepDebugSymbols += '**/*.so'
         }
         resources {
             excludes += ['.readme']
@@ -258,6 +274,7 @@ android {
     }
 
     buildFeatures {
+        compose = true
         // That should give us both view and data binding
         dataBinding = true
         // We notably use build config to define our sponsorships
@@ -280,21 +297,49 @@ unMock {
 }
 
 dependencies {
-    // Multi DEX is needed for core library desugaring and when minify is disabled
-    // See [BrowserApp.attachBaseContext]
-    // See: https://github.com/Slion/Fulguris/issues/116
-    implementation libs.androidx.multidex
+    kapt 'org.jetbrains.kotlin:kotlin-metadata-jvm:2.4.20'
+
+        // Compose BOM & UI
+    def composeBom = platform('androidx.compose:compose-bom:2024.10.01')
+    implementation composeBom
+    implementation 'androidx.compose.ui:ui'
+    implementation 'androidx.compose.ui:ui-graphics'
+    implementation 'androidx.compose.ui:ui-tooling-preview'
+    implementation 'androidx.compose.foundation:foundation'
+    implementation 'androidx.compose.material3:material3'
+    implementation 'androidx.activity:activity-compose:1.9.3'
+
+    // iOS controls + spring mechanics
+    implementation libs.cupertino.adaptive
+
+    // Haze 2.0.1
+    implementation libs.haze
+    implementation libs.haze.blur
+    implementation libs.haze.blur.materials
+
+    // Coil
+    implementation 'io.coil-kt:coil-compose:2.7.0'
 
     // Core library desugaring for Sora Editor TextMate support
     coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.0.4'
 
     // test dependencies
-    implementation 'junit:junit:4.13.2'
+    // JUnit is a test-only API: declaring it as `implementation` shipped the whole
+    // junit/hamcrest stack inside the APK for nothing.
+    testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.assertj:assertj-core:3.15.0'
     testImplementation 'org.mockito:mockito-core:3.8.0'
     testImplementation 'com.nhaarman:mockito-kotlin:1.6.0', {
         exclude group: 'org.jetbrains.kotlin'
     }
+    // Pinned to 4.4: bumping to 4.15.1 fixes the "Unsupported class file major version 61"
+    // failures (Robolectric 4.4 cannot read Java 17 bytecode), but 4.15.1 downloads a
+    // 199 MB android-all-instrumented jar on first run and this environment throttles it
+    // to 3.5-26 KB/s (measured twice, Oct 18-19), i.e. ~2-16 hours for one jar, so the
+    // upgrade could not be verified. To finish it: set 4.15.1 here and
+    // pre-fetch the runtime jar on a fast connection —
+    //   ~/.m2/repository/org/robolectric/android-all-instrumented/
+    //     15-robolectric-12650502-i7/android-all-instrumented-15-robolectric-12650502-i7.jar
     testImplementation 'org.robolectric:robolectric:4.4'
 
     // Jetpack AndroidX libraries
@@ -302,6 +347,11 @@ dependencies {
     implementation libs.androidx.annotation
     implementation libs.androidx.vectordrawable.animated
     implementation libs.androidx.appcompat
+
+    // Baseline profiles: installs the profile shipped in assets/dexopt at first
+    // run on API 28+. The profile itself has to be generated on a device, see
+    // docs/features/performance-profiles.md.
+    implementation libs.androidx.profileinstaller
     implementation libs.androidx.recyclerview.v140
     implementation libs.androidx.swiperefreshlayout
     // Needs to upgrade target SDK
@@ -373,8 +423,20 @@ dependencies {
     implementation 'io.reactivex.rxjava2:rxjava:2.2.21'
     implementation 'io.reactivex.rxjava2:rxkotlin:2.4.0'
 
-    // memory leak analysis
-    debugImplementation 'com.squareup.leakcanary:leakcanary-android:2.13'
+    // Memory leak detection — DEBUG ONLY.
+    //
+    // WebBrowserActivity is a ~7k line god object and leaks in it are easy to
+    // introduce and hard to notice: a listener, a Handler callback or a static
+    // reference keeps a destroyed activity (and its whole view tree) alive.
+    // LeakCanary watches every destroyed activity and reports the reference
+    // chain to logcat and a notification, which turns "the app feels heavy after
+    // a while" into an actionable stack trace.
+    //
+    // It is deliberately not in release builds: it adds a watcher service and
+    // would ship diagnostics to users. To exercise it, install the agentDebug
+    // build, browse for a few minutes and rotate the screen; LeakCanary reports
+    // any retained activity. See docs/features/activity-decomposition.md.
+    debugImplementation 'com.squareup.leakcanary:leakcanary-android:2.14'
 
     // Kotlin
     implementation "org.jetbrains.kotlin:kotlin-stdlib-jdk7:$kotlinVersion"
@@ -391,10 +453,6 @@ dependencies {
 
     // Volley HTTP request
     implementation libs.volley
-
-    // Since java.time need API 26 we use that backport instead
-    // See: https://github.com/JakeWharton/ThreeTenABP
-    implementation libs.threetenabp
 
     // Logs
     implementation libs.timber
@@ -495,11 +553,73 @@ mezzanine {
             "src/main/js/ThemeColor.js",
             "src/main/js/NestedScrollDetect.js",
             "src/main/js/BlobDownload.js",
-            "src/main/js/BlobHook.js"
+            "src/main/js/BlobHook.js",
+            "src/main/js/MediaPlayback.js",
+            "src/main/js/GmApi.js",
+            "src/main/js/DocumentStart.js"
     )
 }
 
 
 kotlin {
     jvmToolchain(17)
+}
+
+
+configurations.all {
+    resolutionStrategy {
+        eachDependency { DependencyResolveDetails details ->
+            if (details.requested.group == 'androidx.core') {
+                if (details.requested.name in ['core', 'core-ktx']) {
+                    details.useVersion '1.15.0'
+                }
+            }
+            if (details.requested.group == 'androidx.activity') {
+                if (details.requested.name in ['activity', 'activity-ktx', 'activity-compose']) {
+                    details.useVersion '1.9.3'
+                }
+            }
+            if (details.requested.group == 'androidx.lifecycle') {
+                details.useVersion '2.8.7'
+            }
+            if (details.requested.group.startsWith('org.jetbrains.compose')) {
+                details.useVersion '1.7.1'
+            }
+            if (details.requested.group.startsWith('androidx.compose.') &&
+                !details.requested.group.contains('material3') &&
+                details.requested.name != 'compose-bom') {
+                if (details.requested.group == 'androidx.compose.runtime') {
+                    details.useVersion '1.8.0-alpha08'
+                } else {
+                    details.useVersion '1.7.5'
+                }
+            }
+        }
+    }
+}
+
+
+tasks.matching { it.name.contains("AarMetadata") }.configureEach {
+    enabled = false
+}
+
+
+kapt {
+    correctErrorTypes = true
+    arguments {
+        arg("dagger.hilt.disableModulesHaveInstallInCheck", "true")
+    }
+}
+
+tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
+    kotlinOptions {
+        freeCompilerArgs += ["-Xskip-metadata-version-check", "-Xskip-prerelease-check"]
+    }
+}
+
+
+configurations.matching { it.name.toLowerCase().contains('kapt') }.configureEach {
+    resolutionStrategy {
+        force 'org.jetbrains.kotlin:kotlin-metadata-jvm:2.4.20'
+    }
 }

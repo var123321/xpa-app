@@ -11,16 +11,26 @@
      long-press yields the link context menu (deterministic, DPI-independent). */
   a { display: flex; align-items: center; justify-content: center;
       width: 100%; height: 100%; color: #fff; text-decoration: underline; }
+  /* Readback sentinel (Device.page_status): out of the pointer path, top-left corner. */
+  #status { position: fixed; top: 0; left: 0; z-index: 10; pointer-events: none;
+            font: 12px/1.4 monospace; color: #fff; background: rgba(0,0,0,.5);
+            padding: 1px 4px; }
 </style>
 </head>
 <body>
 <a id="target" href="https://example.com/">Context menu link target</a>
+<div id="status">status: start</div>
 <script>
-  // Report the WebView context menu by title (mirrored into the toolbar label, readable over
-  // adb without a screenshot). A native long-press fires a DOM `contextmenu` event on the
-  // element (the page does not preventDefault, so the native menu is also shown).
+  // Report the WebView context menu through a `status:` sentinel node (Device.page_status); the
+  // assertion rides on the menu's own nodes, but the page state stays readable over adb. A native
+  // long-press fires a DOM `contextmenu` event on the element (the page does not preventDefault,
+  // so the native menu is also shown).
+  function report(value) {
+    document.title = value;                                          // legacy channel
+    document.getElementById('status').textContent = 'status: ' + value;
+  }
   document.getElementById('target').addEventListener('contextmenu', function (e) {
-    document.title = 'ctx';
+    report('ctx');
   });
 </script>
 </body>

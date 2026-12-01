@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_incognito_background">#1E3A6B</color>
+    <!-- Incognito sits on the Midnight theme's plum so the second launcher entry
+         is distinguishable at a glance while staying in the same family. -->
+    <color name="ic_launcher_incognito_background">#0D0022</color>
 </resources>

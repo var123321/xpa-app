@@ -125,6 +125,8 @@ class BookmarkPageFactory @Inject constructor(
             title { title }
             body {
                 val repeatableElement = id("repeated").removeElement()
+                // Empty state, re-appended below only when there is nothing to list.
+                val emptyElement = id("empty").removeElement()
                 id("content") {
                     // Render all items in order: ".." first (if present), then folders and bookmarks
                     list.forEach {
@@ -135,6 +137,9 @@ class BookmarkPageFactory @Inject constructor(
                             id("title") { appendText(it.title) }
                         }
                         appendChild(newElement)
+                    }
+                    if (list.isEmpty()) {
+                        appendChild(emptyElement)
                     }
                 }
             }

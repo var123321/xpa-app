@@ -4,8 +4,9 @@ import apex.browser.database.adblock.UserRulesRepository
 import android.net.Uri
 import jp.hazuki.yuzubrowser.adblock.core.ContentRequest
 import jp.hazuki.yuzubrowser.adblock.filter.unified.*
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -36,6 +37,9 @@ class AbpUserRules @Inject constructor(
     private val userRulesRepository: UserRulesRepository
 ){
 
+    // App-lifetime scope for persisting rules on IO: same pattern as Component.iScopeThreadPool,
+    // used instead of GlobalScope so persistence stays structured (inspectable, cancellable as one unit).
+    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val userRules by lazy { UserFilterContainer().also{ userRulesRepository.getAllRules().forEach(it::add) } }
 //    private lateinit var userRules: UserFilterContainer
 //    private val userRules = UserFilterContainer()
@@ -71,12 +75,12 @@ class AbpUserRules @Inject constructor(
 
     private fun addUserRule(filter: UnifiedFilterResponse) {
         userRules.add(filter)
-        GlobalScope.launch(Dispatchers.IO) { userRulesRepository.addRules(listOf(filter)) }
+        ioScope.launch { userRulesRepository.addRules(listOf(filter)) }
     }
 
     private fun removeUserRule(filter: UnifiedFilterResponse) {
         userRules.remove(filter)
-        GlobalScope.launch(Dispatchers.IO) { userRulesRepository.removeRule(filter) }
+        ioScope.launch { userRulesRepository.removeRule(filter) }
     }
 
 /*

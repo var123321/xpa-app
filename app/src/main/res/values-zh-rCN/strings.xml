@@ -148,9 +148,6 @@
     <string name="download_status_unknown">未知状态</string>
     <string name="downloads_could_not_remove">无法删除某些下载</string>
     <string name="error_cant_open_file">错误：无法打开文件</string>
-    <string name="dialog_title_install_apk">打开系统设置?</string>
-    <string name="dialog_message_install_apk">要安装 APK 文件，您需要在系统设置中启用\"允许安装应用\"</string>
-    <string name="install_permission_denied">无法在没有权限的情况下安装 APK</string>
     <string name="action_clear">清除</string>
     <string name="action_clean">清理</string>
     <string name="action_incognito">隐身</string>

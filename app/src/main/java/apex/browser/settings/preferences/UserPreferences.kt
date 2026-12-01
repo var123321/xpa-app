@@ -262,7 +262,7 @@ class UserPreferences @Inject constructor(
      * True if the browser should extract the theme color from a website and color the UI with it,
      * false otherwise.
      */
-    var colorModeEnabled by preferences.booleanPreference(R.string.pref_key_web_page_theme, true)
+    var colorModeEnabled by preferences.booleanPreference(R.string.pref_key_web_page_theme, false)
 
     /**
      * Define what text should be shown in the Android task switcher.
@@ -382,11 +382,29 @@ class UserPreferences @Inject constructor(
     var onboardingComplete by preferences.booleanPreference(R.string.pref_key_onboarding_complete, false)
 
     /**
+     * Has the first-run coach-mark tour over the browser been seen?
+     *
+     * Defaults to true so an existing install is never surprised by it: onboarding clears
+     * the flag for a new setup, and Settings -> General has "Show the tour again" for
+     * anyone who wants it back.
+     */
+    var quickTourShown by preferences.booleanPreference(R.string.pref_key_quick_tour, true)
+
+    /**
      * Zine theme picked on the homepage/onboarding (Paper, Ivory, Ice, Forest, Midnight, Ember).
-     * The homepage reports it through the `fulguris:` console channel; the native chrome uses it
+     * The homepage reports it through the `apex:` console channel; the native chrome uses it
      * to tint the floating toolbar pill to subtly match the chosen homepage theme.
      */
+    // Paper is the homepage's own default (homepage.html: theme || 'Paper'), so a fresh
+    // install starts on the same cream the onboarding is drawn in.
     var homepageZineTheme by preferences.stringPreference(R.string.pref_key_homepage_zine_theme, "Paper")
+
+    /**
+     * Homepage "Secure proxy" toggle, chosen on the homepage protection panel or during
+     * onboarding. Persisted so the homepage only has to render the persisted state; the
+     * app restart is rebuilt with it wherever relevant.
+     */
+    var homepageSecureProxy by preferences.booleanPreference(R.string.pref_key_homepage_secure_proxy, false)
 
     /**
      * User can disable Firebase Google Analytics.

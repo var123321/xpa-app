@@ -22,77 +22,98 @@
  
 package apex.browser.activity
 
+import apex.browser.AppTheme
 import apex.browser.R
+import android.animation.ObjectAnimator
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.view.View
+import android.view.animation.AccelerateDecelerateInterpolator
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.animation.doOnEnd
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import dagger.hilt.android.AndroidEntryPoint
 import timber.log.Timber
 import javax.inject.Inject
 
 /**
- * Still needed a splash screen activity as the SplashScreen API would not play well with our themed activity.
- * We just could not get our theme override to work then.
+ * Modern launch splash screen adhering to the Android 12+ SplashScreen API specification
+ * and capacitor-splash-screen guidelines:
+ * - Adaptive light/dark window background matching the app's surface palette
+ * - Perfectly centered squircle brand emblem with inset padding
+ * - Smooth fade exit transition without white/black flashes
  */
 @SuppressLint("CustomSplashScreen")
 @AndroidEntryPoint
 class SplashActivity : LocaleAwareActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Match the splash backdrop to the app's own theme choice, not the system's.
+        // ThemedActivity resolves this before super.onCreate for every themed screen;
+        // the splash is the one window drawn before any of them, so it has to resolve it
+        // itself or a user on Black gets a light splash halo behind the brand mark for
+        // the 240 ms fade below. The system's *starting* window (manifest
+        // Theme.App.SplashScreen) is painted before any of our code runs and therefore
+        // still follows the system day/night setting; this covers everything after it.
+        val wantedNightMode = when (userPreferences.useTheme) {
+            AppTheme.LIGHT, AppTheme.WHITE -> AppCompatDelegate.MODE_NIGHT_NO
+            AppTheme.DARK, AppTheme.BLACK -> AppCompatDelegate.MODE_NIGHT_YES
+            AppTheme.DEFAULT ->
+                if (AppTheme.fromZineTheme(userPreferences.homepageZineTheme) == AppTheme.DARK) {
+                    AppCompatDelegate.MODE_NIGHT_YES
+                } else {
+                    AppCompatDelegate.MODE_NIGHT_NO
+                }
+        }
+        if (AppCompatDelegate.getDefaultNightMode() != wantedNightMode) {
+            AppCompatDelegate.setDefaultNightMode(wantedNightMode)
+        }
+
+        // Install modern SplashScreen API before super.onCreate
+        val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
 
-        // Splashscreen actually crashes on Android 12 when targeting Android 13
-        // https://stackoverflow.com/questions/72390747/crash-activity-client-record-must-not-be-null-to-execute-transaction-item-only
-        // See: https://issuetracker.google.com/issues/210886009
-        //val skip = Build.VERSION.SDK_INT == Build.VERSION_CODES.S || Build.VERSION.SDK_INT == Build.VERSION_CODES.S_V2
-        // Just skip it always it looks the same without it anyway
-        // Skipping it on Samsung Galaxy A22 with Android 13 looked ugly
-        val skip = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
-        if (skip) {
-            // Need to do that when not using splash screen otherwise we crash with:
-            // java.lang.IllegalStateException: You need to use a Theme.AppCompat theme (or descendant) with this activity.
-            setTheme(R.style.Theme_App_DayNight)
-        }
-
-        if (!skip) {
-            // Setup our splash screen
-            // See: https://developer.android.com/guide/topics/ui/splash-screen
-            val splashScreen = installSplashScreen()
-            splashScreen.setOnExitAnimationListener {
-                // Callback once our splash screen is done
-                // Splash screen duration is define in our style in Theme.App.SplashScreen
-                // NOTE: Though it does not seem to be working, therefore we cab use the post delayed below
-
-                // Remove our splash screen, though not needed since we are closing this activity anyway
-                //it.remove()
-                // Close this activity, with a defensive delay for smoother transitions on slower devices
-                //finish()
+        // Smooth exit animation: subtle fade-out transition
+        splashScreen.setOnExitAnimationListener { splashScreenViewProvider ->
+            val splashView = splashScreenViewProvider.view
+            val fadeOut = ObjectAnimator.ofFloat(splashView, View.ALPHA, 1f, 0f).apply {
+                duration = 240L
+                interpolator = AccelerateDecelerateInterpolator()
+                doOnEnd {
+                    splashScreenViewProvider.remove()
+                }
             }
+            fadeOut.start()
         }
 
-        //setContentView(R.layout.activity_splash)
-
-        findViewById<View>(android.R.id.content).
-            // Put this here as above in the callback it did not work on Android 12
-            // It would be too much to ask Google engineer to test their code across Android versions…
-        postDelayed({
-            Timber.d("SplashScreen skipped: $skip")
-            // First run: show our dedicated onboarding screens before the browser
-            if (!userPreferences.onboardingComplete) {
-                startActivity(Intent(this, OnboardingActivity::class.java))
+        // Seamless transition to Onboarding or Main browser activity
+        findViewById<View>(android.R.id.content).post {
+            val targetIntent = if (!userPreferences.onboardingComplete) {
+                Intent(this, OnboardingActivity::class.java)
             } else {
-                // Just start our main activity now for fastest loading
-                startActivity(Intent(this, MainActivity::class.java))
+                Intent(this, MainActivity::class.java)
+            }
+
+            // Forward launch intent details (URLs, actions, extras)
+            intent?.action?.let { targetIntent.action = it }
+            intent?.data?.let { targetIntent.data = it }
+            intent?.extras?.let { targetIntent.putExtras(it) }
+
+            startActivity(targetIntent)
+
+            // Smooth crossfade transition into the app
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                overrideActivityTransition(OVERRIDE_TRANSITION_OPEN, android.R.anim.fade_in, android.R.anim.fade_out)
+            } else {
+                @Suppress("DEPRECATION")
+                overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
             }
             finish()
-        },0)
+        }
     }
 
-
     override fun onLocaleChanged() {
-        //TODO("Not yet implemented")
     }
 }

@@ -29,6 +29,5 @@ import apex.browser.settings.preferences.IntEnum
  */
 enum class IncomingViewAction(override val value: Int) : IntEnum {
     NEW_TAB(0),
-    INCOGNITO_TAB(1),
     SELECT_BROWSER(2)
 }

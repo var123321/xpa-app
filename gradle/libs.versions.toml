@@ -4,10 +4,13 @@ slions-version-code = "261"
 slions-version-name = "2.0.10"
 
 # Android SDK
-compileSdk = "35"
-compile_sdk_version = "35"
-minSdk = "21"
-min_sdk_version = "21"
+# compileSdk is also used as targetSdk, see app/build.gradle. Keep both at 36:
+# Google Play requires new apps and updates to target API 36 (Android 16) from
+# August 2026 on. See https://developer.android.com/google/play/requirements/target-sdk
+compileSdk = "36"
+compile_sdk_version = "36"
+minSdk = "30"
+min_sdk_version = "30"
 
 # Plugins and libraries
 agp = "8.13.0"
@@ -29,6 +32,7 @@ mockito-core = "5.20.0"
 multidex = "2.0.1"
 palette-ktx = "1.0.0"
 preference-ktx = "1.2.1"
+profileinstaller = "1.4.1"
 recyclerview = "1.4.0"
 recyclerview-version = "1.4.0"
 swiperefreshlayout = "1.1.0"
@@ -40,6 +44,8 @@ fragment = "1.8.9"
 volley = "1.2.1"
 junitExt = "1.1.5"
 espresso = "3.5.1"
+cupertino-adaptive = "2.0.7"
+haze = "2.0.1"
 
 
 
@@ -56,6 +62,7 @@ androidx-drawerlayout = { module = "androidx.drawerlayout:drawerlayout", version
 androidx-multidex = { module = "androidx.multidex:multidex", version.ref = "multidex" }
 androidx-palette-ktx = { module = "androidx.palette:palette-ktx", version.ref = "palette-ktx" }
 androidx-preference-ktx = { module = "androidx.preference:preference-ktx", version.ref = "preference-ktx" }
+androidx-profileinstaller = { module = "androidx.profileinstaller:profileinstaller", version.ref = "profileinstaller" }
 androidx-recyclerview = { module = "androidx.recyclerview:recyclerview", version.ref = "recyclerview" }
 androidx-recyclerview-v140 = { module = "androidx.recyclerview:recyclerview", version.ref = "recyclerview-version" }
 androidx-swiperefreshlayout = { module = "androidx.swiperefreshlayout:swiperefreshlayout", version.ref = "swiperefreshlayout" }
@@ -72,6 +79,10 @@ timber = { module = "com.jakewharton.timber:timber", version.ref = "timber" }
 volley = { module = "com.android.volley:volley", version.ref = "volley" }
 androidx-junit = { module = "androidx.test.ext:junit", version.ref = "junitExt" }
 androidx-espresso-core = { module = "androidx.test.espresso:espresso-core", version.ref = "espresso" }
+cupertino-adaptive = { module = "io.github.schott12521:cupertino-adaptive", version.ref = "cupertino-adaptive" }
+haze = { module = "dev.chrisbanes.haze:haze", version.ref = "haze" }
+haze-blur = { module = "dev.chrisbanes.haze:haze-blur", version.ref = "haze" }
+haze-blur-materials = { module = "dev.chrisbanes.haze:haze-blur-materials", version.ref = "haze" }
 
 
 [plugins]

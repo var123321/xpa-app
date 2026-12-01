@@ -36,12 +36,14 @@
 
     <dimen name="dialog_max_size">350dp</dimen>
     <dimen name="dialog_padding">24dp</dimen>
-    <dimen name="toolbar_height_portrait">64dp</dimen>
-    <dimen name="toolbar_height_landscape">50dp</dimen>
+    <!-- The tool bar's fixed per-orientation heights are gone: the floating pill is one
+         compact row (see dimens_settings.xml, settings_toolbar_height / control size). -->
 
     <dimen name="vertical_tab_width">350dp</dimen>
     <dimen name="desktop_tab_width">175dp</dimen>
-    <dimen name="desktop_tab_height">42dp</dimen>
+    <!-- Strip height: a 48dp tab chip + 4dp above and below, matching the minimum touch
+         target the rest of the chrome uses. -->
+    <dimen name="desktop_tab_height">56dp</dimen>
 
     <dimen name="progress_bar_height">2dp</dimen>
     <dimen name="menu_corner_radius">10dp</dimen>

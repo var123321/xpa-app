@@ -40,6 +40,23 @@ def _wait_for_node_text(device, text: str, timeout: float = 15.0) -> bool:
     return text in _node_texts(device)
 
 
+def _wait_for_foreground(device, timeout: float = 15.0) -> str | None:
+    """Poll until the app is the top resumed activity; return the last package seen.
+
+    A fixed sleep is not enough: on a cold first start (fresh install, low-end
+    phone) the settings activity can take several seconds to replace the
+    launcher, and the fixed wait in start_component raced it.
+    """
+    deadline = time.time() + timeout
+    top = device.foreground_package()
+    while time.time() < deadline:
+        if top == device.package:
+            return top
+        time.sleep(0.4)
+        top = device.foreground_package()
+    return top
+
+
 def test_smoke_launch(device, ctx: dict) -> None:
     """The app launches and reaches the main browser UI in the foreground."""
     device.launch()
@@ -62,10 +79,11 @@ def test_smoke_open_website(device, ctx: dict) -> None:
 def test_smoke_open_settings(device, ctx: dict) -> None:
     """The settings activity opens (via its component) and renders its content."""
     device.settle()
-    device.start_component(f"{device.package}/apex.browser.activity.SettingsActivity", wait=3.0)
-    assert device.foreground_package() == device.package, (
+    device.start_component(f"{device.package}/apex.browser.activity.SettingsActivity", wait=1.0)
+    top = _wait_for_foreground(device)
+    assert top == device.package, (
         "settings activity crashed or did not come to the foreground "
-        f"(top: {device.foreground_package()!r})"
+        f"(top: {top!r})"
     )
     assert _wait_for_node_text(device, "Settings"), (
         f"settings screen did not render (nodes: {sorted(_node_texts(device))[:40]!r})"

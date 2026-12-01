@@ -29,8 +29,8 @@
         android:elevation="0dp"
         android:fitsSystemWindows="false"
         android:orientation="vertical"
-        android:paddingLeft="0dp"
-        android:paddingRight="0dp">
+        android:paddingStart="0dp"
+        android:paddingEnd="0dp">
 
         <FrameLayout
             android:id="@+id/tabBarContainer"
@@ -40,7 +40,8 @@
         <!-- Page-load progress: a 2dp mint line on the pill's flat top edge. It is
              driven by the real WebView progress only (see ProgressBar.progress), fades
              in on start and out on completion, and never reports invented progress. -->
-        <apex.browser.view.ProgressBar
+        <!-- Page-load progress: hidden in favor of Compose BottomToolbar single hairline loading bar -->
+        <apex.browser.view.PremiumProgressBar
             android:id="@+id/progress_view"
             android:layout_width="match_parent"
             android:layout_height="2dp"
@@ -48,18 +49,26 @@
             android:layout_marginEnd="@dimen/settings_progress_inset"
             android:background="@android:color/transparent"
             android:clipChildren="false"
+            android:visibility="gone"
             app:bidirectionalAnimate="false"
             app:progressColor="@color/tab_primary" />
+
+        <androidx.compose.ui.platform.ComposeView
+            android:id="@+id/toolbar_compose_view"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@android:color/transparent" />
 
         <apex.browser.view.LinearLayout
             android:id="@+id/toolbar"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="0dp"
+            android:visibility="gone"
             android:background="@android:color/transparent"
             android:clipChildren="false"
             android:clipToPadding="false"
-            android:paddingLeft="0dp"
-            android:paddingRight="0dp"
+            android:paddingStart="0dp"
+            android:paddingEnd="0dp"
             android:paddingBottom="0dp"
             app:contentInsetEnd="0dp"
             app:contentInsetStart="0dp"

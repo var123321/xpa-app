@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!--
+        Play Store build: strip REQUEST_INSTALL_PACKAGES.
+
+        Google Play treats it as a restricted, high-risk permission that a
+        browser has no legitimate need for, and it triggers a manual
+        declaration review plus "this app can install other apps" warnings.
+        In-app APK installs are not a feature of this build; links to APKs are
+        handed to the system installer through an ACTION_VIEW intent, which
+        needs no permission from us.
+
+        The download/agent flavors keep the permission declared in the main
+        manifest, so sideloading behaviour there is unchanged.
+    -->
+    <uses-permission
+        android:name="android.permission.REQUEST_INSTALL_PACKAGES"
+        tools:node="remove" />
+</manifest>

@@ -41,11 +41,11 @@ class HomePageFactory @Inject constructor(
             val baseUrlSafe = queryUrl.replace("&", "\\u0026")
             homePageReader.provideHtml()
                 .replace("\${TITLE}", application.getString(R.string.home))
+                // Only \${backgroundColor} is still referenced by
+                // the template (the meta theme-color tag). These four were
+                // substituted but unused, so their colour lookups were pure
+                // overhead on every rebuild:/n                //   searchBarColor, searchBarTextColor, borderColor, accent
                 .replace("\${backgroundColor}", htmlColor(ThemeUtils.getSurfaceColor(App.currentContext())))
-                .replace("\${searchBarColor}", htmlColor(ThemeUtils.getSearchBarColor(ThemeUtils.getSurfaceColor(App.currentContext()))))
-                .replace("\${searchBarTextColor}", htmlColor(ThemeUtils.getColor(App.currentContext(),R.attr.colorOnSurface)))
-                .replace("\${borderColor}", htmlColor(ThemeUtils.getColor(App.currentContext(),R.attr.colorOnSecondary)))
-                .replace("\${accent}", htmlColor(ThemeUtils.getColor(App.currentContext(),R.attr.colorSecondary)))
                 .replace("\${search}", application.getString(R.string.search_homepage))
                 .replace("\${IMAGE}", imageSrc)
                 .replace("\${BASE_URL}", baseUrlSafe)
@@ -62,6 +62,12 @@ class HomePageFactory @Inject constructor(
      * Create the home page file.
      */
     fun createHomePage() = File(application.filesDir, FILENAME)
+
+    /**
+     * True only when [url] is the generated homepage file itself, not merely a
+     * page whose name happens to end with `homepage.html`.
+     */
+    fun isHomePageUrl(url: String?): Boolean = HomePageUrl.matches(url, createHomePage())
 
     companion object {
 

@@ -132,9 +132,16 @@ import java.util.regex.Pattern
 
         Timber.d("Checking for fallback URL.")
         if (!fallbackUrl.isNullOrEmpty()) {
-            Timber.d("Fallback URL found: $fallbackUrl")
-            tab?.loadUrl(fallbackUrl)
-            return true
+            val lower = fallbackUrl.lowercase()
+            // Security Hardening: Only allow safe web schemes (http / https), preventing javascript: or arbitrary intent execution
+            if (lower.startsWith("http://") || lower.startsWith("https://")) {
+                Timber.d("Safe Fallback URL found: $fallbackUrl")
+                tab?.loadUrl(fallbackUrl)
+                return true
+            } else {
+                Timber.w("Blocked unsafe browser_fallback_url: $fallbackUrl")
+                return false
+            }
         }
         Timber.d("No fallback URL found.")
         return false

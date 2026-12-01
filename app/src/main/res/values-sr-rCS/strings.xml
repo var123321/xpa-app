@@ -148,9 +148,6 @@
     <string name="download_status_unknown">Непознати статус</string>
     <string name="downloads_could_not_remove">Неке преузимања нису могла бити уклоњена</string>
     <string name="error_cant_open_file">Грешка: Не могу отворити датотеку</string>
-    <string name="dialog_title_install_apk">Отворити системске поставке?</string>
-    <string name="dialog_message_install_apk">За инсталацију APK датотека, морате омогућити \"Дозволи инсталацију апликација\" у системским поставкама</string>
-    <string name="install_permission_denied">Није могуће инсталирати APK без дозволе</string>
     <string name="action_clear">Обриши</string>
     <string name="action_clean">Почисти</string>
     <string name="action_incognito">Прикривено</string>

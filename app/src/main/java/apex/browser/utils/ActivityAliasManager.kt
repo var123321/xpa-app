@@ -33,8 +33,8 @@ import timber.log.Timber
  */
 object ActivityAliasManager {
 
-    private const val ALIAS_BROWSER_ACTIVITY = "fulguris.alias.default.BrowserActivity"
-    private const val ALIAS_INCOGNITO_ACTIVITY = "fulguris.alias.default.IncognitoActivity"
+    private const val ALIAS_BROWSER_ACTIVITY = "apex.browser.alias.default.BrowserActivity"
+    private const val ALIAS_INCOGNITO_ACTIVITY = "apex.browser.alias.default.IncognitoActivity"
     private const val SELECT_BROWSER_ACTIVITY = "apex.browser.activity.SelectBrowserActivity"
 
     /**
@@ -62,10 +62,6 @@ object ActivityAliasManager {
             IncomingViewAction.NEW_TAB -> {
                 setComponentEnabled(packageManager, context, ALIAS_BROWSER_ACTIVITY, true)
                 Timber.d("Enabled BrowserActivity alias for incoming VIEW intents")
-            }
-            IncomingViewAction.INCOGNITO_TAB -> {
-                setComponentEnabled(packageManager, context, ALIAS_INCOGNITO_ACTIVITY, true)
-                Timber.d("Enabled IncognitoActivity alias for incoming VIEW intents")
             }
             IncomingViewAction.SELECT_BROWSER -> {
                 setComponentEnabled(packageManager, context, SELECT_BROWSER_ACTIVITY, true)

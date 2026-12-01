@@ -7,31 +7,47 @@
  added to cover use of software over a computer network and provide for limited attribution for
  the Original Developer. In addition, Exhibit A has been modified to be consistent with Exhibit B.
 
- Software distributed under the License is distributed on an "AS IS" basis, WITHOUT WARRANTY OF
+ Software distributed under the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTY OF
  ANY KIND, either express or implied. See the License for the specific language governing rights
  and limitations under the License.
 
  The Original Code is Apex.
 
  The Original Developer is the Initial Developer.
+
  The Initial Developer of the Original Code is Stéphane Lenclud.
 
  All portions of the code written by Stéphane Lenclud are Copyright © 2020 Stéphane Lenclud.
+
  All Rights Reserved.
+-->
+<!--
+ Launcher mark: a solid bolt in ink on the mint plate, with a lighter "ghost"
+ copy offset up-right — the misregistered second impression of a two-pass print,
+ which is the visual language the rest of the app uses (see onboarding.html).
+ A solid silhouette reads at 48dp where the old hairline zigzag turned to mush;
+ the ghost stays inside the 66dp adaptive safe zone, so it never falls off the
+ mask.
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-  <group android:scaleX="0.5"
-      android:scaleY="0.5"
-      android:translateX="6"
-      android:translateY="6">
+  <group android:scaleX="0.68"
+      android:scaleY="0.68"
+      android:translateX="3.84"
+      android:translateY="3.84">
+    <!-- Ghost impression, drawn first so the solid mark sits on top of it. -->
+    <group android:translateX="0.85"
+        android:translateY="-0.85">
+      <path
+          android:fillColor="#0B0B0B"
+          android:fillAlpha="0.16"
+          android:pathData="M13.4,2.2 L5.2,13.6 L10.6,13.6 L9.4,21.8 L18.6,9.9 L12.9,9.9 Z" />
+    </group>
     <path
-        android:pathData="M10.1337,2.4046L7.1587,5.4366L10.1517,8.3976L7.0987,11.4156L9.1357,14.4306L5.9277,22.4766L13.2347,15.3856L12.0797,12.5746L16.1747,9.3326L14.1667,6.4306L18.0717,1.5236L10.1337,2.4046Z"
-        android:strokeWidth="2"
-        android:fillColor="#00000000"
-        android:strokeColor="#ffffff"/>
+        android:fillColor="#0B0B0B"
+        android:pathData="M13.4,2.2 L5.2,13.6 L10.6,13.6 L9.4,21.8 L18.6,9.9 L12.9,9.9 Z" />
   </group>
 </vector>

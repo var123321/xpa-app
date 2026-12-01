@@ -1,14 +1,15 @@
 package apex.browser.settings.fragment
 
-import apex.browser.Capabilities
 import apex.browser.R
+import apex.browser.ads.DirectAdSystem
 import apex.browser.browser.SuggestionNumChoice
 import apex.browser.constant.TEXT_ENCODINGS
 import apex.browser.constant.Uris
 import apex.browser.dialog.BrowserDialog
+import apex.browser.extensions.ToastKind
 import apex.browser.extensions.launch
+import apex.browser.extensions.snackbar
 import apex.browser.extensions.withSingleChoiceItems
-import apex.browser.isSupported
 import apex.browser.search.SearchEngineProvider
 import apex.browser.search.Suggestions
 import apex.browser.search.engine.BaseSearchEngine
@@ -178,31 +179,11 @@ class GeneralSettingsFragment : AbstractSettingsFragment() {
             }
         }
 
-        val incognitoCheckboxPreference = switchPreference(
-            preference = getString(R.string.pref_key_cookies_incognito),
-            isEnabled = !Capabilities.FULL_INCOGNITO.isSupported,
-            isVisible = !Capabilities.FULL_INCOGNITO.isSupported,
-            isChecked = if (Capabilities.FULL_INCOGNITO.isSupported) {
-                userPreferences.cookiesEnabled
-            } else {
-                userPreferences.incognitoCookiesEnabled
-            },
-            summary = if (Capabilities.FULL_INCOGNITO.isSupported) {
-                getString(R.string.incognito_cookies_pie)
-            } else {
-                null
-            },
-            onCheckChange = { userPreferences.incognitoCookiesEnabled = it }
-        )
-
         switchPreference(
             preference = getString(R.string.pref_key_cookies),
             isChecked = userPreferences.cookiesEnabled,
             onCheckChange = {
                 userPreferences.cookiesEnabled = it
-                if (Capabilities.FULL_INCOGNITO.isSupported) {
-                    incognitoCheckboxPreference.isChecked = it
-                }
             }
         )
 
@@ -212,6 +193,15 @@ class GeneralSettingsFragment : AbstractSettingsFragment() {
             onCheckChange = { userPreferences.forceZoom = it }
         )
 
+        // The Direct-Link Ad System's kill switch. Its state lives in the system's own
+        // `direct_ads_prefs` file (see DirectAdSystem.setEnabled), not in UserPreferences,
+        // so it is read/written through those two calls rather than bound like the others.
+        switchPreference(
+            preference = getString(R.string.pref_key_direct_ads),
+            isChecked = DirectAdSystem.getInstance(requireContext()).isEnabled(),
+            onCheckChange = { DirectAdSystem.getInstance(requireContext()).setEnabled(it) }
+        )
+
         iPrefSearchCustomImageUrl = clickablePreference(
             preference = getString(R.string.pref_key_search_custom_image_url),
             onClick = ::showImageUrlPicker
@@ -219,6 +209,16 @@ class GeneralSettingsFragment : AbstractSettingsFragment() {
 
         // Only visible when using custom URL instead of predefined search engines
         iPrefSearchCustomImageUrl.isVisible = (userPreferences.searchChoice == 0)
+
+        // Replays the first-run coach-mark tour over the browser: clear the flag and get
+        // out of Settings, WebBrowserActivity.onResume() shows it again.
+        find<Preference>(R.string.pref_key_quick_tour)?.apply {
+            setOnPreferenceClickListener {
+                userPreferences.quickTourShown = false
+                activity?.finish()
+                true
+            }
+        }
 
         // Default browser preference
         defaultBrowserPreference = find<Preference>(R.string.pref_key_default_browser)?.apply {
@@ -710,11 +710,7 @@ class GeneralSettingsFragment : AbstractSettingsFragment() {
 
             if (success) {
                 // Show success message
-                android.widget.Toast.makeText(
-                    requireContext(),
-                    R.string.message_cache_cleared,
-                    android.widget.Toast.LENGTH_SHORT
-                ).show()
+                activity?.snackbar(R.string.message_cache_cleared, ToastKind.SUCCESS)
             }
 
             // Update the summary to show current size (should be 0 MB after clearing)

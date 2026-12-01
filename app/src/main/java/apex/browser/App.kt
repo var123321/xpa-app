@@ -23,6 +23,7 @@
 package apex.browser
 
 import apex.browser.activity.IncognitoActivity
+import apex.browser.ads.DirectAdSystem
 import apex.browser.database.bookmark.BookmarkExporter
 import apex.browser.database.bookmark.BookmarkRepository
 import apex.browser.di.DatabaseScheduler
@@ -30,7 +31,6 @@ import apex.browser.settings.preferences.DeveloperPreferences
 import apex.browser.settings.preferences.LandscapePreferences
 import apex.browser.settings.preferences.PortraitPreferences
 import apex.browser.settings.preferences.UserPreferences
-import apex.browser.utils.installMultiDex
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.Application
@@ -39,7 +39,6 @@ import android.content.SharedPreferences
 import android.os.Build
 import android.os.Bundle
 import android.webkit.WebView
-import com.jakewharton.threetenabp.AndroidThreeTen
 import dagger.hilt.android.HiltAndroidApp
 import apex.browser.settings.Config
 import apex.browser.settings.preferences.ConfigurationPreferences
@@ -89,17 +88,6 @@ class App : Application(), SharedPreferences.OnSharedPreferenceChangeListener,
             }
             field = value
         }
-
-    override fun attachBaseContext(base: Context) {
-        super.attachBaseContext(base)
-        // We only need to install that multi DEX library when not doing minify code optimization, typically in debug, and on devices below API level 21.
-        // In fact from API level 21 and above Android Runtime (ART) is used rather than deprecated Dalvik.
-        // Since ART has multi DEX support built-in we don't need to install that DEX library from API level 21 and above.
-        // See: https://github.com/Slion/Fulguris/issues/116
-        if (BuildConfig.DEBUG && Build.VERSION.SDK_INT < 21) {
-            installMultiDex(context = base)
-        }
-    }
 
 
     /**
@@ -180,7 +168,7 @@ class App : Application(), SharedPreferences.OnSharedPreferenceChangeListener,
         plantTimberLogs()
         Timber.v("onCreate")
 
-        AndroidThreeTen.init(this);
+        DirectAdSystem.getInstance(this).refreshAdLinks()
 
         if (BuildConfig.DEBUG) {
             /*

@@ -63,7 +63,7 @@ object SessionRecovery {
      * This method reads the raw binary data and searches for URL patterns.
      *
      * @param app The application context
-     * @param sessionFileName The name of the session file (e.g., "SESSION_⚡ Fulguris")
+     * @param sessionFileName The name of the session file (e.g., "SESSION_⚡ Apex")
      * @return List of recovered tabs, or empty list if recovery failed
      */
     fun recoverTabsFromSession(app: Application, sessionFileName: String): List<RecoveredTab> {
@@ -101,7 +101,7 @@ object SessionRecovery {
                 if (urlValue != null && urlValue.isNotEmpty() && isValidUrl(urlValue)) {
                     val title = findNearbyTitle(data, pos) ?: ""
                     val tabKey = findNearbyTabKey(data, pos, tabKeyPositions)
-                    tabs.add(RecoveredTab(urlValue, title, tabKey))
+                    tabs.add(RecoveredTab(normalizeUrl(urlValue), title, tabKey))
                 }
             } catch (_: Exception) {
                 // Skip this position
@@ -111,7 +111,7 @@ object SessionRecovery {
         // Fallback: If no URLs found via key method, try pattern matching
         if (tabs.isEmpty()) {
             findUrls(data).forEach { url ->
-                tabs.add(RecoveredTab(url, "", null))
+                tabs.add(RecoveredTab(normalizeUrl(url), "", null))
             }
         }
 
@@ -289,6 +289,7 @@ object SessionRecovery {
             "http://",
             "file://",
             "fulguris://",
+            "apex://",
             "about:"
         )
 
@@ -356,6 +357,14 @@ object SessionRecovery {
     }
 
     /**
+     * Rewrite a session-restored URL that still uses the pre-rebrand `fulguris://`
+     * scheme onto the current `apex://` scheme, so a tab recovered from an old
+     * session opens the internal page instead of hitting ERR_UNKNOWN_URL_SCHEME.
+     */
+    private fun normalizeUrl(str: String): String =
+        if (str.startsWith("fulguris://")) "apex://" + str.removePrefix("fulguris://") else str
+
+    /**
      * Check if a string looks like a valid URL
      */
     private fun isValidUrl(str: String): Boolean {
@@ -363,6 +372,7 @@ object SessionRecovery {
                str.startsWith("https://") ||
                str.startsWith("file://") ||
                str.startsWith("fulguris://") ||
+               str.startsWith("apex://") ||
                str.startsWith("about:") ||
                str.startsWith("data:") ||
                str.startsWith("javascript:") ||

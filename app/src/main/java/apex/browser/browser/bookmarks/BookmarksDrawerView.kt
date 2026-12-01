@@ -187,7 +187,7 @@ class BookmarksDrawerView @JvmOverloads constructor(
         val resource = if (uiModel.isCurrentFolderRoot()) {
             R.drawable.ic_bookmarks
         } else {
-            R.drawable.ic_action_back
+            R.drawable.ic_arrow_back_rounded
         }
 
         if (animate) {

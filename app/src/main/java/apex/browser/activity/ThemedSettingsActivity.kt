@@ -26,6 +26,7 @@ import apex.browser.AccentTheme
 import apex.browser.R
 import apex.browser.extensions.isDarkTheme
 import apex.browser.extensions.setStatusBarIconsColor
+import apex.browser.utils.ThemeUtils
 
 
 abstract class ThemedSettingsActivity : ThemedActivity() {
@@ -34,6 +35,13 @@ abstract class ThemedSettingsActivity : ThemedActivity() {
         super.onResume()
         // Make sure icons have the right color
         //window.setStatusBarIconsColor(foregroundColorFromBackgroundColor(ThemeUtils.getPrimaryColor(this)) == Color.BLACK && !userPreferences.useBlackStatusBar)
+        // Settings redesign: the window background is painted from the theme attr so
+        // the inset strips (status/nav bars, API 35+ ignores statusBarColor) match the
+        // settings palette, which itself follows the app's Light/White/Dark/Black theme.
+        val settingsBg = ThemeUtils.getColor(this, R.attr.settingsBackground)
+        window.statusBarColor = settingsBg
+        window.navigationBarColor = settingsBg
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(settingsBg))
         window.setStatusBarIconsColor(!(isDarkTheme() || userPreferences.useBlackStatusBar))
         resetPreferences()
         if (userPreferences.useTheme != themeId) {

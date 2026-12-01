@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  One result row in the search overlay.
+
+  [ favicon tile 38dp ] [ title / subtitle ] [ trailing icon ]
+
+  The whole row is one focusable unit so D-pad navigation on TV lands on the row
+  (not on the favicon or the trailing icon), and ENTER/center opens it.
+  search_overlay_row_icon is an optional leading glyph used by the synthetic
+  "Open <domain>" and "Search …" rows, which have no real favicon.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/search_overlay_row_root"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_search_row_item"
+    android:clickable="true"
+    android:focusable="true"
+    android:gravity="center_vertical"
+    android:minHeight="56dp"
+    android:orientation="horizontal"
+    android:paddingStart="12dp"
+    android:paddingEnd="6dp"
+    android:paddingTop="4dp"
+    android:paddingBottom="4dp">
+
+    <!-- Favicon tile: 36dp mint tile, radius 12 (spec §5) -->
+    <FrameLayout
+        android:layout_width="36dp"
+        android:layout_height="36dp"
+        android:background="@drawable/bg_search_icon_tile">
+
+        <apex.browser.view.ImageView
+            android:id="@+id/search_overlay_row_favicon"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:layout_gravity="center"
+            android:contentDescription="@null"
+            android:scaleType="fitCenter"
+            tools:src="@drawable/ic_webpage" />
+
+        <!-- Fallback glyph for rows without a favicon (Open / Search actions) -->
+        <ImageView
+            android:id="@+id/search_overlay_row_icon"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:layout_gravity="center"
+            android:contentDescription="@null"
+            android:scaleType="centerInside"
+            android:visibility="gone"
+            app:tint="@color/hatch_ink_on_mint"
+            tools:src="@drawable/ic_webpage"
+            tools:visibility="visible" />
+    </FrameLayout>
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:layout_marginEnd="8dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/search_overlay_row_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:fontFamily="@font/plus_jakarta_sans"
+            android:textStyle="bold"
+            android:maxLines="1"
+            android:textColor="?attr/settingsTitleColor"
+            android:textSize="15sp"
+            tools:text="Wikipedia" />
+
+        <TextView
+            android:id="@+id/search_overlay_row_subtitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="1dp"
+            android:ellipsize="end"
+            android:fontFamily="@font/plus_jakarta_sans"
+            android:maxLines="1"
+            android:textColor="?attr/settingsSummaryColor"
+            android:textSize="12sp"
+            tools:text="wikipedia.org" />
+    </LinearLayout>
+
+    <!-- ↖ fill: puts this suggestion into the field without opening it. -->
+    <ImageView
+        android:id="@+id/search_overlay_row_fill"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/search_overlay_fill"
+        android:scaleType="centerInside"
+        app:srcCompat="@drawable/ic_north_west_outline"
+        app:tint="?attr/settingsSummaryColor" />
+
+</LinearLayout>

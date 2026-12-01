@@ -9,21 +9,30 @@
      pointerdown -> pointermove -> pointerup, not on a bare tap. */
   #bar { position: fixed; top: 40%; left: 0; width: 100%; height: 20%;
          background: linear-gradient(#3a6, #274); }
+  /* Readback sentinel (Device.page_status): out of the click path, top-left corner. */
+  #status { position: fixed; top: 0; left: 0; z-index: 10; pointer-events: none;
+            font: 12px/1.4 monospace; color: #dfe7ef; background: rgba(0,0,0,.55);
+            padding: 1px 4px; }
 </style>
 </head>
 <body>
 <!--
   Scrub bar verification for scripts/tests/cursor_tests.py.
-  Title: scrub-init -> initial | seek@<x> -> a seek landed on the bar.
+  Status: scrub-init -> initial | seek@<x> -> a seek landed on the bar.
   Accepts both real mouse click (mousedown, like YouTube desktop) and touch drag (pointerdown+move+up).
 -->
 <div id="bar"></div>
+<div id="status">status: scrub-init</div>
 <script>
   var bar = document.getElementById('bar');
   var down = false, moved = false;
+  function report(value) {
+    document.title = value;                                          // legacy channel
+    document.getElementById('status').textContent = 'status: ' + value;
+  }
   // Mouse click (pointerType=mouse): seek immediately on mousedown, like YouTube's scrubber.
   bar.addEventListener('mousedown', function (e) {
-    document.title = 'seek@' + Math.round(e.clientX);
+    report('seek@' + Math.round(e.clientX));
   });
   // Touch drag: require an actual move between pointerdown and pointerup before seeking.
   bar.addEventListener('pointerdown', function (e) {
@@ -31,7 +40,7 @@
   });
   bar.addEventListener('pointermove', function () { if (down) moved = true; });
   bar.addEventListener('pointerup', function (e) {
-    if (down && moved) document.title = 'seek@' + Math.round(e.clientX);
+    if (down && moved) report('seek@' + Math.round(e.clientX));
     down = false;
   });
 </script>

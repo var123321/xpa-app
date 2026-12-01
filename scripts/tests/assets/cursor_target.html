@@ -12,31 +12,43 @@
     background: linear-gradient(#dfe7ef, #b9c6d6);
     color: #123; font: 24px sans-serif;
   }
+  /* Readback sentinel: visible text in the uiautomator dump (Device.page_status), out of the way
+     of the cursor's clicks (pointer-events: none, top-left corner, behind the page content). */
+  #status { position: fixed; top: 0; left: 0; z-index: 10; pointer-events: none;
+            font: 12px/1.4 monospace; color: #123; background: rgba(255,255,255,.8);
+            padding: 1px 4px; }
 </style>
 </head>
 <body>
 <!--
   Target page for scripts/tests/cursor_tests.py. It reports what the Fulguris Android TV cursor
-  does to it by changing document.title (which Fulguris mirrors into the toolbar label, readable
-  over adb without a screenshot):
+  does to it through a `status: <value>` sentinel node (read over adb with Device.page_status;
+  document.title is kept as a legacy channel but no longer reaches the tool bar label, which
+  shows only the site's domain):
     - mouseover -> "hover"                  (SOURCE_MOUSE hover reaches the page)
     - click     -> "<clientX>,<clientY>"    (the click lands, and where)
     - scroll    -> "sy<scrollY>"            (pushing past an edge scrolls the page)
 -->
 <a id="target" href="javascript:void 0"
-   onclick="document.title=Math.round(event.clientX)+','+Math.round(event.clientY); return false;">
+   onclick="report(Math.round(event.clientX)+','+Math.round(event.clientY)); return false;">
    Cursor test target
 </a>
+<div id="status">status: start</div>
 <script>
-  // Hover events only set the title when we're in the initial or hover state so that
+  var state = 'start';
+  function report(value) {
+    state = value;
+    document.title = value;                                          // legacy channel
+    document.getElementById('status').textContent = 'status: ' + value;
+  }
+  // Hover events only report when we're in the initial or hover state so that
   // periodic hover dispatches don't overwrite a click/scroll result the test is about to read.
   document.getElementById('target').addEventListener('mouseover', function () {
-    if (document.title === 'start' || document.title === 'hover') document.title = 'hover';
+    if (state === 'start' || state === 'hover') report('hover');
   });
   window.addEventListener('scroll', function () {
-    document.title = 'sy' + Math.round(window.scrollY);
+    report('sy' + Math.round(window.scrollY));
   });
 </script>
 </body>
 </html>
-

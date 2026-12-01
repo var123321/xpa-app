@@ -19,6 +19,7 @@
             android:id="@+id/app_icon"
             android:layout_width="48dp"
             android:layout_height="48dp"
+            android:importantForAccessibility="no"
             tools:srcCompat="@drawable/ic_apps" />
 
         <TextView
@@ -29,7 +30,6 @@
             android:textAppearance="?android:attr/textAppearanceMedium"
             android:textStyle="bold"
             tools:text="My Nice App" />
-            />
 
     </LinearLayout>
 

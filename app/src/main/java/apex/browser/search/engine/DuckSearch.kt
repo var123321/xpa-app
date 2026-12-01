@@ -13,6 +13,6 @@ import apex.browser.R
  */
 class DuckSearch : BaseSearchEngine(
     "file:///android_asset/duckduckgo.webp",
-    "https://duckduckgo.com/?t=fulguris&q=",
+    "https://duckduckgo.com/?t=apex&q=",
     R.string.search_engine_duckduckgo
 )

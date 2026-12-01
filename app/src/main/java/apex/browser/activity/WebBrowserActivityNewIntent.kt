@@ -9,15 +9,18 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
 import apex.browser.R
 import apex.browser.app
+import apex.browser.browser.sessions.FocusSpaces
 import apex.browser.constant.INTENT_ORIGIN
 import apex.browser.di.configPrefs
 import apex.browser.enums.IncomingUrlAction
 import apex.browser.extensions.log
+import apex.browser.extensions.ToastKind
 import apex.browser.extensions.makeSnackbar
 import apex.browser.extensions.topPrivateDomain
 import apex.browser.settings.preferences.DomainPreferences
 import apex.browser.utils.QUERY_PLACE_HOLDER
 import apex.browser.utils.extractUrlFromText
+import apex.browser.utils.isSpecialUrl
 import apex.browser.utils.smartUrlFilter
 import apex.browser.view.UrlInitializer
 import timber.log.Timber
@@ -38,6 +41,38 @@ fun WebBrowserActivity.extractSearchFromIntent(intent: Intent): String? {
 }
 
 /**
+ * Extract a shared-space link (`apex://space/v1/…`) from an intent, if there is one.
+ *
+ * Handles both ways a link can arrive:
+ *
+ *  * `ACTION_VIEW` with the link as the intent data — tapping the link;
+ *  * `ACTION_SEND` with the link embedded in shared text — forwarding a chat message
+ *    that mentions it. The share text we generate wraps the link in a sentence, so the
+ *    link is located rather than assumed to be the whole body.
+ *
+ * @return the link, or `null` when the intent is not about a space.
+ */
+private fun WebBrowserActivity.focusSpaceLinkFrom(aIntent: Intent?): String? {
+    if (aIntent == null) {
+        return null
+    }
+    aIntent.dataString?.let { data ->
+        if (FocusSpaces.isSpaceLink(data)) {
+            return data.trim()
+        }
+    }
+    if (aIntent.action == Intent.ACTION_SEND) {
+        val text = aIntent.getStringExtra(Intent.EXTRA_TEXT) ?: return null
+        val start = text.indexOf(FocusSpaces.PREFIX, ignoreCase = true)
+        if (start >= 0) {
+            // The payload is base64url: no spaces, so the first space ends the link.
+            return text.substring(start).trim().substringBefore(' ').trim()
+        }
+    }
+    return null
+}
+
+/**
  * Handle a new intent from the the main BrowserActivity.
  * TODO: That implementation is so ugly… try and improve that.
  * @param aIntent the intent to handle, may be null.
@@ -46,6 +81,15 @@ fun WebBrowserActivity.extractSearchFromIntent(intent: Intent): String? {
 fun WebBrowserActivity.doOnNewIntent(aIntent: Intent?, aIncognitoStartup: Boolean = false)  {
     // Log intent details for debugging
     aIntent?.log("doOnNewIntent")
+
+    // Shareable "Focus Spaces": an apex://space/v1/… link restores a whole session.
+    // Checked before anything else so it never goes through the domain rules or a
+    // tab load (the scheme is not loadable in a WebView).
+    focusSpaceLinkFrom(aIntent)?.let { link ->
+        // The payload is chosen by whichever app sent the link, so ask first.
+        confirmImportFocusSpace(link)
+        return
+    }
 
     // Custom action that does not carry a URL: open the configuration settings bottom sheet
     // (works on cold start through onTabChanged's intent consumption and on hot start through
@@ -105,7 +149,14 @@ fun WebBrowserActivity.doOnNewIntent(aIntent: Intent?, aIncognitoStartup: Boolea
 
         // Define a lambda we can reuse below
         val createNewTab = {
-            tabsManager.newTab(UrlInitializer(url), true).iIntent = aIntent
+            // Internal apex:// pages need their own initializer: handing the raw
+            // scheme to the WebView shows ERR_UNKNOWN_URL_SCHEME.
+            val initializer = if (url.isSpecialUrl()) {
+                tabsManager.tabInitializerForSpecialUrl(url)
+            } else {
+                UrlInitializer(url)
+            }
+            tabsManager.newTab(initializer, true).iIntent = aIntent
             // Avoid showing two tabs when starting incognito mode
             if (aIncognitoStartup) {
                 // Delete the default tab that was created at startup
@@ -130,20 +181,13 @@ fun WebBrowserActivity.doOnNewIntent(aIntent: Intent?, aIncognitoStartup: Boolea
                     createNewTab()
                 }
 
-                IncomingUrlAction.INCOGNITO_TAB -> {
-                    Timber.d("onNewIntent - Opening URL in incognito tab as per domain settings: $url")
-                    // Open in incognito - need to start IncognitoActivity
-                    val incognitoIntent = IncognitoActivity.createIntent(this, uri)
-                    startActivity(incognitoIntent)
-                }
-
                 IncomingUrlAction.BLOCK -> {
                     Timber.d("onNewIntent - Blocking URL as per domain settings: $url")
                     // Display snackbar to inform user
                     runOnUiThread {
                         val host = uri.host ?: "unknown"
                         val domain = host.topPrivateDomain ?: host
-                        makeSnackbar(getString(R.string.message_blocked_domain, domain), Snackbar.LENGTH_LONG, if (configPrefs.toolbarsBottom) Gravity.TOP else Gravity.BOTTOM)
+                        makeSnackbar(getString(R.string.message_blocked_domain, domain), Snackbar.LENGTH_LONG, if (configPrefs.toolbarsBottom) Gravity.TOP else Gravity.BOTTOM, ToastKind.WARNING)
                             .setAction(R.string.settings) {
                                 showDomainSettings(domain)
                             }
@@ -163,10 +207,6 @@ fun WebBrowserActivity.doOnNewIntent(aIntent: Intent?, aIncognitoStartup: Boolea
                             .setMessage(getString(R.string.dialog_message_incoming_url, subject, url))
                             .setPositiveButton(R.string.action_open) { _, _ ->
                                 createNewTab()
-                            }
-                            .setNeutralButton(R.string.incognito) { _, _ ->
-                                val incognitoIntent = IncognitoActivity.createIntent(this, uri)
-                                startActivity(incognitoIntent)
                             }
                             .setNegativeButton(R.string.action_cancel, null)
                             .show()

@@ -22,6 +22,7 @@ import apex.browser.constant.FILE
 import apex.browser.constant.Schemes
 import apex.browser.constant.Uris
 import apex.browser.html.bookmark.BookmarkPageFactory
+import apex.browser.search.AddressInput
 import apex.browser.html.download.DownloadPageFactory
 import apex.browser.html.history.HistoryPageFactory
 import apex.browser.html.homepage.HomePageFactory
@@ -68,6 +69,12 @@ fun smartUrlFilter(url: String, canBeSearch: Boolean, searchUrl: String): Pair<S
         if (Patterns.WEB_URL.matcher(inUrl).matches()) {
             return Pair(URLUtil.guessUrl(inUrl),false)
         }
+        // The spec's URL set is wider than [Patterns.WEB_URL]: localhost with an
+        // optional port and bare IPv4 literals are addresses too, never searches.
+        if (AddressInput.looksLikeUrl(inUrl)) {
+            val guessed = URLUtil.guessUrl(inUrl)
+            return Pair(if (guessed.isBlank()) inUrl else guessed, false)
+        }
     }
 
     return if (canBeSearch) {
@@ -102,7 +109,7 @@ fun extractUrlFromText(text: String?): String? {
  * @return true if the url is a bookmark url, false otherwise.
  */
 fun String?.isBookmarkUri(): Boolean =
-    this == Uris.FulgurisBookmarks || this == Uris.AboutBookmarks
+    this == Uris.ApexBookmarks || this == Uris.AboutBookmarks
 
 /**
  * Determines if the url is a url for the bookmark page.
@@ -110,7 +117,7 @@ fun String?.isBookmarkUri(): Boolean =
  * @return true if the url is a bookmark url, false otherwise.
  */
 fun String?.isHomeUri(): Boolean =
-    this == Uris.FulgurisHome || this == Uris.AboutHome
+    this == Uris.ApexHome || this == Uris.AboutHome
 
 /**
  * Determines if the url is a url for the bookmark page.
@@ -118,7 +125,7 @@ fun String?.isHomeUri(): Boolean =
  * @return true if the url is a bookmark url, false otherwise.
  */
 fun String?.isIncognitoUri(): Boolean =
-    this == Uris.FulgurisIncognito || this == Uris.AboutIncognito
+    this == Uris.ApexIncognito || this == Uris.AboutIncognito
 
 /**
  * Determines if the url is a url for the bookmark page.
@@ -126,12 +133,20 @@ fun String?.isIncognitoUri(): Boolean =
  * @return true if the url is a bookmark url, false otherwise.
  */
 fun String?.isHistoryUri(): Boolean =
-    this == Uris.FulgurisHistory || this == Uris.AboutHistory
+    this == Uris.ApexHistory || this == Uris.AboutHistory
 
 
 /**
  * Returns whether the given url is the bookmarks/history page or a normal website
- * TODO: Review every usage of that one
+ *
+ * Recognises an internal page two ways: by its generated file path, and by its
+ * scheme+host. The scheme branch used to be enabled and was commented out because
+ * [apex.browser.browser.TabsManager.tabInitializerForSpecialUrl] then mapped every
+ * internal URL to the home initializer (a History tab came back as Home). That
+ * mapping is fixed, so the branch can be on again — without it, a tab whose stored
+ * URL is the internal `apex://home` falls through to the bundle initializer and
+ * gets handed straight to the WebView, which reports ERR_UNKNOWN_URL_SCHEME on
+ * every cold start.
  */
 fun String?.isSpecialUrl(): Boolean =
     this != null
@@ -141,8 +156,12 @@ fun String?.isSpecialUrl(): Boolean =
             || this.endsWith(HistoryPageFactory.FILENAME)
             || this.endsWith(HomePageFactory.FILENAME)
             || this.endsWith(IncognitoPageFactory.FILENAME))
-            // TODO: That's somehow causing History page to be restored as Home page
-            /*|| this.startsWith(Schemes.Fulguris + "://")*/)
+            || this.isHomeUri()
+            || this.isBookmarkUri()
+            || this.isHistoryUri()
+            || this.isIncognitoUri()
+            || this == Uris.ApexStart
+            || this == Uris.ApexDownloads)
 
 /**
  * Check if this URL is using the specified scheme.
@@ -156,7 +175,7 @@ fun String?.isScheme(aScheme: String): Boolean =
  * Check if this URL is using any application specific schemes.
  */
 fun String?.isAppScheme(): Boolean =
-    isScheme(Schemes.Fulguris)
+    isScheme(Schemes.Apex)
             || isScheme(Schemes.About)
 
 /**
@@ -199,7 +218,7 @@ fun String?.isStartPageUrl(): Boolean =
 fun String?.isIncognitoPageUrl(): Boolean =
     this != null && this.startsWith(FILE) && this.endsWith(IncognitoPageFactory.FILENAME)
 
-private val ACCEPTED_URI_SCHEMA = Pattern.compile("(?i)((?:http|https|file)://|(?:inline|data|about|javascript|fulguris):|(?:.*:.*@))(.*)")
+private val ACCEPTED_URI_SCHEMA = Pattern.compile("(?i)((?:http|https|file)://|(?:inline|data|about|javascript|apex):|(?:.*:.*@))(.*)")
 const val QUERY_PLACE_HOLDER = "%s"
 private const val URL_ENCODED_SPACE = "%20"
 

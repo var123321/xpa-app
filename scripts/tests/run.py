@@ -40,6 +40,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import sys
 import time
 import traceback
@@ -56,27 +57,43 @@ import rotation_tests
 import settings_tests
 import toolbar_hide_tests
 import link_handling_tests
+import homepage_pom_tests
+import tab_swipe_tests
+import security_tests
+import home_customise_tests
 
 # All tests across every suite, plus a merged description map for the reports.
 ALL_TESTS = (suite.ALL_TESTS + smoke_tests.ALL_TESTS + cursor_tests.ALL_TESTS
              + rotation_tests.ALL_TESTS + settings_tests.ALL_TESTS
-             + toolbar_hide_tests.ALL_TESTS + link_handling_tests.ALL_TESTS)
+             + toolbar_hide_tests.ALL_TESTS + link_handling_tests.ALL_TESTS
+             + homepage_pom_tests.ALL_TESTS + tab_swipe_tests.ALL_TESTS
+             + home_customise_tests.ALL_TESTS
+             + security_tests.ALL_TESTS)
 TEST_DESCRIPTIONS = {**suite.TEST_DESCRIPTIONS, **smoke_tests.TEST_DESCRIPTIONS,
                      **cursor_tests.TEST_DESCRIPTIONS, **rotation_tests.TEST_DESCRIPTIONS,
                      **settings_tests.TEST_DESCRIPTIONS,
                      **toolbar_hide_tests.TEST_DESCRIPTIONS,
-                     **link_handling_tests.TEST_DESCRIPTIONS}
+                     **link_handling_tests.TEST_DESCRIPTIONS,
+                     **homepage_pom_tests.TEST_DESCRIPTIONS,
+                     **tab_swipe_tests.TEST_DESCRIPTIONS,
+                     **home_customise_tests.TEST_DESCRIPTIONS,
+                     **security_tests.TEST_DESCRIPTIONS}
 
-# Named feature groups that can be run as a subset via --group. url_field_tests has no groups of
-# its own; cursor_tests defines the cursor feature groups. "cursor" is a convenience alias for all
-# of them, and "all" runs every test.
+# Named feature groups that can be run as a subset via --group. The address-bar groups come
+# from url_field_tests; cursor_tests defines the cursor feature groups. "cursor" is a
+# convenience alias for all of them, and "all" runs every test.
 FEATURE_GROUPS = dict(smoke_tests.FEATURE_GROUPS)
+FEATURE_GROUPS.update(suite.FEATURE_GROUPS)
 FEATURE_GROUPS.update(cursor_tests.FEATURE_GROUPS)
 FEATURE_GROUPS["cursor"] = cursor_tests.ALL_TESTS
 FEATURE_GROUPS.update(rotation_tests.FEATURE_GROUPS)
 FEATURE_GROUPS.update(settings_tests.FEATURE_GROUPS)
 FEATURE_GROUPS.update(toolbar_hide_tests.FEATURE_GROUPS)
 FEATURE_GROUPS.update(link_handling_tests.FEATURE_GROUPS)
+FEATURE_GROUPS.update(homepage_pom_tests.FEATURE_GROUPS)
+FEATURE_GROUPS.update(tab_swipe_tests.FEATURE_GROUPS)
+FEATURE_GROUPS.update(home_customise_tests.FEATURE_GROUPS)
+FEATURE_GROUPS.update(security_tests.FEATURE_GROUPS)
 FEATURE_GROUPS["all"] = ALL_TESTS
 
 
@@ -122,6 +139,45 @@ def run_one(t, device, ctx: dict) -> tuple[float, str | None]:
     if not framework.keep_tabs() and framework.tabs_opened() > 0:
         device.close_tabs(framework.tabs_opened())
     return elapsed, result
+
+
+#: The app's own direct-ad system persists its on/off switch in this file. It is a
+#: separate SharedPreferences file, not the main settings one.
+AD_PREFS_PATH = "shared_prefs/direct_ads_prefs.xml"
+
+
+def _disable_direct_ads(device) -> str:
+    """Turn the app's direct-ad system off for the duration of the run.
+
+    ``DirectAdSystem`` opens a NEW in-app tab every 4 page loads (and after a 15 s
+    cooldown) pointing at a Monetag direct link. That tab becomes the current one,
+    so an address-bar test that navigated to its own page suddenly reads — and types
+    into — the ad page instead: the observed symptom was ``resultsearchnow.com``
+    (the Monetag redirect target) replacing example.com midway through a test, which
+    then read an empty field because the overlay had been dismissed by the tab swap.
+    Every ad also leaves a tab behind, which is why a session drifted to 4+ tabs.
+
+    Flipping the persisted switch is the least invasive way to get a deterministic
+    page: it is host-side, needs no product-code change, and it is the same prefs
+    rewrite the cursor suite already does. The app is stopped first so it cannot
+    write its in-memory value back over ours on exit.
+
+    Returns a short status line for the run header.
+    """
+    device.force_stop()
+    xml = device.read_prefs(AD_PREFS_PATH)
+    if "<map" not in xml:
+        # Not created yet: write a minimal file, which makes the code default (on)
+        # irrelevant because the stored value now wins.
+        xml = ('<?xml version=\'1.0\' encoding=\'utf-8\' standalone=\'yes\' ?>\n'
+               "<map>\n</map>\n")
+    if '<boolean name="enabled"' in xml:
+        xml = re.sub(r'<boolean name="enabled" value="[^"]*" />',
+                     '<boolean name="enabled" value="false" />', xml)
+    else:
+        xml = xml.replace("</map>", '    <boolean name="enabled" value="false" />\n</map>')
+    device.write_prefs(AD_PREFS_PATH, xml)
+    return "direct-ad system disabled (no ad tabs stealing the page)"
 
 
 def _status(error: str | None) -> str:
@@ -177,6 +233,34 @@ def main() -> int:
         print(f"  config: {config['config_id']}  "
               f"({config['orientation']}, rot {config['rotation']}°, sw{config['smallest_width_dp']}dp, "
               f"Android {config['android']})")
+        # Start from a single home tab. The app's session persists across runs and
+        # belongs to whoever used it last: a leftover page can redirect or open a
+        # popunder that steals the current tab *while a test is navigating*, so the
+        # label/focus assertions then read another site's state.
+        if not args.keep_tabs:
+            try:
+                before = adb.tab_count(device.id)
+                if adb.close_all_tabs(device.id):
+                    print(f"  tabs: {before if before is not None else '?'} -> 1 (start state)")
+                else:
+                    print(f"  note: could not reset tabs (session hygiene); continuing")
+            except Exception as e:  # noqa: BLE001 - hygiene must never fail a run
+                print(f"  note: tab reset failed ({e}); continuing")
+        # A phone left plugged in drops into Doze mid-run; while dozing, injected keys
+        # are swallowed and every UI read comes back empty, which fails tests for
+        # reasons that have nothing to do with the app. Hold it awake for the run.
+        try:
+            adb.keep_awake(device.id, True)
+            adb.ensure_awake(device.id)
+            print(f"  awake: held awake for the run (was {adb.wakefulness(device.id)})")
+        except Exception as e:  # noqa: BLE001 - must never fail a run
+            print(f"  note: could not hold the device awake ({e}); continuing")
+        # The app's own direct-ad system opens a new tab every 4 page loads and that
+        # tab steals the page under test (see _disable_direct_ads).
+        try:
+            print(f"  ads: {_disable_direct_ads(device)}")
+        except Exception as e:  # noqa: BLE001 - must never fail a run
+            print(f"  note: could not disable the direct-ad system ({e}); continuing")
         ctx: dict = {"notes": []}
         passed = 0
         timings: list[tuple[str, float]] = []
@@ -195,6 +279,11 @@ def main() -> int:
                     adb.post_test_notification(device.id, f"({i}/{len(tests)}) {t.__name__}")
                 except Exception:  # noqa: BLE001 - notification is cosmetic; never fail a run
                     pass
+            # Cheap guard: a long test can still outlive the screen-off window.
+            try:
+                adb.ensure_awake(device.id)
+            except Exception:  # noqa: BLE001 - never fail a run over this
+                pass
             elapsed, error = run_one(t, device, ctx)
             timings.append((t.__name__, elapsed))
             record = {"name": t.__name__, "status": _status(error), "duration_s": round(elapsed, 1)}
@@ -243,6 +332,10 @@ def main() -> int:
                 first = f"  saved (compared to {previous['timestamp']}) -> {os.path.relpath(yaml_path)}"
             print(first + f"  [+ {os.path.basename(md_path)}]")
 
+        try:
+            adb.keep_awake(device.id, False)
+        except Exception:  # noqa: BLE001 - restoring is best effort
+            pass
         if saved_state is not None:
             device.restore_orientation(*saved_state)
     print(f"\nTotal: {time.monotonic() - total_start:.1f}s across {len(devices)} device(s)")

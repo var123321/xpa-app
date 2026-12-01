@@ -1,0 +1,55 @@
+# Fulguris UI test run — 22120RN86G · portrait-0-sw360
+timestamp: '2026-11-26T20:46:22+00:00'
+device:
+  serial: adb-u8qg5h5lbmfijv89-cx68ZV._adb-tls-connect._tcp
+  model: 22120RN86G
+  brand: Redmi
+  product_name: 22120RN86G
+  android: '14'
+config:
+  id: portrait-0-sw360
+  orientation: portrait
+  rotation: 0
+  smallest_width_dp: 360
+package: com.apex.browser.full.agent.debug
+options:
+  restart: false
+  keep_tabs: false
+  orientation: null
+  test_filter: null
+  group: home-customise
+summary:
+  passed: 3
+  failed: 5
+  total: 8
+  duration_s: 228.8
+tests:
+- name: test_home_customise_sheet_opens
+  status: pass
+  duration_s: 33.2
+- name: test_home_customise_cards_per_row
+  status: fail
+  duration_s: 20.9
+  message: Customise Home sheet did not open
+- name: test_home_customise_hide_labels
+  status: fail
+  duration_s: 26.5
+  message: tile labels are still on screen after turning 'Show site names' off
+- name: test_home_customise_sections_hidden_but_gear_reachable
+  status: fail
+  duration_s: 32.6
+  message: greeting should be hidden
+- name: test_home_customise_reset_layout
+  status: error
+  duration_s: 19.9
+  message: _require() got an unexpected keyword argument 'lowest'
+- name: test_home_favorites_hidden_until_starred
+  status: error
+  duration_s: 20.7
+  message: _require() got an unexpected keyword argument 'lowest'
+- name: test_home_favorites_from_tile_long_press
+  status: pass
+  duration_s: 26.4
+- name: test_home_customise_group_order
+  status: pass
+  duration_s: 45.6

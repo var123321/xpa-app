@@ -31,6 +31,7 @@ import android.view.Menu
 import android.view.MenuItem
 import dagger.hilt.android.AndroidEntryPoint
 import apex.browser.R
+import apex.browser.extensions.toast
 import apex.browser.databinding.ActivityCodeEditorBinding
 import apex.browser.userscript.UserScriptManager
 import io.github.rosemoe.sora.lang.Language
@@ -285,7 +286,7 @@ class CodeEditorActivity : ThemedActivity() {
         clipboard.setPrimaryClip(clip)
 
         // Show toast
-        android.widget.Toast.makeText(this, R.string.message_code_copied, android.widget.Toast.LENGTH_SHORT).show()
+        toast(R.string.message_code_copied)
     }
 
     companion object {

@@ -48,6 +48,13 @@ public final class Utils {
 
     private static final String TAG = "Utils";
 
+    /**
+     * Extra carried by home-screen shortcut intents to signal that the
+     * browser should open the URL in full-screen "app mode" (no toolbar,
+     * no status bar).
+     */
+    public static final String EXTRA_FULLSCREEN_SHORTCUT = "apex.browser.FULLSCREEN_SHORTCUT";
+
     private Utils() {}
 
     /**
@@ -249,8 +256,14 @@ public final class Utils {
     public static void createShortcut(@NonNull Activity activity,
                                       @NonNull HistoryEntry historyEntry,
                                       @NonNull Bitmap favicon) {
+        // Use an explicit intent targeting our own MainActivity so Android
+        // routes it directly to us (not to any browser) and so we can carry
+        // the fullscreen flag without it being stripped.
         Intent shortcutIntent = new Intent(Intent.ACTION_VIEW);
         shortcutIntent.setData(Uri.parse(historyEntry.getUrl()));
+        shortcutIntent.setClassName(activity, "apex.browser.activity.MainActivity");
+        shortcutIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        shortcutIntent.putExtra(EXTRA_FULLSCREEN_SHORTCUT, true);
 
         final String title = TextUtils.isEmpty(historyEntry.getTitle()) ? activity.getString(R.string.untitled) : historyEntry.getTitle();
 

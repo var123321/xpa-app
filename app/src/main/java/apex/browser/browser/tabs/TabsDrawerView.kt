@@ -1,18 +1,23 @@
 package apex.browser.browser.tabs
 
+import apex.browser.R
 import apex.browser.browser.TabsView
 import apex.browser.activity.WebBrowserActivity
 import apex.browser.browser.WebBrowser
 import apex.browser.databinding.TabDrawerViewBinding
 import apex.browser.di.configPrefs
 import apex.browser.extensions.inflater
+import apex.browser.extensions.isDarkTheme
 import apex.browser.utils.ItemDragDropSwipeHelper
 import apex.browser.utils.fixScrollBug
 import apex.browser.view.WebPageTab
 import android.content.Context
 import android.util.AttributeSet
 import android.view.View
+import android.view.animation.DecelerateInterpolator
 import android.widget.LinearLayout
+import androidx.core.content.ContextCompat
+import androidx.core.content.res.ResourcesCompat
 import androidx.recyclerview.widget.DefaultItemAnimator
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -52,10 +57,20 @@ class TabsDrawerView @JvmOverloads constructor(
 
         tabsAdapter = TabsDrawerAdapter(webBrowser)
 
+        applyDarkChrome()
+        applyEntranceStagger()
+
         iBinding.tabsList.apply {
             //setLayerType(View.LAYER_TYPE_NONE, null)
             // We don't want that morphing animation for now
-            (itemAnimator as DefaultItemAnimator).supportsChangeAnimations = false
+            val animator = DefaultItemAnimator().apply {
+                supportsChangeAnimations = false
+            }
+            itemAnimator = animator
+            // Tuned feel: quick dissolves, a touch longer moves so reordering reads clearly.
+            animator.addDuration = 200
+            animator.removeDuration = 170
+            animator.moveDuration = 260
             // Reverse layout if using bottom tool bars
             // LinearLayoutManager.setReverseLayout is also adjusted from BrowserActivity.setupToolBar
             val lm = LinearLayoutManager(context, RecyclerView.VERTICAL, context.configPrefs.toolbarsBottom)
@@ -74,6 +89,86 @@ class TabsDrawerView @JvmOverloads constructor(
 
         mItemTouchHelper = ItemTouchHelper(callback)
         mItemTouchHelper?.attachToRecyclerView(iBinding.tabsList)
+    }
+
+    /**
+     * Swap the fixed light zine chrome for its graphite counterpart in dark themes:
+     * drawer background, header title, bottom pill and action icon tints. Card colors
+     * are handled by [TabsDrawerAdapter] at bind time.
+     */
+    private fun applyDarkChrome() {
+        if (!context.isDarkTheme()) return
+        val ink = ContextCompat.getColor(context, R.color.tab_text_foreground_dark)
+        background = ResourcesCompat.getDrawable(resources, R.color.tab_background_dark, null)
+        // Header serif title
+        iBinding.textOpenTabsTitle.setTextColor(ink)
+        // Bottom action bar icons stay light on graphite
+        iBinding.actionCloseAllTabs.setColorFilter(ink)
+        iBinding.actionRestorePage.setColorFilter(ink)
+        iBinding.actionSessions.setColorFilter(ink)
+        iBinding.actionHistory.setColorFilter(ink)
+        // Floating bottom pill takes the graphite surface
+        iBinding.bottomPill.background =
+            ResourcesCompat.getDrawable(resources, R.drawable.hatch_bottom_pill_dark, null)
+    }
+
+    /**
+     * Staggered entrance for the tab cards the first time the list appears (~70 ms apart):
+     * a small rise + fade, soft decelerate. Only on the empty-to-filled transition so
+     * routine refreshes stay instant (motion restraint).
+     */
+    private fun applyEntranceStagger() {
+        var hadTabs = false
+        tabsAdapter.registerAdapterDataObserver(object : RecyclerView.AdapterDataObserver() {
+            override fun onChanged() {
+                maybeStagger()
+            }
+
+            override fun onItemRangeInserted(positionStart: Int, itemCount: Int) {
+                maybeStagger()
+            }
+
+            fun maybeStagger() {
+                if (hadTabs || tabsAdapter.itemCount == 0) {
+                    if (tabsAdapter.itemCount > 0) hadTabs = true
+                    return
+                }
+                hadTabs = true
+                if (!isLaidOut) {
+                    // Too early to trust child measurements; let first layout settle.
+                    post { staggerVisibleChildren() }
+                } else {
+                    staggerVisibleChildren()
+                }
+            }
+        })
+    }
+
+    private fun staggerVisibleChildren() {
+        val list = iBinding.tabsList
+        val rise = 22f * resources.displayMetrics.density
+        for (i in 0 until list.childCount) {
+            val child = list.getChildAt(i) ?: continue
+            child.alpha = 0f
+            child.translationY = rise
+            child.scaleX = 0.96f
+            child.scaleY = 0.96f
+            child.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .scaleX(1f)
+                .scaleY(1f)
+                .setDuration(280)
+                .setStartDelay((i * 50).toLong().coerceAtMost(250))
+                .setInterpolator(apex.browser.animation.SpringInterpolators.GENTLE)
+                .withEndAction {
+                    child.translationY = 0f
+                    child.alpha = 1f
+                    child.scaleX = 1f
+                    child.scaleY = 1f
+                }
+                .start()
+        }
     }
 
     /**

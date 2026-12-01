@@ -6,12 +6,17 @@ import apex.browser.activity.WebBrowserActivity
 import apex.browser.browser.WebBrowser
 import apex.browser.databinding.TabDesktopViewBinding
 import apex.browser.extensions.inflater
+import apex.browser.extensions.isDarkTheme
+import apex.browser.extensions.pressScale
 import apex.browser.utils.ItemDragDropSwipeHelper
 import apex.browser.view.WebPageTab
 import android.content.Context
 import android.util.AttributeSet
 import android.view.View
+import android.widget.ImageButton
 import androidx.constraintlayout.widget.ConstraintLayout
+import androidx.core.content.ContextCompat
+import androidx.core.view.isVisible
 import androidx.recyclerview.widget.DefaultItemAnimator
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -59,6 +64,47 @@ class TabsDesktopView @JvmOverloads constructor(
         val callback: ItemTouchHelper.Callback = ItemDragDropSwipeHelper(tabsAdapter, true, false, ItemTouchHelper.END or ItemTouchHelper.START)
         iItemTouchHelper = ItemTouchHelper(callback)
         iItemTouchHelper?.attachToRecyclerView(iBinding.tabsList)
+
+        applyShelfChrome()
+    }
+
+    /**
+     * Style the tab actions cluster as one paper card matching the tab chips and the
+     * floating bar (cream in light, graphite in dark, 1dp hairline, no elevation).
+     * The glyphs take the same ink as the chip titles, and get the shared press feedback.
+     */
+    private fun applyShelfChrome() {
+        val dark = context.isDarkTheme()
+        iBinding.actionButtonsCard.apply {
+            setCardBackgroundColor(
+                ContextCompat.getColor(context, if (dark) R.color.tab_surface_dark else R.color.tab_surface)
+            )
+            strokeColor = ContextCompat.getColor(
+                context, if (dark) R.color.tab_border_dark else R.color.tab_border
+            )
+            strokeWidth = resources.getDimensionPixelSize(R.dimen.settings_stroke_width)
+        }
+        val ink = ContextCompat.getColor(
+            context, if (dark) R.color.tab_text_foreground_dark else R.color.tab_text_foreground
+        )
+        listOf(
+            iBinding.actionCloseAllTabs,
+            iBinding.actionRestoreAllPages,
+            iBinding.actionRestorePage,
+            iBinding.actionNewTab,
+            iBinding.actionSessions
+        ).forEach {
+            it.setColorFilter(ink)
+            it.pressScale()
+        }
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        // Five 48dp actions plus room to still read a tab chip: below this the strip
+        // belongs to the tabs and the action cluster steps aside (phones in portrait).
+        val minWidth = (kTabsActionsMinWidthDp * resources.displayMetrics.density).toInt()
+        iBinding.actionButtonsCard.isVisible = w >= minWidth
     }
 
     /**
@@ -67,15 +113,32 @@ class TabsDesktopView @JvmOverloads constructor(
      */
     private fun updateTabActionButtons() {
         // If more than one tab, enable close all tabs button
-        iBinding.actionCloseAllTabs.isEnabled = webBrowser.getTabModel().allTabs.count()>1
+        setActionEnabled(iBinding.actionCloseAllTabs, webBrowser.getTabModel().allTabs.count() > 1)
         // If we have more than one tab in our closed tabs list enable restore all pages button
-        iBinding.actionRestoreAllPages.isEnabled = ((webBrowser as WebBrowserActivity).tabsManager.closedTabs.bundleStack.count() ?: 0) > 1
+        setActionEnabled(
+            iBinding.actionRestoreAllPages,
+            ((webBrowser as WebBrowserActivity).tabsManager.closedTabs.bundleStack.count() ?: 0) > 1
+        )
         // If we have at least one tab in our closed tabs list enable restore page button
-        iBinding.actionRestorePage.isEnabled = ((webBrowser as WebBrowserActivity).tabsManager.closedTabs.bundleStack.count() ?: 0) > 0
+        setActionEnabled(
+            iBinding.actionRestorePage,
+            ((webBrowser as WebBrowserActivity).tabsManager.closedTabs.bundleStack.count() ?: 0) > 0
+        )
         // No sessions in incognito mode
         if (webBrowser.isIncognito()) {
             iBinding.actionSessions.visibility = View.GONE
         }
+    }
+
+    /**
+     * Enable/disable a tab action and show the state the way the tool bar's navigation
+     * buttons do — a quiet glyph fades to 35% rather than staying full-strength while it
+     * does nothing (the icon has a ColorFilter, so the platform's disabled alpha would
+     * not show through on its own).
+     */
+    private fun setActionEnabled(button: ImageButton, enabled: Boolean) {
+        button.isEnabled = enabled
+        button.alpha = if (enabled) 1f else 0.35f
     }
 
 
@@ -109,6 +172,7 @@ class TabsDesktopView @JvmOverloads constructor(
         tabsAdapter.notifyDataSetChanged()
         updateTabActionButtons()
     }
-
-
 }
+
+/** Below this width the tab actions cluster is hidden so the tabs keep the room. */
+private const val kTabsActionsMinWidthDp = 600

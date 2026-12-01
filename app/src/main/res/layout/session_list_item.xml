@@ -32,8 +32,8 @@
     android:background="@drawable/background_session_item"
         TODO: We could use a custom background and define our own state or reuse one to visualize current session
         See: https://stackoverflow.com/a/21969864/3969362
-
     android:background="?attr/selectableItemBackground"
+
         Make sure we show ripples when touched
     -->
     <com.google.android.material.card.MaterialCardView
@@ -59,8 +59,8 @@
                 android:id="@+id/text_name"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginLeft="@dimen/material_grid_margin"
-                android:layout_marginRight="@dimen/material_grid_margin"
+                android:layout_marginStart="@dimen/material_grid_margin"
+                android:layout_marginEnd="@dimen/material_grid_margin"
                 android:ellipsize="end"
                 android:gravity="center_vertical"
                 android:maxLines="1"
@@ -71,12 +71,23 @@
                 android:id="@+id/text_tab_count"
                 android:layout_width="@dimen/material_grid_touch_large"
                 android:layout_height="wrap_content"
-                android:text="0"
                 android:ellipsize="end"
-                android:fontFamily="sans-serif"
+                android:fontFamily="@font/plus_jakarta_sans"
+                android:textSize="@dimen/settings_text_body"
                 android:gravity="center"
                 android:maxLines="1"
                 android:singleLine="true" />
+
+            <ImageButton
+                android:id="@+id/button_share"
+                style="?android:attr/actionButtonStyle"
+                android:layout_width="@dimen/material_grid_touch_large"
+                android:layout_height="match_parent"
+                android:contentDescription="@string/action_share_space"
+                app:tooltipText="@{@string/action_share_space}"
+                android:scaleType="center"
+                app:srcCompat="@drawable/ic_share_rounded"
+                />
 
             <ImageButton
                 android:id="@+id/button_edit"

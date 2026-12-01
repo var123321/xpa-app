@@ -2,6 +2,7 @@ package apex.browser.di
 
 import apex.browser.adblock.AbpBlockerManager
 import apex.browser.adblock.AbpUserRules
+import apex.browser.adblock.AdblockStats
 import apex.browser.adblock.NoOpAdBlocker
 import apex.browser.browser.TabsManager
 import apex.browser.database.bookmark.BookmarkRepository
@@ -64,6 +65,7 @@ interface HiltEntryPoint {
     val nestedScrollDetectJs: NestedScrollDetect
     val blobDownloadJs: BlobDownload
     val blobHookJs: BlobHook
+    val mediaPlaybackJs: apex.browser.js.MediaPlayback
     val homePageFactory: HomePageFactory
     val abpBlockerManager: AbpBlockerManager
     val noopBlocker: NoOpAdBlocker
@@ -74,6 +76,7 @@ interface HiltEntryPoint {
     val faviconModel: FaviconModel
     val webRtcPermissionsModel: WebRtcPermissionsModel
     val abpUserRules: AbpUserRules
+    val adblockStats: AdblockStats
     val downloadHandler: DownloadHandler
     val downloadManager: DownloadManager
     val downloadsRepository: DownloadsRepository

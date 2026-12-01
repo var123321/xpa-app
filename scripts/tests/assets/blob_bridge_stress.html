@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Blob bridge stress</title>
+<style>
+  body { font: 16px sans-serif; margin: 8px; }
+</style>
+</head>
+<body>
+<h3>Blob bridge stress</h3>
+<div id="st">status: probing</div>
+<script>
+  // `_apexBlobDownload.onFilename` is exposed to every page and is not gated by
+  // a userscript (the GM bridge is). An unfixed build stored every name it was given
+  // and never pruned the map, so a page could grow it until the process died — and the
+  // WebView shares our process, so the whole browser went with it.
+  //
+  // Few iterations of a large name on purpose: this is about retained bytes, not call
+  // count. ITERATIONS * NAME_BYTES (~512 MB) is far past any heap the app can hold,
+  // while the capped build only ever keeps BLOB_FILENAMES_MAX (32) of them.
+  var ITERATIONS = 512;
+  var NAME_BYTES = 1024 * 1024;
+  var st = document.getElementById("st");
+  // One 1 MB string total — the point is the *retained* byte count, so share it across
+  // every call instead of materializing a new one each time (that doubles transient
+  // allocation and roughens an already-stressed process more than the test needs).
+  var big;
+  {
+    var b = "n";
+    while (b.length < NAME_BYTES) b += b;
+    big = b.slice(0, NAME_BYTES);
+  }
+
+  function render(text) {
+    st.textContent = "status: " + text;
+  }
+  render("running");
+
+  var bridge = window._apexBlobDownload;
+  if (!bridge || typeof bridge.onFilename !== "function") {
+    render("no-bridge");
+  } else {
+    var done = 0;
+    function burst() {
+      // A few hundred per tick so the page stays responsive (and the status node
+      // can be read) if the process is being starved of memory.
+      var end = Math.min(done + 32, ITERATIONS);
+      for (; done < end; done++) {
+        bridge.onFilename("blob:stress/" + done, big);
+      }
+      if (done < ITERATIONS) {
+        render("running:" + done);
+        setTimeout(burst, 0);
+      } else {
+        render("done:" + done);
+      }
+    }
+    setTimeout(burst, 0);
+  }
+</script>
+</body>
+</html>

@@ -1,26 +1,29 @@
 package apex.browser.browser.tabs
 
 import apex.browser.R
-import apex.browser.activity.WebBrowserActivity
 import apex.browser.browser.WebBrowser
-import apex.browser.utils.ItemDragDropSwipeAdapter
-import apex.browser.utils.ThemeUtils
-import apex.browser.view.BackgroundDrawable
-import android.content.Context
-import android.content.res.ColorStateList
-import android.content.res.Resources
-import android.graphics.Color
-import android.view.ViewGroup
-import android.widget.ImageView
-import androidx.core.graphics.ColorUtils
-import androidx.core.widget.TextViewCompat
-import androidx.recyclerview.widget.RecyclerView
 import apex.browser.extensions.inflater
 import apex.browser.extensions.isDarkTheme
 import apex.browser.extensions.setImageForTheme
+import apex.browser.utils.ItemDragDropSwipeAdapter
+import android.content.Context
+import android.content.res.Resources
+import android.view.View
+import android.view.ViewGroup
+import android.widget.ImageView
+import androidx.core.content.ContextCompat
+import androidx.core.widget.TextViewCompat
+import androidx.recyclerview.widget.RecyclerView
 
 /**
  * The adapter for horizontal desktop style browser tabs.
+ *
+ * Each chip is a paper card, the same card language as the drawer
+ * ([TabsDrawerAdapter]): 1dp hairline when idle, the mint 2dp ring and bold ink when it
+ * is the foreground tab, italic + muted + 70% when frozen. This replaces the old
+ * page-theme tinting, where the active chip turned whatever colour the page reported —
+ * a card that changes identity per page broke the one-surface language the floating
+ * toolbar follows (cream in every theme, one accent only).
  */
 class TabsDesktopAdapter(
     context: Context,
@@ -29,22 +32,11 @@ class TabsDesktopAdapter(
 ) : TabsAdapter(webBrowser),
     ItemDragDropSwipeAdapter {
 
-
-    private var textColor = Color.TRANSPARENT
-    private var foregroundTabColor: Int = Color.TRANSPARENT
-
-    init {
-        //val backgroundColor = Utils.mixTwoColors(ThemeUtils.getPrimaryColor(context), Color.BLACK, 0.75f)
-        //val foregroundColor = ThemeUtils.getPrimaryColor(context)
-    }
-
     /**
      * From [RecyclerView.Adapter]
      */
     override fun onCreateViewHolder(viewGroup: ViewGroup, i: Int): TabViewHolder {
         val view = viewGroup.context.inflater.inflate(R.layout.tab_list_item_horizontal, viewGroup, false)
-        view.background = BackgroundDrawable(view.context)
-        //val tab = tabList[i]
         return TabViewHolder(view, webBrowser)
     }
 
@@ -67,79 +59,64 @@ class TabsDesktopAdapter(
      *
      */
     private fun updateViewHolderFavicon(viewHolder: TabViewHolder, tab: TabViewState) {
-        // Apply filter to favicon if needed
-        val ba = webBrowser as WebBrowserActivity
-        if (tab.isForeground) {
-            // Make sure that on light theme with dark tab background because color mode we still inverse favicon color if needed, see github.com
-            viewHolder.favicon.setImageForTheme(tab.favicon, ColorUtils.calculateLuminance(foregroundTabColor)<0.2)
-        }
-        else {
-            viewHolder.favicon.setImageForTheme(tab.favicon, ba.isDarkTheme())
-        }
+        // The chip surface is fixed per theme now (no page-theme fill underneath), so the
+        // favicon only needs the theme's own light/dark treatment.
+        viewHolder.favicon.setImageForTheme(tab.favicon, (webBrowser as Context).isDarkTheme())
     }
 
     /**
      *
      */
     private fun updateViewHolderAppearance(viewHolder: TabViewHolder, tab: TabViewState) {
+        val ctx = viewHolder.txtTitle.context
+        val dark = (webBrowser as Context).isDarkTheme()
+        val density = ctx.resources.displayMetrics.density
 
-        // Just to init our default text color
-        if (textColor == Color.TRANSPARENT) {
-            textColor = viewHolder.txtTitle.currentTextColor
-        }
-	
-        if (tab.isForeground) {
-            TextViewCompat.setTextAppearance(viewHolder.txtTitle, R.style.boldText)
-            val newTextColor = (webBrowser as WebBrowserActivity).currentToolBarTextColor
-            viewHolder.txtTitle.setTextColor(newTextColor)
-            viewHolder.exitButton.findViewById<ImageView>(R.id.deleteButton).setColorFilter(newTextColor)
-            // If we just got to the foreground
-            if (tab.isForeground!=viewHolder.tab?.isForeground
-                    // or if our theme color changed
-                    || tab.themeColor!=viewHolder.tab?.themeColor
-                    // or if our theme color is different than our UI color, i.e. using favicon color instead of meta theme
-                    || tab.themeColor!=webBrowser.getUiColor()) {
-
-                val backgroundColor = ThemeUtils.getColor(viewHolder.iCardView.context, R.attr.colorSurface)
-
-                // Pick our color according to settings and states
-                foregroundTabColor = if (webBrowser.isColorMode())
-                    if (tab.themeColor!=Color.TRANSPARENT)
-                    // Use meta theme color if we have one
-                        tab.themeColor
-                    else
-                        if (webBrowser.getUiColor()!=backgroundColor)
-                        // Use favicon extracted color if there is one
-                            webBrowser.getUiColor()
-                        else
-                        // Otherwise use default theme color
-                            backgroundColor
-                else // No color mode just use our theme default background then
-                    backgroundColor
-
-                // Apply proper color then
-                viewHolder.iCardView.backgroundTintList = ColorStateList.valueOf(foregroundTabColor)
-
-                if (foregroundTabColor==backgroundColor) {
-                    // Make sure we can tell which tab is the current one when not using color mode
-                    viewHolder.iCardView.isCheckable = true
-                    viewHolder.iCardView.isChecked = true
-                } else {
-                    viewHolder.iCardView.isChecked = false
-                    viewHolder.iCardView.isCheckable = false
+        // Hatch chips: cream (or graphite) surface, hairline when idle, mint ring when
+        // foreground. Same values as TabsDrawerAdapter, so both tab styles read alike.
+        viewHolder.iCardView.apply {
+            isChecked = tab.isForeground
+            setCardBackgroundColor(
+                ContextCompat.getColor(ctx, if (dark) R.color.tab_surface_dark else R.color.tab_surface)
+            )
+            strokeColor = ContextCompat.getColor(
+                ctx,
+                when {
+                    tab.isForeground -> R.color.tab_primary
+                    dark -> R.color.tab_border_dark
+                    else -> R.color.tab_border
                 }
+            )
+            strokeWidth = ((if (tab.isForeground) 2 else 1) * density).toInt()
+        }
 
+        val ink = ContextCompat.getColor(
+            ctx, if (dark) R.color.tab_text_foreground_dark else R.color.tab_text_foreground
+        )
+        val muted = ContextCompat.getColor(
+            ctx, if (dark) R.color.tab_text_muted_dark else R.color.tab_text_muted
+        )
+        when {
+            tab.isForeground -> {
+                TextViewCompat.setTextAppearance(viewHolder.txtTitle, R.style.boldText)
+                viewHolder.txtTitle.setTextColor(ink)
+                viewHolder.iCardView.alpha = 1f
+            }
+            tab.isFrozen -> {
+                TextViewCompat.setTextAppearance(viewHolder.txtTitle, R.style.italicText)
+                viewHolder.txtTitle.setTextColor(muted)
+                viewHolder.iCardView.alpha = 0.7f
+            }
+            else -> {
+                TextViewCompat.setTextAppearance(viewHolder.txtTitle, R.style.normalText)
+                viewHolder.txtTitle.setTextColor(ink)
+                viewHolder.iCardView.alpha = 1f
             }
         }
-        else {
-            // Reset background color, we did not have to make a backup of it since it's null anyway
-            viewHolder.iCardView.backgroundTintList = null
-            viewHolder.iCardView.isChecked = false
-            viewHolder.iCardView.isCheckable = false
-            // Background tab
-            TextViewCompat.setTextAppearance(viewHolder.txtTitle, if (tab.isFrozen) R.style.italicText else R.style.normalText)
-            viewHolder.txtTitle.setTextColor(textColor)
-            viewHolder.exitButton.findViewById<ImageView>(R.id.deleteButton).setColorFilter(textColor)
-        }
+        viewHolder.exitButton.findViewById<ImageView>(R.id.deleteButton)
+            .setColorFilter(if (tab.isFrozen) muted else ink)
+        // Only the drawer chip carries the ACTIVE badge; the horizontal chip already has
+        // the mint ring. Keep the lookup nullable (see TabViewHolder).
+        viewHolder.activeTag?.visibility = if (tab.isForeground) View.VISIBLE else View.GONE
     }
 }

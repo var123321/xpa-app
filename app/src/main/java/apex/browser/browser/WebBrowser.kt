@@ -47,6 +47,16 @@ interface WebBrowser {
 
     fun showBlockedLocalFileDialog(onPositiveClick: () -> Unit)
 
+    /**
+     * The current page is playing a media file that can be saved.
+     * Implementers should offer a way to download [url] — [apex.browser.activity.WebBrowserActivity]
+     * shows a floating pill over the page.
+     */
+    fun onMediaDownloadAvailable(url: String, mimeType: String)
+
+    /** The current page no longer offers downloadable media (new page, or playback stopped). */
+    fun onMediaDownloadUnavailable()
+
     fun showSnackbar(@StringRes resource: Int)
     
     fun notifyTabViewRemoved(position: Int)
@@ -118,6 +128,16 @@ interface WebBrowser {
     fun onHomepageThemeChanged(theme: String) {}
 
     /**
+     * Notify the controller that the homepage entered or left an immersive mode in which
+     * the native tool bar must stay hidden (e.g. the full-screen pack editor). The page
+     * reports it over the console.debug channel like [onHomepageThemeChanged].
+     * [aTab] identifies the page that asked so the flag does not leak onto other tabs
+     * and can be dropped when that page navigates. Default no-op so implementers only
+     * override what they need.
+     */
+    fun onHomepageImmersive(aTab: WebPageTab, active: Boolean) {}
+
+    /**
      * Notify the controller that it should open the file chooser with the provided callback.
      */
     fun openFileChooser(uploadMsg: ValueCallback<Uri>)
@@ -154,6 +174,12 @@ interface WebBrowser {
      * closed.
      */
     fun onCloseWindow(tab: WebPageTab)
+
+    /**
+     * Number of tabs currently open; used to decide whether a tab may be closed
+     * programmatically (never close the last one).
+     */
+    val tabsCount: Int
 
     /**
      * Hide the search bar from view via animation.

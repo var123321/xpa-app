@@ -62,6 +62,10 @@ fastlane/README.md
 # Local scratch folder (agent temp files etc.)
 /.temp/
 
+# Local secrets (Coarena Model API key etc.) - NEVER COMMIT THESE!
+/.secrets/
+/.env
+
 # Google Play API keys - NEVER COMMIT THESE!
 *-play-store.json
 *-playstore.json

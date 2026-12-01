@@ -225,9 +225,13 @@ public class DownloadHandler {
                 title = R.string.download_no_sdcard_dlg_title;
             }
 
-            Dialog dialog = AlertDialogExtensionsKt.launch(new MaterialAlertDialogBuilder(context).setTitle(title)
-                .setIcon(android.R.drawable.ic_dialog_alert).setMessage(msg)
-                .setPositiveButton(R.string.action_ok, null));
+            // iOS-style notice, matching the rest of the download flow.
+            apex.browser.ui.ios.dialog.IosDownloadUiKt.showIosNotice(
+                context,
+                apex.browser.extensions.ContextExtensionsKt.isDarkTheme(context),
+                context.getString(title),
+                msg,
+                context.getString(R.string.action_ok));
             return;
         }
 
@@ -309,6 +313,8 @@ public class DownloadHandler {
                             iDownloadId = result.iDownloadId;
                             iFilename = result.iFilename;
                             showDownloadPendingSnackbar(ba, context.getString(R.string.download_pending)  + ' ' + iFilename);
+                            // Address-bar progress pill (Hatch design)
+                            ba.showDownloadProgressForId(iDownloadId, iFilename);
                             break;
                     }
                 });
@@ -326,6 +332,8 @@ public class DownloadHandler {
                 ba.showSnackbar( R.string.problem_location_download);
             }
             showDownloadPendingSnackbar(ba, context.getString(R.string.download_pending) + ' ' + iFilename);
+            // Address-bar progress pill (Hatch design)
+            ba.showDownloadProgressForId(iDownloadId, iFilename);
         }
 
         // save download in database
@@ -372,11 +380,13 @@ public class DownloadHandler {
                 title = R.string.download_no_sdcard_dlg_title;
             }
 
-            Dialog dialog = AlertDialogExtensionsKt.launch(new MaterialAlertDialogBuilder(context)
-                .setTitle(title)
-                .setIcon(android.R.drawable.ic_dialog_alert)
-                .setMessage(msg)
-                .setPositiveButton(R.string.action_ok, null));
+            // iOS-style notice, matching the rest of the download flow.
+            apex.browser.ui.ios.dialog.IosDownloadUiKt.showIosNotice(
+                context,
+                apex.browser.extensions.ContextExtensionsKt.isDarkTheme(context),
+                context.getString(title),
+                msg,
+                context.getString(R.string.action_ok));
             return;
         }
 
@@ -436,6 +446,8 @@ public class DownloadHandler {
             ba.showSnackbar( R.string.problem_location_download);
         }
         showDownloadPendingSnackbar(ba, context.getString(R.string.download_pending) + ' ' + iFilename);
+        // Address-bar progress pill (Hatch design)
+        ba.showDownloadProgressForId(iDownloadId, iFilename);
 
         // save download in database
         WebBrowser browserActivity = (WebBrowser) context;

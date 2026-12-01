@@ -1,0 +1,34 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>blob frame</title></head>
+<body>
+<p>frame origin: <span id="o"></span></p>
+<p>bridge: <span id="b">checking</span></p>
+<script>
+  document.getElementById("o").textContent = location.origin;
+  var present = (typeof _apexBlobDownload !== "undefined" && _apexBlobDownload !== null);
+  document.getElementById("b").textContent = present ? "present" : "absent";
+  if (!present) {
+    parent.postMessage("bridge-absent", "*");
+  } else {
+    // Try every shape of the call an attacker could reach for: the current signature
+    // with no token, with a guessed token, and the older four-argument signature.
+    var attempts = 0, lastErr = "";
+    function attempt(fn) {
+      try { fn(); attempts++; } catch (e) { lastErr = String(e); }
+    }
+    attempt(function () {
+      _apexBlobDownload.onConfirmDownload("", "_bc1", "probe.png", "1024", "image/png");
+    });
+    attempt(function () {
+      _apexBlobDownload.onConfirmDownload(
+        "00000000-0000-4000-8000-000000000000", "_bc1", "probe.png", "1024", "image/png");
+    });
+    attempt(function () {
+      _apexBlobDownload.onConfirmDownload("_bc1", "probe.png", "1024", "image/png");
+    });
+    parent.postMessage(attempts > 0 ? "frame-called:" + attempts : "call-threw: " + lastErr, "*");
+  }
+</script>
+</body>
+</html>

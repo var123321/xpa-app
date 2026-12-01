@@ -10,6 +10,7 @@ from __future__ import annotations
 
 BACK = 4
 HOME = 3
+WAKEUP = 224
 DPAD_UP = 19
 DPAD_DOWN = 20
 DPAD_LEFT = 21

@@ -43,6 +43,13 @@ class SearchView @JvmOverloads constructor(
      */
     var isEditGuarded: Boolean = false
 
+    /**
+     * When true the suggestion popup is suppressed because the full-screen
+     * [apex.browser.search.SearchOverlayController] is on screen and owns the
+     * result list. Set by the host while the overlay is showing.
+     */
+    var isSuggestionPopupSuppressed: Boolean = false
+
     private var isBeingClicked: Boolean = false
     private var timePressedNs: Long = 0
 
@@ -180,7 +187,10 @@ class SearchView @JvmOverloads constructor(
     override fun showDropDown() {
         // Suppress during the guard window to avoid the popup flickering open-close-open
         // while the URL is being set and the TV IME's stale commits are being absorbed.
-        if (!isEditing || isEditGuarded) {
+        // Also suppressed entirely while the full-screen search overlay is up: it
+        // renders its own grouped results, and two suggestion surfaces would fight
+        // over focus and the back key.
+        if (!isEditing || isEditGuarded || isSuggestionPopupSuppressed) {
             return
         }
         super.showDropDown()
@@ -194,8 +204,20 @@ class SearchView @JvmOverloads constructor(
         isEditing = true
         isCursorVisible = true
         editListener?.onEditStart()
-        if (!fromPointer) {
-            // The framework shows the keyboard on its own for pointer / touch focus.
+        if (fromPointer) {
+            // A tap on a field that already holds the *navigation* focus does not change
+            // focus, so the framework never calls InputMethodManager.focusIn() and the
+            // soft keyboard would only come up on a *second* tap. Ask for it explicitly,
+            // but only once this touch has been delivered: the host's onEditStart() above
+            // just reworked the toolbar and put the search overlay up, so showing the IME
+            // synchronously here can be dropped. The guard keeps a fast BACK from having
+            // the keyboard pop back up after it was already dismissed.
+            post {
+                if (isEditing && isKeyboardShown) {
+                    inputMethodManager?.showSoftInput(this, InputMethodManager.SHOW_IMPLICIT)
+                }
+            }
+        } else {
             inputMethodManager?.showSoftInput(this, InputMethodManager.SHOW_IMPLICIT)
         }
         isKeyboardShown = true
@@ -212,8 +234,11 @@ class SearchView @JvmOverloads constructor(
     /**
      * Cancel the current edition: go back to the navigation label, dismiss the popup, hide the
      * keyboard and keep the field focused for navigation.
+     *
+     * Public so the host can end the edition from outside — e.g. when the full-screen
+     * search overlay is dismissed while the field is in edit mode.
      */
-    private fun cancelEditing() {
+    fun cancelEditing() {
         resetEditingState()
         editListener?.onEditEnd()
         dismissDropDown()

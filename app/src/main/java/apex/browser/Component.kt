@@ -31,7 +31,7 @@ import java.io.Closeable
 import kotlin.coroutines.CoroutineContext
 
 /**
- * Fulguris component
+ * Apex component
  */
 abstract class Component : DefaultLifecycleObserver  /*: androidx.lifecycle.ViewModel()*/ {
 

@@ -47,10 +47,15 @@ class HistoryPageFactory @Inject constructor(
                     .replace("\${textColor}", htmlColor(ThemeUtils.getColor(App.currentContext(),R.attr.colorOnSurface)))
                     .replace("\${secondaryTextColor}", htmlColor(ThemeUtils.getColor(App.currentContext(),R.attr.colorSecondary)))
                     .replace("\${dividerColor}", htmlColor(ThemeUtils.getColor(App.currentContext(),R.attr.colorOutline)))
+                    // Empty-state wording is per consumer (history / downloads share this template).
+                    .replace("\${emptyTitle}", application.getString(R.string.history_empty_title))
+                    .replace("\${emptyMessage}", application.getString(R.string.history_empty_message))
             ) andBuild {
                 title { title }
                 body {
                     val repeatedElement = id("repeated").removeElement()
+                    // Empty state, re-appended below only when there is nothing to list.
+                    val emptyElement = id("empty").removeElement()
                     id("content") {
                         list.forEach {
                             appendChild(repeatedElement.clone {
@@ -58,6 +63,9 @@ class HistoryPageFactory @Inject constructor(
                                 id("title") { text(it.title) }
                                 id("url") { text(it.url) }
                             })
+                        }
+                        if (list.isEmpty()) {
+                            appendChild(emptyElement)
                         }
                     }
                 }

@@ -8,14 +8,19 @@
   #box { width: 100%; height: 100%;
          background: linear-gradient(135deg, #c00, #00c);
          color: #fff; font: 22px sans-serif; }
+  /* Readback sentinel (Device.page_status). It lives INSIDE #box so it stays rendered while the
+     box is the fullscreen element — in fullscreen the rest of the document is not displayed. */
+  #status { position: absolute; top: 0; left: 0; pointer-events: none;
+            font: 12px/1.4 monospace; color: #fff; background: rgba(0,0,0,.5);
+            padding: 1px 4px; }
 </style>
 </head>
 <body>
 <!--
   D (fullscreen) verification page for scripts/tests/cursor_tests.py.
   First tap requests HTML5 fullscreen on the box (fires WebChromeClient.onShowCustomView in
-  Fulguris). Once fullscreen, a click reports its coordinates in the title, proving the cursor's
-  synthetic click reaches the fullscreen custom view (not the hidden WebView). Title states:
+  Fulguris). Once fullscreen, a click reports its coordinates, proving the cursor's synthetic click
+  reaches the fullscreen custom view (not the hidden WebView). Status states:
     fs-init -> initial   |   fs-on -> fullscreen entered   |   fsclick@x,y -> click while fullscreen
 -->
 <div id="box" onclick="
@@ -23,11 +28,16 @@
   if(!(document.fullscreenElement||document.webkitFullscreenElement)){
     (b.requestFullscreen||b.webkitRequestFullscreen).call(b);
   } else {
-    document.title='fsclick@'+Math.round(event.clientX)+','+Math.round(event.clientY);
-  }">Tap to go fullscreen</div>
+    report('fsclick@'+Math.round(event.clientX)+','+Math.round(event.clientY));
+  }">Tap to go fullscreen
+  <div id="status">status: fs-init</div></div>
 <script>
+  function report(value) {
+    document.title = value;                                          // legacy channel
+    document.getElementById('status').textContent = 'status: ' + value;
+  }
   function fsChanged(){
-    document.title=(document.fullscreenElement||document.webkitFullscreenElement)?'fs-on':'fs-off';
+    report((document.fullscreenElement||document.webkitFullscreenElement)?'fs-on':'fs-off');
   }
   document.addEventListener('fullscreenchange', fsChanged);
   document.addEventListener('webkitfullscreenchange', fsChanged);

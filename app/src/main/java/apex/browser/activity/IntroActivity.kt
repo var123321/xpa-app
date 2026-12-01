@@ -27,7 +27,7 @@ import apex.browser.fragment.TelemetrySlideFragment
 import timber.log.Timber
 
 /**
- * App introduction activity that showcases Fulguris browser features
+ * App introduction activity that showcases Apex browser features
  * Uses AppIntro library to provide a smooth onboarding experience
  */
 @AndroidEntryPoint

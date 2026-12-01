@@ -61,7 +61,11 @@ class TabCountView @JvmOverloads constructor(
      */
     fun updateCount(count: Int) {
         this.count = count
-        contentDescription = count.toString()
+        // The chip only paints a number, so give TalkBack the context it is missing:
+        // a bare "9" tells a screen-reader user nothing about what is being counted.
+        contentDescription = context.resources.getQuantityString(
+            R.plurals.tab_count_description, count, count
+        )
         invalidate()
     }
 

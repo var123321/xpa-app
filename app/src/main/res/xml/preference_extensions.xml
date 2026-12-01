@@ -6,7 +6,7 @@
     <Preference
         x:key="@string/pref_key_back"
         x:title="@string/settings"
-        x:icon="@drawable/ic_action_back"
+        x:icon="@drawable/ic_arrow_back_rounded"
         x:singleLineTitle="false"
         x:iconSpaceReserved="true"/>
 

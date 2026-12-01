@@ -268,9 +268,19 @@ def _wait_loaded(device, title: str, t0: float, timeout: float = 15.0) -> float:
     )
 
 
-def _assert_toolbar_reshown(device) -> None:
-    """The tool bar is visible again: the field shows the page's site name."""
-    assert _is_site_label(device.field_text()), (
+def _assert_toolbar_reshown(device, timeout: float = 10.0) -> None:
+    """The tool bar is visible again: the field shows the page's site name.
+
+    Polled, not a single read: re-showing the bar runs a layout pass, and over a slow
+    wireless link one immediate field read can land before the bar has drawn (it reads
+    empty, which is indistinguishable from "still hidden").
+    """
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        if _is_site_label(device.field_text()):
+            return
+        time.sleep(0.4)
+    assert False, (
         f"tool bar did not re-appear (field={device.field_text()!r}, expected '{_PAGE_HOST}')"
     )
 
@@ -294,12 +304,15 @@ def _close_search_overlay(device) -> None:
     assert not device.search_overlay_present(), "the search overlay never closed"
 
 
-def _wait_webview_focused(device, timeout: float = 10.0) -> None:
-    """Wait until the web view holds input focus (the countdown is armed and can fire)."""
+def _wait_webview_focused(device, timeout: float = 20.0) -> float:
+    """Wait until the web view holds input focus; return the time it was first seen.
+
+    The countdown can only fire while the page has focus, and a focus gain re-arms it, so
+    the returned instant (not the load edge) is the honest start of the measured window."""
     deadline = time.time() + timeout
     while time.time() < deadline:
         if device.webview_focused():
-            return
+            return time.time()
         time.sleep(0.25)
     raise AssertionError("web view never gained input focus after load")
 
@@ -396,12 +409,17 @@ def test_toolbar_not_starved_on_busy_page(device, ctx: dict) -> None:
         # briefly perturb focus, so wait for it to settle (a fixed build keeps it held, so the
         # countdown armed at load runs to completion). On a buggy build the countdown is
         # re-armed by the spurious tab-state callbacks and never completes.
-        _wait_webview_focused(device)
+        focus_ts = _wait_webview_focused(device)
         hide_ts = _wait_toolbar_hidden(device, 16.0)
         assert hide_ts is not None, (
             "tool bar never hid on the busy (theme-color flipping) page - the countdown is "
             "being re-armed by spurious tab-state callbacks"
         )
+        # The countdown can only fire while the page holds focus, and a focus gain re-arms it,
+        # so a slow link where the web view takes seconds to take focus legitimately pushes the
+        # hide later. Allow exactly that measured delay on top of the 13 s window instead of
+        # ignoring it - the guard here is the upper bound (starvation), not a lower one.
+        focus_delay = max(0.0, focus_ts - t0)
         hidden = hide_ts - t0
         # A single field_text() read can take seconds over wireless adb (measured: 3.5 s in
         # a slow burst), and both t0 and the hide detection pay that latency, so the window
@@ -409,7 +427,10 @@ def test_toolbar_not_starved_on_busy_page(device, ctx: dict) -> None:
         # countdown re-armed by every 2 s theme change never fires at all (the flip interval
         # is shorter than the timeout), and a bar that only hides once the flips stop lands
         # past this bound. The 16 s wait above lets the timing assert report it.
-        assert hidden <= 13.0, f"tool bar took {hidden:.2f} s to hide on the busy page (expected ~5 s)"
+        assert hidden <= 13.0 + focus_delay, (
+            f"tool bar took {hidden:.2f} s to hide on the busy page (expected ~5 s; "
+            f"focus settled {focus_delay:.2f} s after load)"
+        )
     finally:
         _finish(device)
 
@@ -462,7 +483,9 @@ def test_toolbar_rearms_on_focus_gain(device, ctx: dict) -> None:
         hide2_ts = _wait_toolbar_hidden(device, 17.0)
         assert hide2_ts is not None, "tool bar never hid again within 17 s of the re-arm"
         hidden2 = hide2_ts - t_arm
-        assert 7.0 <= hidden2 <= 14.0, f"tool bar hid {hidden2:.2f} s after the re-arm (expected ~10 s)"
+        # Lower bound is loose on purpose: t_arm is sampled after the re-show poll, so the
+        # real focus gain (which re-arms the countdown) always happens at or before it.
+        assert 5.0 <= hidden2 <= 14.0, f"tool bar hid {hidden2:.2f} s after the re-arm (expected ~10 s)"
     finally:
         _finish(device)
 

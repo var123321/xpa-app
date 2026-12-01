@@ -253,7 +253,6 @@ class MenuPopupWindow : PopupWindow {
         iBinding.menuItemHistory.isVisible = false
         iBinding.menuItemDownloads.isVisible = false
         iBinding.menuItemNewTab.isVisible = false
-        iBinding.menuItemIncognito.isVisible = false
         iBinding.menuItemOptions.isVisible = false
         iBinding.menuItemSettings.isVisible = false
         iBinding.menuItemExit.isVisible = false
@@ -296,7 +295,6 @@ class MenuPopupWindow : PopupWindow {
             MenuItemId.History -> iBinding.menuItemHistory.isVisible = true
             MenuItemId.Downloads -> iBinding.menuItemDownloads.isVisible = true
             MenuItemId.NewTab -> iBinding.menuItemNewTab.isVisible = true
-            MenuItemId.Incognito -> iBinding.menuItemIncognito.isVisible = true
             MenuItemId.Options -> iBinding.menuItemOptions.isVisible = true
             MenuItemId.Settings -> iBinding.menuItemSettings.isVisible = true
             MenuItemId.Exit -> iBinding.menuItemExit.isVisible = true
@@ -341,7 +339,6 @@ class MenuPopupWindow : PopupWindow {
             // Hide main menu items
             iBinding.menuItemSessions.isVisible = false
             iBinding.menuItemSettings.isVisible = false
-            iBinding.menuItemIncognito.isVisible = false
             // Always ensure EXIT is visible in incognito mode
             iBinding.menuItemExit.isVisible = true
 

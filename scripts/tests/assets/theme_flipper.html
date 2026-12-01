@@ -18,19 +18,27 @@
 // forever, so a build with the bug never reaches the end of its countdown, while
 // a fixed build hides the tool bar ~timeout seconds after load regardless.
 //
-// The document.title stays "flipper" (mirrored into the toolbar label, readable
-// over adb as the address field text while the tool bar is visible; the field is
-// empty once the tool bar has hidden).
+// The document.title stays "flipper" (legacy mirror). The live status also goes
+// to a sentinel DOM node read via Device.page_status(), since the toolbar label
+// shows the site name by design and is no longer a page-status channel.
+function reportStatus(v) {
+    document.title = v;
+    var st = document.getElementById('status');
+    if (st) { st.textContent = 'status: ' + v; }
+}
 var meta = document.querySelector('meta[name="theme-color"]');
 var colors = ['#123456', '#234561', '#345612', '#456123'];
 var i = 1;
+reportStatus('flipper');
 setInterval(function () {
     meta.content = colors[i % colors.length];
     i += 1;
+    reportStatus('flipper');
 }, 2000);
 </script>
 </head>
 <body>
 <p>Theme flipper page. The theme-color meta tag changes every 2 seconds.</p>
+<div id="status">status: flipper?</div>
 </body>
 </html>

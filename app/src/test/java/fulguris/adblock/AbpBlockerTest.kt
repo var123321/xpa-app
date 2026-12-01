@@ -35,7 +35,9 @@ class AbpBlockerTest {
     private var set: UnifiedFilterSet
     private val set2: UnifiedFilterSet
     private val filterContainers = blockerPrefixes.associateWith { FilterContainer() }
-    private val blocker = AbpBlocker(null, filterContainers)
+    // filter semantics only: the known-ad fast path is exercised by the dedicated blocker below
+    private val blocker = AbpBlocker(null, filterContainers, allowKnownAdFastPath = false)
+    private val knownAdBlocker = AbpBlocker(null, filterContainers)
     private val mimeTypeMap = loadMimeTypeMap()
 
     init {
@@ -831,6 +833,53 @@ class AbpBlockerTest {
             type or ContentRequest.TYPE_OTHER or ContentRequest.TYPE_MEDIA or ContentRequest.TYPE_IMAGE or
                     ContentRequest.TYPE_FONT or ContentRequest.TYPE_STYLE_SHEET or ContentRequest.TYPE_SCRIPT
         }
+    }
+
+    // The fast path (AbpBlocker.isKnownAdOrTracker) blocks ad-looking hosts without consulting the
+    // filter indexes. These tests pin down both halves of that behaviour: it blocks, and an exception
+    // filter still has the last word.
+
+    @Test
+    fun theFastPathBlocksAdsDottedHostsWithoutAnyFilter() {
+        filterContainers.clear()
+        val adRequest = request("http://ads.example.org/something.gif", "https://page4.com")
+
+        Assert.assertTrue(knownAdBlocker.shouldBlock(adRequest) is BlockResponse)
+    }
+
+    @Test
+    fun theFastPathIgnoresPlainHosts() {
+        filterContainers.clear()
+        val plainRequest = request("http://cdn.example.org/something.gif", "https://page4.com")
+
+        Assert.assertNull(knownAdBlocker.shouldBlock(plainRequest))
+    }
+
+    @Test
+    fun theFastPathLeavesTheTopLevelDocumentAlone() {
+        filterContainers.clear()
+        val mainFrame = request("http://ads.example.org/", "http://ads.example.org/", mainFrame = true)
+
+        Assert.assertNull(knownAdBlocker.shouldBlock(mainFrame))
+    }
+
+    @Test
+    fun anExceptionFilterUnblocksAKnownAdHost() {
+        // regression: the fast path used to return before the exception filters were consulted, so a
+        // site it over-blocked could not be repaired
+        filterContainers.clear()
+        loadFiltersIntoContainers(listOf("@@||ads.example.org^"))
+        val adRequest = request("http://ads.example.org/something.gif", "https://page4.com")
+
+        Assert.assertNull(knownAdBlocker.shouldBlock(adRequest))
+    }
+
+    @Test
+    fun theFastPathCanBeSwitchedOff() {
+        filterContainers.clear()
+        val adRequest = request("http://ads.example.org/something.gif", "https://page4.com")
+
+        Assert.assertNull(blocker.shouldBlock(adRequest))
     }
 }
 

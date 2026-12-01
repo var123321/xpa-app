@@ -1,6 +1,7 @@
 package apex.browser.list
 
 import apex.browser.R
+import apex.browser.animation.PremiumAnimations
 import apex.browser.extensions.inflater
 import android.view.View
 import android.view.ViewGroup
@@ -41,6 +42,8 @@ class RecyclerViewStringAdapter<T>(
         }
 
         holder.itemView.setOnClickListener { onItemClickListener?.invoke(item) }
+        PremiumAnimations.attachListItemFeedback(holder.itemView)
+        PremiumAnimations.staggeredItemEntrance(holder.itemView, position)
     }
 }
 

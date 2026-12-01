@@ -1,0 +1,51 @@
+# Fulguris UI test run — 22120RN86G · portrait-0-sw360
+timestamp: '2026-12-01T07:51:59+00:00'
+device:
+  serial: 172.29.189.226:37817
+  model: 22120RN86G
+  brand: Redmi
+  product_name: 22120RN86G
+  android: '14'
+config:
+  id: portrait-0-sw360
+  orientation: portrait
+  rotation: 0
+  smallest_width_dp: 360
+package: com.apex.browser.full.agent.debug
+options:
+  restart: false
+  keep_tabs: false
+  orientation: null
+  test_filter: null
+  group: toolbar-hide
+summary:
+  passed: 3
+  failed: 4
+  total: 7
+  duration_s: 517.2
+tests:
+- name: test_toolbar_hides_after_timeout
+  status: pass
+  duration_s: 71.6
+- name: test_toolbar_not_starved_on_busy_page
+  status: pass
+  duration_s: 63.8
+- name: test_toolbar_not_reset_by_interaction
+  status: error
+  duration_s: 81.5
+  message: could not type 'http://localhost:8899/timeout_target.html?cb=1796111149584' into the address field on 172.29.189.226:37817 (field holds ''); refusing to press ENTER and navigate randomly
+- name: test_toolbar_rearms_on_focus_gain
+  status: fail
+  duration_s: 72.2
+  message: tool bar did not re-appear (field='localhost:8899', expected 'localhost')
+- name: test_toolbar_rehides_after_back_reshow
+  status: fail
+  duration_s: 69.6
+  message: tool bar did not re-appear (field='localhost:8899', expected 'localhost')
+- name: test_cursor_toolbar_rehides_after_back_reshow
+  status: pass
+  duration_s: 0.2
+- name: test_toolbar_disabled_at_zero
+  status: fail
+  duration_s: 147.5
+  message: 'page ''timeout_target.html'' never loaded (status: ''loaded'', field: ''localhost:8899'')'

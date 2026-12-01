@@ -1,5 +1,5 @@
 /**
- * Theme Color Observer for Fulguris Web Browser
+ * Theme Color Observer for Apex Web Browser
  *
  * This script monitors and reports changes to theme-color and color-scheme meta tags
  * in HTML documents. It detects:
@@ -7,11 +7,11 @@
  * - Changes to existing meta tag content attributes
  * - Newly added meta tags to the document
  *
- * All detected values are reported via console.debug() with the prefix 'fulguris:'
+ * All detected values are reported via console.debug() with the prefix 'apex:'
  * which are then parsed by WebPageChromeClient.onConsoleMessage() on the Android side.
  *
  * Usage:
- * This script is used by Fulguris's Color Mode feature to dynamically adapt the browser UI
+ * This script is used by Apex's Color Mode feature to dynamically adapt the browser UI
  * to match the website's theme. When a website specifies theme-color or color-scheme meta tags,
  * the browser can apply these colors to the toolbar, status bar, and other UI elements,
  * creating a seamless visual experience between the web content and the browser chrome.
@@ -20,8 +20,8 @@
  * and runs during the onProgressChanged phase (after 10% page load) in WebPageChromeClient.
  * 
  * Message format:
- * - "fulguris: meta-theme-color: <color-value>"
- * - "fulguris: meta-color-scheme: <scheme-value>"
+ * - "apex: meta-theme-color: <color-value>"
+ * - "apex: meta-color-scheme: <scheme-value>"
  */
 (function() {
     'use strict';
@@ -34,10 +34,10 @@
 
     // Send initial values via console
     if (currentThemeColor) {
-        console.debug('fulguris: meta-theme-color: ' + currentThemeColor);
+        console.debug('apex: meta-theme-color: ' + currentThemeColor);
     }
     if (currentColorScheme) {
-        console.debug('fulguris: meta-color-scheme: ' + currentColorScheme);
+        console.debug('apex: meta-color-scheme: ' + currentColorScheme);
     }
 
     /**
@@ -60,9 +60,9 @@
                 var tagName = mutation.target.getAttribute('name');
                 var newValue = mutation.target.content;
                 if (tagName === 'theme-color') {
-                    console.debug('fulguris: meta-theme-color: ' + newValue);
+                    console.debug('apex: meta-theme-color: ' + newValue);
                 } else if (tagName === 'color-scheme') {
-                    console.debug('fulguris: meta-color-scheme: ' + newValue);
+                    console.debug('apex: meta-color-scheme: ' + newValue);
                 }
             }
         });
@@ -80,9 +80,9 @@
                     if (tagName === 'theme-color' || tagName === 'color-scheme') {
                         var newValue = node.content;
                         if (tagName === 'theme-color') {
-                            console.debug('fulguris: meta-theme-color: ' + newValue);
+                            console.debug('apex: meta-theme-color: ' + newValue);
                         } else if (tagName === 'color-scheme') {
-                            console.debug('fulguris: meta-color-scheme: ' + newValue);
+                            console.debug('apex: meta-color-scheme: ' + newValue);
                         }
                         observeMetaTag(node);
                     }

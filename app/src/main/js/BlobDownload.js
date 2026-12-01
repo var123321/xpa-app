@@ -23,19 +23,19 @@
 
 /**
  * Reads a blob: URL and converts it to a base64 data URL, posting the result
- * back to the native side through the _fulgurisBlobDownload bridge.
+ * back to the native side through the _apexBlobDownload bridge.
  *
- * First checks window._fulgurisBlobStore (populated by BlobHook.js) for a
+ * First checks window._apexBlobStore (populated by BlobHook.js) for a
  * stored Blob reference — this works even if the page has revoked the URL.
  * Falls back to fetch() if no stored blob is available.
  *
- * Expects window._fulgurisBlobUrl to be set before this script is evaluated.
+ * Expects window._apexBlobUrl to be set before this script is evaluated.
  */
 (function() {
     'use strict';
-    var url = window._fulgurisBlobUrl;
+    var url = window._apexBlobUrl;
     if (!url) {
-        _fulgurisBlobDownload.onError('No blob URL set in window._fulgurisBlobUrl');
+        _apexBlobDownload.onError('No blob URL set in window._apexBlobUrl');
         return;
     }
 
@@ -43,20 +43,20 @@
         var reader = new FileReader();
         reader.onloadend = function() {
             // Clean up stored references to free memory
-            if (window._fulgurisBlobStore) delete window._fulgurisBlobStore[url];
+            if (window._apexBlobStore) delete window._apexBlobStore[url];
             // Pass the filename captured by BlobHook.js (may be empty)
-            var name = (window._fulgurisBlobNames && window._fulgurisBlobNames[url]) || '';
-            if (window._fulgurisBlobNames) delete window._fulgurisBlobNames[url];
-            _fulgurisBlobDownload.onData(reader.result, name);
+            var name = (window._apexBlobNames && window._apexBlobNames[url]) || '';
+            if (window._apexBlobNames) delete window._apexBlobNames[url];
+            _apexBlobDownload.onData(reader.result, name);
         };
         reader.onerror = function() {
-            _fulgurisBlobDownload.onError('FileReader failed');
+            _apexBlobDownload.onError('FileReader failed');
         };
         reader.readAsDataURL(blob);
     }
 
     // Try stored blob first (survives URL.revokeObjectURL)
-    var stored = window._fulgurisBlobStore && window._fulgurisBlobStore[url];
+    var stored = window._apexBlobStore && window._apexBlobStore[url];
     if (stored) {
         readBlob(stored);
         return;
@@ -71,6 +71,6 @@
     }).then(function(blob) {
         readBlob(blob);
     }).catch(function(e) {
-        _fulgurisBlobDownload.onError('Fetch failed: ' + e.message);
+        _apexBlobDownload.onError('Fetch failed: ' + e.message);
     });
 })();

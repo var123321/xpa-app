@@ -9,7 +9,7 @@ import java.io.File
 
 /**
  * Custom configuration model.
- * By default Fulguris provides only landscape and portrait configuration settings.
+ * By default Apex provides only landscape and portrait configuration settings.
  * However users can define preferences specific for a custom configuration.
  * That notably enables specific preferences for foldables inner screen.
  *

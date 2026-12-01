@@ -48,19 +48,22 @@
     <dimen name="settings_text_micro">11sp</dimen>
 
     <!-- ── Chrome metrics ────────────────────────────────────────────────── -->
-    <!-- The floating pill: 56dp tall.
-         Controls are 48dp square so every action keeps the platform's minimum touch
-         target. The chip circles inside are 44dp (settings_control_visual) — the 2dp
-         difference is an inset on the chip drawable, so the touch target is generous
-         while the circles stay optically calm inside the 56dp bar. -->
+    <!-- The floating pill is one compact row:
+           [ address field ] [ reload/stop ] [ tab count ] [ bolt/menu ]
+         The card is settings_toolbar_height (56dp) and the trailing controls are
+         settings_toolbar_control_size (36dp) cream circles — slim like the original
+         design, while the full-height row keeps them comfortably tappable. (The
+         desktop tab shelf's actions keep the 48dp platform minimum, below.) -->
     <dimen name="settings_toolbar_height">56dp</dimen>
+    <dimen name="settings_toolbar_control_size">36dp</dimen>
     <dimen name="settings_control_size">48dp</dimen>
     <dimen name="settings_control_visual">44dp</dimen>
     <dimen name="settings_toolbar_inset">14dp</dimen>
 
-    <!-- The address field: a 44dp rounded field inset 6dp inside the 56dp bar. Its
-         14dp radius is the row radius, deliberately well below the bar's 24dp so the
-         field reads as a field and never as a pill inside a pill. -->
+    <!-- The address field: a 44dp rounded field centred in the 56dp pill (6dp of
+         breathing room above and below). Its 14dp radius is the row radius,
+         deliberately well below the bar's 24dp so the field reads as a field and never
+         as a pill inside a pill. -->
     <dimen name="settings_address_height">44dp</dimen>
     <dimen name="settings_icon_size">24dp</dimen>
     <!-- Inset that turns a 48dp touch target into the 44dp visible chip circle. -->

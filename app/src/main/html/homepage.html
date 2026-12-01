@@ -8,98 +8,146 @@
     <title>Quick Access — Apex Browser</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
     <style>
         /* ── Design System & Theme Definitions ── */
+        /* ══════════════════════════════════════════════════════════════════
+           Hatch theme set — one system, six palettes.
+
+           Every theme obeys the same rules, so switching a theme never changes
+           the design language:
+             - cards are always LIGHTER than the page (one depth model)
+             - a 1px ink outline on light themes, a soft light outline on dark
+             - flat surfaces; colour comes from the per-group glow layer
+             - accent and muted text both clear WCAG AA (>= 4.5:1) on the page
+           The token list is identical in all six, so no component needs to know
+           which theme is active.
+           ══════════════════════════════════════════════════════════════════ */
         :root {
-            /* Hatch: cream paper, white cards, black ink, mint accent */
+            /* Paper — cream paper, black ink, mint accent (default) */
             --bg-color: #F5F4F0;
             --surface-color: #FFFFFF;
             --card-bg: #FFFFFF;
             --card-hover: #EDFBF4;
             --text-color: #000000;
-            --text-muted: #555555;
-            --accent-color: #0F7A5A;
-            --accent-hover: #0A5C43;
+            --text-muted: #5A5750;
+            --accent-color: #0B6B4F;
+            --accent-hover: #084F3A;
             --accent-light: rgba(153, 255, 204, 0.45);
-            --border-color: rgba(0, 0, 0, 0.9);
-            --shadow-sm: none;
-            --shadow-md: none;
-            --shadow-lg: none;
+            --border-color: rgba(0, 0, 0, 0.88);
+            --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05), 0 2px 5px rgba(0, 0, 0, 0.04);
+            --shadow-md: 0 2px 4px rgba(0, 0, 0, 0.04), 0 8px 18px -2px rgba(0, 0, 0, 0.08);
+            --shadow-lg: 0 4px 8px rgba(0, 0, 0, 0.04), 0 16px 32px -4px rgba(0, 0, 0, 0.12);
             --radius-sm: 12px;
             --radius-md: 16px;
             --radius-lg: 24px;
             --radius-pill: 9999px;
             --font-main: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-            /* Mockup style: chunky friendly serif for display text */
+            /* Chunky friendly serif for display text */
             --font-handwriting: 'DM Serif Display', Georgia, serif;
+            /* Pack page ink tokens — flip per theme */
+            --cp-ink: #16131D;
+            --cp-ink-fg: #F5F3EE;
+            --cp-glass: rgba(255,255,255,.70);
+            --cp-lavender: #CFC0FF;
+            --cp-home-grad: linear-gradient(135deg, rgba(207,192,255,.45), rgba(169,200,255,.40));
         }
 
-        /* ── Theme Overrides ── */
-        body[data-theme="Ivory"] {
-            --bg-color: #FFFDF9;
-            --surface-color: #F7F4EC;
-            --card-bg: #F0ECE1;
-            --card-hover: #E8E3D5;
-            --text-color: #1C1917;
-            --text-muted: #78716C;
-            --accent-color: #D97706;
-            --accent-hover: #B45309;
-            --accent-light: rgba(217, 119, 6, 0.12);
-            --border-color: rgba(28, 25, 23, 0.07);
+        /* Blush — warm rose paper, deep rose accent */
+        body[data-theme="Blush"] {
+            --bg-color: #FBF1F2;
+            --surface-color: #FFFFFF;
+            --card-bg: #FFFFFF;
+            --card-hover: #FDE7EA;
+            --text-color: #1B1214;
+            --text-muted: #6B5257;
+            --accent-color: #A32C57;
+            --accent-hover: #7E2043;
+            --accent-light: rgba(255, 153, 204, 0.35);
+            --border-color: rgba(0, 0, 0, 0.88);
         }
 
-        body[data-theme="Ice"] {
-            --bg-color: #F8FAFC;
-            --surface-color: #F1F5F9;
-            --card-bg: #E2E8F0;
-            --card-hover: #CBD5E1;
-            --text-color: #0F172A;
-            --text-muted: #64748B;
-            --accent-color: #0284C7;
-            --accent-hover: #0369A1;
-            --accent-light: rgba(2, 132, 199, 0.12);
-            --border-color: rgba(15, 23, 42, 0.08);
+        /* Sky — cool blue paper, deep sky accent */
+        body[data-theme="Sky"] {
+            --bg-color: #F1F5FB;
+            --surface-color: #FFFFFF;
+            --card-bg: #FFFFFF;
+            --card-hover: #E7F0FC;
+            --text-color: #0E1A2B;
+            --text-muted: #4C5D72;
+            --accent-color: #14538C;
+            --accent-hover: #0E3F6B;
+            --accent-light: rgba(123, 187, 255, 0.35);
+            --border-color: rgba(0, 0, 0, 0.88);
         }
 
+        /* Midnight — plum midnight, mint accent */
         body[data-theme="Midnight"] {
-            /* Hatch midnight: plum #160042, pastel cards, mint accent */
-            --bg-color: #160042;
-            --surface-color: #221258;
-            --card-bg: #2A1A5E;
-            --card-hover: #332475;
+            --bg-color: #0D0022;
+            --surface-color: #1A0C42;
+            --card-bg: #221558;
+            --card-hover: #2C1F6A;
             --text-color: #EDE7FF;
             --text-muted: #C8BDEB;
             --accent-color: #99FFCC;
             --accent-hover: #7FE8B8;
             --accent-light: rgba(153, 255, 204, 0.18);
-            --border-color: rgba(237, 231, 255, 0.35);
+            --border-color: rgba(237, 231, 255, 0.22);
+            --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.5);
+            --shadow-md: 0 4px 12px -2px rgba(0, 0, 0, 0.6);
+            --shadow-lg: 0 12px 28px -6px rgba(0, 0, 0, 0.75);
+            /* Pack ink — inverted for dark bg */
+            --cp-ink: #D9CEFF;
+            --cp-ink-fg: #0D0022;
+            --cp-glass: rgba(255,255,255,.12);
+            --cp-lavender: rgba(207,192,255,.28);
+            --cp-home-grad: linear-gradient(135deg, rgba(120,80,255,.30), rgba(80,110,255,.22));
         }
 
+        /* Ember — warm charcoal, amber accent */
         body[data-theme="Ember"] {
-            --bg-color: #181211;
-            --surface-color: #271E1C;
-            --card-bg: #382B28;
-            --card-hover: #4A3A36;
-            --text-color: #FAFAF9;
-            --text-muted: #A8A29E;
-            --accent-color: #EA580C;
-            --accent-hover: #F97316;
-            --accent-light: rgba(234, 88, 12, 0.22);
-            --border-color: rgba(255, 255, 255, 0.09);
+            --bg-color: #111009;
+            --surface-color: #1E1712;
+            --card-bg: #2C231E;
+            --card-hover: #3A302A;
+            --text-color: #FAF4EC;
+            --text-muted: #C4B3A6;
+            --accent-color: #FFB27A;
+            --accent-hover: #FFC79A;
+            --accent-light: rgba(255, 178, 122, 0.22);
+            --border-color: rgba(255, 255, 255, 0.16);
+            --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.5);
+            --shadow-md: 0 4px 12px -2px rgba(0, 0, 0, 0.6);
+            --shadow-lg: 0 12px 28px -6px rgba(0, 0, 0, 0.75);
+            /* Pack ink — warm cream on dark */
+            --cp-ink: #FAF4EC;
+            --cp-ink-fg: #181211;
+            --cp-glass: rgba(255,255,255,.11);
+            --cp-lavender: rgba(207,192,255,.22);
+            --cp-home-grad: linear-gradient(135deg, rgba(255,120,60,.22), rgba(255,190,90,.16));
         }
 
-        body[data-theme="Forest"] {
-            --bg-color: #F4F6F0;
-            --surface-color: #E9EEE4;
-            --card-bg: #DCE4D6;
-            --card-hover: #CED9C7;
-            --text-color: #1A2E1A;
-            --text-muted: #526652;
-            --accent-color: #166534;
-            --accent-hover: #14532D;
-            --accent-light: rgba(22, 101, 52, 0.12);
-            --border-color: rgba(26, 46, 26, 0.08);
+        /* Moss — deep green, mint-lime accent */
+        body[data-theme="Moss"] {
+            --bg-color: #071009;
+            --surface-color: #0E1C12;
+            --card-bg: #162A1B;
+            --card-hover: #1E3826;
+            --text-color: #E8F5EC;
+            --text-muted: #A9C4B4;
+            --accent-color: #8FF0B4;
+            --accent-hover: #6FE09A;
+            --accent-light: rgba(143, 240, 180, 0.20);
+            --border-color: rgba(255, 255, 255, 0.16);
+            --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.5);
+            --shadow-md: 0 4px 12px -2px rgba(0, 0, 0, 0.6);
+            --shadow-lg: 0 12px 28px -6px rgba(0, 0, 0, 0.75);
+            /* Pack ink — light green-white on dark green */
+            --cp-ink: #E8F5EC;
+            --cp-ink-fg: #071009;
+            --cp-glass: rgba(255,255,255,.10);
+            --cp-lavender: rgba(207,192,255,.20);
+            --cp-home-grad: linear-gradient(135deg, rgba(60,180,100,.25), rgba(100,220,150,.18));
         }
 
         /* ── Global Styles ── */
@@ -118,6 +166,26 @@
             padding-bottom: 40px;
             overflow-x: hidden;
             transition: background-color 0.3s ease, color 0.3s ease;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+
+        button:focus-visible,
+        input:focus-visible,
+        textarea:focus-visible,
+        .protection-header:focus-visible,
+        .cp-home-card:focus-visible {
+            outline: 2px solid var(--accent-color);
+            outline-offset: 2px;
+        }
+
+        .subtitle,
+        .protection-disclaimer,
+        .cp-hero-desc,
+        .cp-feat-desc,
+        .proxy-desc,
+        .edit-sub {
+            text-wrap: pretty;
         }
 
         /* ── Centered Container ── */
@@ -136,7 +204,7 @@
             padding: 12px 16px;
             margin-bottom: 24px;
             box-shadow: var(--shadow-sm);
-            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            transition: border-color 0.3s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.3s cubic-bezier(0.16, 1, 0.3, 1);
         }
 
         .protection-header {
@@ -182,12 +250,22 @@
 
         .on-badge {
             font-size: 10px;
-            font-weight: 700;
-            background: #99FFCC;
-            border: 1px solid #000;
+            font-weight: 800;
+            letter-spacing: 0.04em;
+            background: linear-gradient(115deg, #10B981 0%, #6EE7B7 35%, #FFFFFF 50%, #6EE7B7 65%, #10B981 100%);
+            background-size: 200% 100%;
+            animation: metalSheen 4s ease-in-out infinite;
+            border: 1px solid rgba(0, 0, 0, 0.35);
             border-radius: var(--radius-pill);
-            padding: 1px 8px;
-            color: #000;
+            padding: 1.5px 8px;
+            color: #06281B;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+            display: inline-flex;
+            align-items: center;
+        }
+        @keyframes metalSheen {
+            0%, 100% { background-position: 100% 0; }
+            50% { background-position: 0% 0; }
         }
 
         .protection-sub {
@@ -275,6 +353,7 @@
             font-size: 20px;
             font-weight: 400;
             color: var(--text-color);
+            font-variant-numeric: tabular-nums;
         }
 
         .metric-label {
@@ -358,6 +437,7 @@
             color: var(--text-color);
             line-height: 1.14;
             letter-spacing: -0.045em;
+            text-wrap: balance;
         }
 
         .header-titles .subtitle {
@@ -384,8 +464,14 @@
             align-items: center;
             justify-content: center;
             cursor: pointer;
-            transition: all 0.2s ease;
+            position: relative;
+            transition: background-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
             box-shadow: var(--shadow-sm);
+        }
+        .icon-btn::after {
+            content: '';
+            position: absolute;
+            inset: -3px;
         }
 
         .icon-btn:hover {
@@ -394,7 +480,7 @@
         }
 
         .icon-btn:active {
-            transform: scale(0.94);
+            transform: scale(0.96);
         }
 
         .icon-btn svg {
@@ -455,6 +541,7 @@
             padding: 2px 8px;
             border-radius: var(--radius-pill);
             border: 1px solid var(--border-color);
+            font-variant-numeric: tabular-nums;
         }
 
         /* ── Compact 3-Column Artwork Grid ── */
@@ -488,7 +575,7 @@
         }
 
         .artwork-tile:active {
-            transform: scale(0.95);
+            transform: scale(0.96);
         }
 
         /* Gradient Dark Overlay */
@@ -576,10 +663,15 @@
             padding: 20px;
             box-shadow: var(--shadow-lg);
             z-index: 201;
-            transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+            transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), bottom 0.25s cubic-bezier(0.16, 1, 0.3, 1), max-height 0.25s cubic-bezier(0.16, 1, 0.3, 1);
             max-height: 74vh;
             display: flex;
             flex-direction: column;
+        }
+
+        body.keyboard-open .bottom-sheet {
+            bottom: calc(var(--keyboard-height, 0px) + 12px) !important;
+            max-height: calc(100vh - var(--keyboard-height, 0px) - 24px) !important;
         }
 
         .modal-overlay.active .bottom-sheet {
@@ -660,6 +752,8 @@
         }
         .sk-btn-mint {
             background: var(--mint, #99FFCC);
+            /* Dark ink on light mint, whatever the theme (see .btn-mint). */
+            color: #06281B;
         }
 
         .packs-entry {
@@ -935,6 +1029,7 @@
             font-size: 24px;
             font-weight: 700;
             line-height: 1;
+            text-wrap: balance;
             color: var(--text-color);
         }
         .edit-sub {
@@ -1053,6 +1148,7 @@
             letter-spacing: .02em;
             text-transform: uppercase;
             line-height: 1;
+            text-wrap: balance;
             color: var(--text-color);
         }
         .back-link {
@@ -1145,73 +1241,194 @@
             color: var(--text-muted);
         }
 
-        /* ── Hatch signature motifs ── */
-        .confetti-field {
-            position: relative;
-            height: 26px;
-            margin-bottom: 6px;
-        }
-
-        .confetti-dot {
-            position: absolute;
-            border-radius: 50%;
-        }
-
-        .mascot-bar {
+        /* Home header (mascot, date, greeting, theme toggle).
+           Ported from the React HomeHeader spec; sizes, colours and timings are
+           the spec's own. Colours are fixed values rather than theme variables so
+           the header looks identical in every theme; .hh-dark carries the dark
+           values and follows the active data-theme (Midnight and Ember are dark). */
+        /* Brand emblem, header, greeting, theme toggle */
+        .hh {
             display: flex;
             align-items: center;
-            gap: 8px;
-            margin-bottom: 14px;
+            gap: 12px;
+            padding-top: 34px;
+            padding-bottom: 4px;
+            margin-bottom: 26px;
+            color: #16131D;
+            font-family: "Plus Jakarta Sans", system-ui, sans-serif;
         }
 
-        .mascot {
-            width: 34px;
-            height: 30px;
-            background: #7BBBFF;
-            border: 1px solid #000;
-            border-radius: 12px 12px 12px 3px;
-            position: relative;
+        .hh-dark { color: #F3F0FB; }
+
+        .hh-brand {
+            padding: 0;
+            border: 0;
+            background: none;
+            line-height: 0;
+            cursor: pointer;
+            flex-shrink: 0;
+            outline: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .hh-brand-squircle {
+            width: 44px;
+            height: 44px;
+            border-radius: 13px;
+            background: linear-gradient(135deg, #007AFF 0%, #0051C8 100%);
             display: flex;
             align-items: center;
             justify-content: center;
-            gap: 5px;
+            box-shadow: 0 4px 14px rgba(0, 122, 255, 0.38), inset 0 1px 1px rgba(255, 255, 255, 0.45);
+            transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease;
+            animation: apex-brand-glow 4s ease-in-out infinite;
         }
 
-        .mascot .eye {
-            width: 4px;
-            height: 5px;
-            background: #000;
-            border-radius: 50%;
+        .hh-brand:active .hh-brand-squircle {
+            transform: scale(0.88) rotate(-6deg);
+            box-shadow: 0 2px 6px rgba(0, 122, 255, 0.45);
         }
 
-        .mascot .eye.wink {
-            height: 2px;
-            border-radius: 2px;
+        .hh-brand-bolt {
+            filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.2));
+            transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
         }
 
-        .mascot .headphone {
-            position: absolute;
-            top: -4px;
-            width: 8px;
-            height: 8px;
-            background: #FF99CC;
-            border: 1px solid #000;
-            border-radius: 50%;
+        .hh-brand:active .hh-brand-bolt {
+            transform: scale(0.92);
         }
 
-        .mascot .headphone.left { left: 2px; }
-        .mascot .headphone.right { right: 2px; }
+        @keyframes apex-brand-glow {
+            0%, 100% {
+                transform: translateY(0);
+                box-shadow: 0 4px 14px rgba(0, 122, 255, 0.38), inset 0 1px 1px rgba(255, 255, 255, 0.45);
+            }
+            50% {
+                transform: translateY(-2px);
+                box-shadow: 0 7px 22px rgba(0, 122, 255, 0.58), inset 0 1px 1.5px rgba(255, 255, 255, 0.65);
+            }
+        }
 
-        .mascot-says {
+        .hh-text { flex: 1; min-width: 0; }
+
+        .hh-date {
+            margin: 0;
             font-size: 12px;
-            font-weight: 700;
-            color: var(--text-muted);
-            background: var(--surface-color);
-            border: 1px solid var(--border-color);
-            border-radius: var(--radius-pill);
-            padding: 4px 12px;
+            font-weight: 600;
+            line-height: 1;
+            color: #77727F;
         }
 
+        .hh-dark .hh-date { color: #9D95BD; }
+
+        .hh-hello {
+            margin: 4px 0 0;
+            font-size: 18px;
+            font-weight: 800;
+            letter-spacing: -.01em;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .hh-theme,
+        .hh-palette {
+            width: 44px;
+            height: 44px;
+            flex-shrink: 0;
+            display: grid;
+            place-items: center;
+            border-radius: 999px;
+            background: #fff;
+            color: inherit;
+            border: 1px solid rgba(22,19,29,.07);
+            box-shadow: 0 1px 2px rgba(22,19,29,.08);
+            cursor: pointer;
+            transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.2s ease, border-color 0.2s ease;
+        }
+
+        /* Secondary action: same tap target, no chrome, so the moon/sun keeps emphasis. */
+        .hh-palette {
+            width: 40px;
+            height: 40px;
+            background: none;
+            border: 0;
+            box-shadow: none;
+            opacity: .75;
+            transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.2s ease;
+        }
+
+        .hh-dark .hh-theme {
+            background: #1A1435;
+            border-color: rgba(236,228,255,.08);
+        }
+
+        .hh-dark .hh-palette { background: none; border: 0; }
+
+        .hh-theme:active { transform: scale(0.86); }
+        .hh-palette:active { transform: scale(0.88) rotate(-22deg); }
+
+        .hh-theme-spinning {
+            animation: theme-spin-bounce 0.48s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+
+        @keyframes theme-spin-bounce {
+            0% { transform: scale(0.82) rotate(0deg); }
+            55% { transform: scale(1.18) rotate(220deg); }
+            100% { transform: scale(1) rotate(360deg); }
+        }
+
+        /* Protection card & shield pulse */
+        .prot-card {
+            transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease;
+        }
+        .prot-card:active {
+            transform: scale(0.96);
+        }
+        .prot-icon-pulse {
+            animation: shield-pulse 3s ease-in-out infinite;
+        }
+        @keyframes shield-pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.10); }
+        }
+
+        /* Site card press micro-interaction */
+        .site-card {
+            transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease, background-color 0.2s ease !important;
+        }
+        .site-card:active {
+            transform: scale(0.92) translateY(1px) !important;
+        }
+        .site-card .site-icon {
+            transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .site-card:active .site-icon {
+            transform: scale(0.88);
+        }
+
+        /* Interactive buttons spring micro-interactions */
+        .btn-mint, .btn-secondary, .icon-btn, .cp-header-btn, .cp-btn-create, .sk-btn {
+            transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease, background-color 0.2s ease !important;
+        }
+        .btn-mint:active, .btn-secondary:active, .icon-btn:active, .cp-header-btn:active, .cp-btn-create:active, .sk-btn:active {
+            transform: scale(0.91) !important;
+        }
+        .btn-mint:active svg, .btn-secondary:active svg, .icon-btn:active svg {
+            transform: scale(0.90);
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .hh-brand-squircle, .hh-theme-spinning, .prot-icon-pulse { animation: none; }
+        }
+
+        /* Narrow phones: the header row now carries two buttons, so tighten the gap
+           and the secondary palette button to keep "Good afternoon <wave>" on one
+           line (the spec's own overflow rule would ellipsize it otherwise). */
+        @media (max-width: 430px) {
+            .hh { gap: 8px; }
+            .hh-palette { width: 36px; height: 36px; }
+        }
         /* Mint highlight swash behind headline keywords */
         .swash {
             position: relative;
@@ -1230,6 +1447,12 @@
             z-index: -1;
         }
 
+        /* Text sitting on a mint swash must stay dark ink in every theme:
+           the highlight is hard-coded light mint (see .btn-mint). */
+        .swash {
+            color: #06281B;
+        }
+
         /* Mint primary CTA pill */
         .btn-mint {
             display: inline-flex;
@@ -1238,7 +1461,9 @@
             background: #99FFCC;
             border: 1px solid #000;
             border-radius: 12px;
-            color: var(--text-color);
+            /* Mint stays light in every theme, so the label must be dark ink
+               (not --text-color, which is near-white on dark themes like Midnight). */
+            color: #06281B;
             font-size: 13px;
             font-weight: 700;
             padding: 8px 14px;
@@ -1249,48 +1474,6 @@
             width: 16px;
             height: 16px;
             fill: currentColor;
-        }
-
-        /* ── Recently visited row ── */
-        .recents-row {
-            display: flex;
-            gap: 12px;
-            overflow-x: auto;
-            padding: 2px 2px 10px;
-            margin-bottom: 10px;
-        }
-
-        .recent-item {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 4px;
-            min-width: 56px;
-            text-decoration: none;
-        }
-
-        .recent-thumb {
-            width: 46px;
-            height: 46px;
-            border-radius: 14px;
-            border: 1px solid #000;
-            background: #99FFCC;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-family: var(--font-handwriting);
-            font-size: 19px;
-            color: #000;
-        }
-
-        .recent-name {
-            font-size: 10px;
-            font-weight: 600;
-            color: var(--text-muted);
-            max-width: 60px;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
         }
 
         /* ── Hatch site card: art top 64% + white nameplate 36% ── */
@@ -1454,43 +1637,1022 @@
             .group-section { margin-bottom: 14px; }
             .group-header { margin-bottom: 8px; }
             .artwork-tile { height: 96px; }
-            .confetti-field { display: none; }
             /* Keep the sheet clear of the pill without eating the little height there is */
             .bottom-sheet { bottom: 76px; max-height: calc(100vh - 96px); padding: 14px 20px; }
         }
-    </style>
+    
+        /* ══════════════════════════════════════════════════════════════════
+           Motion / depth / background layer
+           Every effect here is decorative and yields to prefers-reduced-motion.
+           ══════════════════════════════════════════════════════════════════ */
+
+        /* ── Time-of-day background blobs (Libraries.dev Thinking Orbs inspiration) ── */
+        .hh-blobs {
+            position: fixed;
+            inset: -20%;
+            z-index: 0;
+            pointer-events: none;
+            filter: blur(64px);
+            opacity: .32;
+            transition: opacity .8s ease;
+            overflow: hidden;
+        }
+
+        .hh-blobs::before,
+        .hh-blobs::after {
+            content: '';
+            position: absolute;
+            width: 65%;
+            height: 65%;
+            border-radius: 50%;
+            will-change: transform;
+        }
+
+        .hh-blobs::before {
+            top: 2%;
+            left: -8%;
+            background: radial-gradient(circle at 45% 45%, var(--blob-a) 0%, transparent 72%);
+            animation: hh-drift-a 24s cubic-bezier(0.4, 0, 0.2, 1) infinite alternate;
+        }
+
+        .hh-blobs::after {
+            bottom: 4%;
+            right: -10%;
+            background: radial-gradient(circle at 55% 55%, var(--blob-b) 0%, transparent 72%);
+            animation: hh-drift-b 28s cubic-bezier(0.4, 0, 0.2, 1) infinite alternate;
+        }
+
+        /* peach morning -> blue afternoon -> purple evening -> deep night */
+        body { --blob-a: #FFD3A8; --blob-b: #FFE9CF; }
+        body.tod-afternoon { --blob-a: #BEDCFF; --blob-b: #D7ECFF; }
+        body.tod-evening   { --blob-a: #D3C2FF; --blob-b: #FFC6E0; }
+        body.tod-night     { --blob-a: #5A4BC4; --blob-b: #241463; }
+        body.hh-dark .hh-blobs { opacity: .22; }
+
+        @keyframes hh-drift-a {
+            0%   { transform: translate3d(0, 0, 0) scale(1); }
+            50%  { transform: translate3d(6%, 5%, 0) scale(1.12); }
+            100% { transform: translate3d(-3%, 7%, 0) scale(0.96); }
+        }
+
+        @keyframes hh-drift-b {
+            0%   { transform: translate3d(0, 0, 0) scale(1.08); }
+            50%  { transform: translate3d(-7%, -5%, 0) scale(0.95); }
+            100% { transform: translate3d(4%, -3%, 0) scale(1.04); }
+        }
+
+        /* ── Stars in dark mode ── */
+        .hh-stars {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity .9s ease;
+        }
+
+        .hh-dark .hh-stars { opacity: .75; }
+
+        .hh-stars::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background-image:
+                radial-gradient(1.6px 1.6px at 12% 18%, #fff, transparent),
+                radial-gradient(1.2px 1.2px at 27% 7%, #fff, transparent),
+                radial-gradient(1.8px 1.8px at 41% 24%, #fff, transparent),
+                radial-gradient(1.1px 1.1px at 58% 12%, #fff, transparent),
+                radial-gradient(1.5px 1.5px at 73% 27%, #fff, transparent),
+                radial-gradient(1.2px 1.2px at 88% 9%, #fff, transparent),
+                radial-gradient(1.4px 1.4px at 8% 44%, #fff, transparent),
+                radial-gradient(1.1px 1.1px at 33% 52%, #fff, transparent),
+                radial-gradient(1.7px 1.7px at 64% 47%, #fff, transparent),
+                radial-gradient(1.2px 1.2px at 81% 58%, #fff, transparent),
+                radial-gradient(1.3px 1.3px at 19% 71%, #fff, transparent),
+                radial-gradient(1.6px 1.6px at 47% 79%, #fff, transparent),
+                radial-gradient(1.1px 1.1px at 92% 74%, #fff, transparent),
+                radial-gradient(1.4px 1.4px at 68% 88%, #fff, transparent);
+            animation: hh-twinkle 5.5s ease-in-out infinite;
+        }
+
+        @keyframes hh-twinkle {
+            0%, 100% { opacity: .45; }
+            50%      { opacity: 1; }
+        }
+
+        /* ── Paper grain over everything ── */
+        .hh-grain {
+            position: fixed;
+            inset: 0;
+            z-index: 3;
+            pointer-events: none;
+            opacity: .045;
+            mix-blend-mode: multiply;
+            background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='140' height='140' filter='url(%23n)'/></svg>");
+        }
+
+        .hh-dark .hh-grain { mix-blend-mode: screen; opacity: .06; }
+
+        /* ── Coloured glows + lift on cards (colour follows the group chip) ── */
+        #groupsContainer > .group-section:nth-child(4n+1) { --group-glow: #99FFCC; }
+        #groupsContainer > .group-section:nth-child(4n+2) { --group-glow: #7BBBFF; }
+        #groupsContainer > .group-section:nth-child(4n+3) { --group-glow: #FFCC99; }
+        #groupsContainer > .group-section:nth-child(4n+4) { --group-glow: #FF99CC; }
+
+        .site-card,
+        .artwork-tile {
+            box-shadow: 0 7px 18px -9px var(--group-glow, #B9B4AA);
+            transition: transform .19s cubic-bezier(.34, 1.56, .64, 1),
+                        box-shadow .19s ease;
+        }
+
+        .site-card:hover,
+        .artwork-tile:hover {
+            box-shadow: 0 15px 30px -11px var(--group-glow, #B9B4AA);
+        }
+
+        .site-card:active,
+        .artwork-tile:active {
+            transform: translateY(-4px) scale(1.02);
+            box-shadow: 0 22px 36px -13px var(--group-glow, #B9B4AA);
+        }
+
+        /* ── Springy buttons ── */
+        .btn-mint,
+        .btn-secondary,
+        .icon-btn,
+        .sheet-close,
+        .mgmt-tab,
+        .group-header {
+            transition: transform .17s cubic-bezier(.34, 1.56, .64, 1),
+                        box-shadow .17s ease, background-color .17s ease;
+        }
+
+        .btn-mint:active,
+        .btn-secondary:active,
+        .icon-btn:active,
+        .sheet-close:active,
+        .mgmt-tab:active {
+            transform: scale(0.96);
+        }
+
+        /* ── Typing caret on the greeting ── */
+        .hh-hello.hh-typing::after {
+            content: '';
+            display: inline-block;
+            width: 2px;
+            height: .92em;
+            margin-left: 3px;
+            background: currentColor;
+            vertical-align: -.1em;
+            animation: hh-caret .7s steps(1) infinite;
+        }
+
+        @keyframes hh-caret {
+            0%, 49%   { opacity: 1; }
+            50%, 100% { opacity: 0; }
+        }
+
+        /* ── Confetti burst ── */
+        .hh-confetti {
+            position: fixed;
+            z-index: 70;
+            width: 8px;
+            height: 8px;
+            border-radius: 2px;
+            pointer-events: none;
+            will-change: transform, opacity;
+        }
+
+        @keyframes hh-confetti-fly {
+            to {
+                transform: translate(var(--dx), var(--dy)) rotate(var(--rot));
+                opacity: 0;
+            }
+        }
+
+        /* ── Favicon shimmer placeholder ── */
+        .card-fav {
+            background-image: linear-gradient(100deg,
+                rgba(0, 0, 0, .05) 32%, rgba(0, 0, 0, .13) 50%, rgba(0, 0, 0, .05) 68%);
+            background-size: 240% 100%;
+            animation: hh-shimmer 1.15s linear infinite;
+        }
+
+        .card-fav.hh-loaded {
+            animation: none;
+            background-image: none;
+            outline: 1px solid rgba(0, 0, 0, .06);
+            outline-offset: -1px;
+        }
+
+        @keyframes hh-shimmer {
+            from { background-position: 150% 0; }
+            to   { background-position: -50% 0; }
+        }
+
+        /* ── Circular theme reveal ── */
+        ::view-transition-old(root),
+        ::view-transition-new(root) {
+            animation: none;
+            mix-blend-mode: normal;
+        }
+
+        /* ── Reduced motion: keep the look, drop the movement ── */
+        @media (prefers-reduced-motion: reduce) {
+            .hh-blobs::before,
+            .hh-blobs::after,
+            .hh-stars::before,
+            #hhEarL,
+            #hhEarR,
+            .hh-dizzy svg,
+            .card-fav,
+            .hh-hello.hh-typing::after {
+                animation: none !important;
+            }
+
+            .site-card, .artwork-tile, .btn-mint, .btn-secondary,
+            .icon-btn, .sheet-close, .mgmt-tab, .group-header {
+                transition: none !important;
+            }
+        }
+        /* ══════════════════════════════════════════════════════════════════
+           Community Packs (cp) — full screen browser + sheets.
+           Ports the reference React design onto the Hatch token system so
+           every theme (Paper…Moss) stays valid. Tap targets ≥ 44dp.
+           ══════════════════════════════════════════════════════════════════ */
+        :root {
+            --font-display-fraunces: 'Fraunces', var(--font-handwriting);
+            --cp-ring: rgba(255,255,255,.85);
+            --cp-mint: #99FFCC;
+        }
+
+        /* ── home entry card ── */
+        .cp-home-card {
+            width: 100%; margin: 14px 0 4px; display: flex; align-items: center; gap: 12px;
+            padding: 14px; text-align: left; cursor: pointer; font-family: inherit;
+            border: 1px solid var(--border-color); border-radius: 22px;
+            background: var(--cp-home-grad), var(--surface-color);
+            transition: transform .15s ease;
+        }
+        .cp-home-card:active { transform: scale(.98); }
+        .cp-home-ico {
+            width: 44px; height: 44px; border-radius: 14px; flex: none;
+            background: var(--cp-glass); display: flex; align-items: center; justify-content: center; font-size: 20px;
+        }
+        .cp-home-title { font-size: 14.5px; font-weight: 800; color: var(--text-color); }
+        .cp-home-sub { font-size: 11.5px; font-weight: 600; color: var(--text-muted); margin-top: 2px; line-height: 1.35; }
+        .cp-home-dots { display: flex; margin-inline-start: auto; flex: none; }
+        .cp-home-dots span {
+            width: 30px; height: 30px; border-radius: 50%; background: var(--cp-glass);
+            display: flex; align-items: center; justify-content: center; font-size: 14px;
+            box-shadow: 0 0 0 2px var(--surface-color);
+        }
+        .cp-home-dots span + span { margin-inline-start: -10px; }
+
+        /* ── Home screen tips card ── */
+        /* Same concentric-radius card language as the community-packs card: */
+        /* outer 22px, icon plate 14px + 7px padding; accent-glow surface.   */
+        .tips-card {
+            width: 100%; margin: 10px 0 4px; display: flex; align-items: center; gap: 12px;
+            padding: 13px 14px; text-align: left; cursor: pointer; font-family: inherit;
+            border: 1px solid var(--border-color); border-radius: 22px;
+            background: var(--surface-color);
+            transition: transform .15s ease;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .tips-card:active { transform: scale(.98); }
+        .tips-bulb {
+            width: 44px; height: 44px; border-radius: 14px; flex: none;
+            background: var(--accent-light); color: var(--accent-color);
+            display: flex; align-items: center; justify-content: center;
+        }
+        .tips-title {
+            display: block; font-size: 11px; font-weight: 700; letter-spacing: .08em;
+            text-transform: uppercase; color: var(--accent-color);
+        }
+        .tips-text {
+            display: block; font-size: 13px; font-weight: 600; color: var(--text-color);
+            margin-top: 2px; line-height: 1.4;
+            /* Tips swap in place: cross-fade, no layout jump when lengths differ */
+            transition: opacity .18s ease;
+        }
+        .tips-text.swap { opacity: 0; }
+        .tips-next {
+            width: 30px; height: 30px; border-radius: 50%; flex: none;
+            background: var(--card-hover); color: var(--text-muted);
+            display: flex; align-items: center; justify-content: center;
+        }
+        /* Reduced motion: the cross-fade goes static */
+        @media (prefers-reduced-motion: reduce) {
+            .tips-card, .tips-text { transition: none; }
+        }
+
+        /* ── full screen view ── */
+        .cp-view {
+            position: fixed; inset: 0; z-index: 210;
+            background: var(--bg-color); color: var(--text-color);
+            display: none; flex-direction: column; font-family: var(--font-main);
+        }
+        .cp-view.open { display: flex; animation: cpFade .25s ease; }
+        @keyframes cpFade { from { opacity: 0; } to { opacity: 1; } }
+
+        .cp-top {
+            flex: none; display: flex; align-items: center; gap: 8px; min-width: 0;
+            padding: calc(env(safe-area-inset-top, 0px) + 12px) 16px 10px;
+            background: var(--bg-color);
+            border-bottom: 1px solid var(--border-color);
+        }
+        .cp-top-btn {
+            width: 44px; height: 44px; border-radius: 50%; flex: none;
+            background: var(--surface-color); border: none; cursor: pointer;
+            display: flex; align-items: center; justify-content: center; color: var(--text-color);
+            transition: transform .15s ease;
+        }
+        .cp-top-btn:active { transform: scale(0.96); }
+        .cp-search {
+            flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 44px;
+            padding: 0 14px; border-radius: 9999px;
+            background: var(--surface-color); border: 1px solid var(--border-color);
+        }
+        .cp-search input {
+            flex: 1; min-width: 0; background: transparent; border: none; outline: none;
+            font-family: inherit; font-size: 15px; font-weight: 600; color: var(--text-color);
+        }
+        .cp-search input::placeholder { color: var(--text-muted); font-weight: 500; }
+        .cp-clear {
+            width: 28px; height: 28px; border-radius: 50%; flex: none; border: none; cursor: pointer;
+            background: var(--accent-light, rgba(0,0,0,.07)); color: var(--text-color);
+            display: flex; align-items: center; justify-content: center;
+        }
+
+        .cp-scroll { flex: 1; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+        .cp-wrap { max-width: 640px; margin: 0 auto; padding: 4px 16px 140px; }
+        .min0 { min-width: 0; }
+        .clamp2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+        .cp-title {
+            font-family: var(--font-display-fraunces); font-weight: 700;
+            font-size: 36px; letter-spacing: -.5px; line-height: 1.05; margin-top: 10px;
+            text-wrap: balance;
+        }
+        .cp-title .cp-hl {
+            background: linear-gradient(transparent 58%, var(--accent-light) 58%);
+            border-radius: 2px; padding: 0 2px;
+        }
+        .cp-subtitle {
+            display: flex; align-items: center; gap: 6px;
+            color: var(--text-muted); font-size: 13px; font-weight: 600; margin-top: 8px;
+        }
+
+        /* ── favicons / logo stack ── */
+        .cp-fav {
+            width: var(--s, 26px); height: var(--s, 26px); border-radius: 30%; flex: none;
+            overflow: hidden; position: relative; background: #fff;
+            box-shadow: 0 0 0 2.5px var(--ring, var(--surface-color));
+            display: flex; align-items: center; justify-content: center;
+            font-size: calc(var(--s, 26px) * .4); font-weight: 800; color: #16131D;
+        }
+        .cp-fav img { width: 100%; height: 100%; object-fit: cover; outline: 1px solid rgba(0, 0, 0, .06); outline-offset: -1px; }
+        .cp-fav + .cp-fav, .cp-stack .cp-more { margin-inline-start: calc(var(--s, 26px) * -.28); }
+        .cp-stack { display: flex; align-items: center; }
+        .cp-stack .cp-more {
+            background: var(--surface-color); color: var(--text-muted);
+            display: flex; align-items: center; justify-content: center;
+            font-size: calc(var(--s, 26px) * .42); font-weight: 800;
+        }
+
+        /* ── featured carousel ── */
+        .cp-carousel {
+            display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory;
+            margin: 18px -16px 2px; padding: 4px 16px 12px; scrollbar-width: none;
+        }
+        .cp-carousel::-webkit-scrollbar { display: none; }
+        @property --cp-beam-angle {
+            syntax: '<angle>';
+            initial-value: 0deg;
+            inherits: false;
+        }
+
+        .cp-feat {
+            scroll-snap-align: center; flex: none; width: 84%; min-width: 260px; max-width: 360px;
+            border-radius: 28px; padding: 16px; text-align: left; cursor: pointer;
+            color: #16131D; position: relative; overflow: hidden;
+            background: var(--c, #CFC0FF);
+            background-image: linear-gradient(145deg, var(--c, #CFC0FF) 0%, var(--c-soft, #fff) 100%);
+            border: none; font-family: inherit;
+            transition: transform .18s ease;
+        }
+        .cp-feat::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border-radius: inherit;
+            padding: 2px;
+            background: conic-gradient(
+                from var(--cp-beam-angle, 0deg),
+                transparent 0deg,
+                transparent 50deg,
+                rgba(255, 255, 255, 0.95) 75deg,
+                var(--cp-mint, #A7F3D0) 90deg,
+                transparent 115deg,
+                transparent 360deg
+            );
+            -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+            mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+            -webkit-mask-composite: xor;
+            mask-composite: exclude;
+            pointer-events: none;
+            animation: cpBorderBeam 5s linear infinite;
+        }
+        @keyframes cpBorderBeam {
+            to { --cp-beam-angle: 360deg; }
+        }
+        .cp-feat:active { transform: scale(.98); }
+        .cp-hero-glow, .cp-feat-glow {
+            position: absolute; right: -40px; top: -48px; width: 160px; height: 160px;
+            border-radius: 50%; background: rgba(255,255,255,.35); filter: blur(24px); pointer-events: none;
+        }
+        .cp-feat .cp-feat-glow { display: none; }
+        .cp-feat-top { position: relative; display: flex; align-items: center; gap: 8px; }
+        .cp-feat-badge {
+            display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 10px;
+            border-radius: 9999px; background: rgba(255,255,255,.6); font-size: 11px; font-weight: 800;
+        }
+        .cp-feat-cat { font-size: 12px; font-weight: 700; opacity: .7; }
+        .cp-feat-mid { position: relative; display: flex; align-items: flex-start; gap: 12px; margin-top: 12px; }
+        .cp-feat-emoji, .cp-hero-emoji {
+            background: rgba(255,255,255,.72); display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 1px 3px rgba(22,19,29,.15); flex: none; color: #16131D;
+        }
+        .cp-feat-emoji { width: 56px; height: 56px; border-radius: 12px; font-size: 28px; }
+        .cp-feat-name {
+            font-family: var(--font-display-fraunces); font-size: 22px; font-weight: 700;
+            letter-spacing: -.3px; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        }
+        .cp-feat-author, .cp-hero-author {
+            font-size: 12.5px; font-weight: 600; opacity: .75; display: flex; align-items: center; gap: 4px; margin-top: 2px;
+        }
+        .cp-verified { color: #0284C7; flex: none; }
+        .cp-feat-desc { position: relative; font-size: 13px; font-weight: 500; opacity: .8; margin-top: 12px; min-height: 2.6em; }
+        .cp-feat-foot { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; }
+        .cp-feat-stats { display: flex; gap: 12px; margin-top: 10px; font-size: 11.5px; font-weight: 700; opacity: .65; font-variant-numeric: tabular-nums; }
+
+        /* ── Get / Add buttons ── */
+        .cp-btn {
+            display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+            border: none; border-radius: 9999px; font-family: inherit; font-weight: 700;
+            cursor: pointer; transition: transform .15s ease; flex: none;
+        }
+        .cp-btn:active { transform: scale(0.96); }
+        .cp-get {
+            height: 36px; padding: 0 14px; font-size: 13px; position: relative; overflow: hidden;
+            background: var(--cp-ink); color: var(--cp-ink-fg);
+        }
+        .cp-get.added { background: var(--accent-light, rgba(0,0,0,.08)); color: var(--text-muted); }
+        .cp-get .cp-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--cp-mint); }
+        .cp-get.loading .cp-fill { animation: cpFill .65s ease forwards; }
+        @keyframes cpFill { to { width: 100%; } }
+        .cp-get .cp-get-label { position: relative; display: inline-flex; align-items: center; gap: 6px; }
+
+        /* ── category chips (sticky) ── */
+        .cp-cats {
+            position: sticky; top: 0; z-index: 5; display: flex; gap: 8px;
+            overflow-x: auto; margin: 12px -16px 0; padding: 8px 16px; scrollbar-width: none;
+            background: var(--bg-color);
+        }
+        .cp-cats::-webkit-scrollbar { display: none; }
+        .cp-chip {
+            height: 36px; padding: 0 14px; border-radius: 9999px; flex: none; cursor: pointer;
+            font-size: 13px; font-weight: 700; white-space: nowrap; font-family: inherit;
+            display: inline-flex; align-items: center; gap: 6px;
+            border: 1px solid var(--border-color); background: var(--surface-color); color: var(--text-color);
+            transition: transform .15s ease;
+        }
+        .cp-chip:active { transform: scale(0.96); }
+        .cp-chip.sel { background: var(--cp-ink); border-color: var(--cp-ink); color: var(--cp-ink-fg); }
+
+        /* ── create banner ── */
+        .cp-banner {
+            width: 100%; margin-top: 12px; display: flex; align-items: center; gap: 12px;
+            padding: 12px; text-align: left; cursor: pointer; font-family: inherit;
+            border: 1.5px dashed var(--border-color); border-radius: 22px; background: transparent;
+        }
+        .cp-banner-ico {
+            width: 44px; height: 44px; border-radius: 14px; flex: none;
+            background: var(--cp-lavender); color: var(--text-color); display: flex; align-items: center; justify-content: center;
+        }
+        .cp-banner-t { display: block; font-size: 14px; font-weight: 800; color: var(--text-color); }
+        .cp-banner-s { display: block; font-size: 12px; font-weight: 600; color: var(--text-muted); margin-top: 1px; }
+        .cp-banner-chev { color: var(--text-muted); flex: none; margin-inline-start: auto; }
+
+        /* ── your packs cards ── */
+        .cp-cards-row {
+            display: flex; gap: 10px; overflow-x: auto; margin: 2px -16px 0; padding: 4px 16px 8px; scrollbar-width: none;
+        }
+        .cp-cards-row::-webkit-scrollbar { display: none; }
+        .cp-my-pack { width: clamp(200px, 72vw, 260px); flex: none; border-radius: 22px; background: var(--surface-color); border: 1px solid var(--border-color); padding: 12px; }
+        .cp-my-head { display: flex; align-items: center; gap: 10px; width: 100%; background: none; border: none; text-align: left; padding: 0; cursor: pointer; font-family: inherit; }
+        .cp-my-tile { width: 44px; height: 44px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 22px; flex: none; }
+        .cp-my-name { display: block; font-size: 14px; font-weight: 800; color: var(--text-color); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .cp-my-sub { display: block; font-size: 11.5px; font-weight: 600; color: var(--text-muted); margin-top: 2px; }
+        .cp-my-btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 12px; }
+        .cp-my-btn {
+            height: 32px; border-radius: 9999px; border: none; cursor: pointer; font-family: inherit;
+            font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 4px;
+        }
+        .cp-my-btn.ghost { background: var(--accent-light, rgba(0,0,0,.07)); color: var(--text-color); }
+        .cp-my-btn.ink { background: var(--cp-ink); color: var(--cp-ink-fg); }
+        .cp-my-stack { margin-top: 10px; }
+        .cp-my-date { font-size: 11px; color: var(--text-muted); font-weight: 600; margin-left: 6px; }
+
+        /* ── list ── */
+        .cp-sec-head { display: flex; align-items: center; justify-content: space-between; margin: 20px 2px 10px; gap: 8px; }
+        .cp-sec-t { font-size: 13px; font-weight: 800; color: var(--text-muted); }
+        .cp-sort { display: flex; padding: 2px; border-radius: 9999px; background: var(--accent-light, rgba(0,0,0,.07)); flex: none; }
+        .cp-sort button {
+            height: 32px; padding: 0 12px; border-radius: 9999px; border: none; cursor: pointer;
+            background: transparent; font-family: inherit; font-size: 12px; font-weight: 700;
+            color: var(--text-muted); display: flex; align-items: center; gap: 4px;
+        }
+        .cp-sort button.sel { background: var(--surface-color); color: var(--text-color); }
+        .cp-list-btn { background: none; border: none; font-size: 12px; font-weight: 800; color: var(--text-color); cursor: pointer; font-family: inherit; display: inline-flex; align-items: center; gap: 3px; }
+
+        .cp-row {
+            display: flex; align-items: center; gap: 12px; padding: 12px;
+            border-radius: 22px; background: var(--surface-color); border: 1px solid var(--border-color);
+            cursor: pointer; margin-bottom: 10px; width: 100%; text-align: left; font-family: inherit;
+        }
+        .cp-rank { width: 20px; text-align: center; font-family: var(--font-display-fraunces); font-size: 18px; font-weight: 700; color: var(--text-muted); flex: none; }
+        .cp-row-tile {
+            width: 48px; height: 48px; border-radius: 16px; flex: none;
+            display: flex; align-items: center; justify-content: center; font-size: 24px;
+        }
+        .cp-row-name { font-size: 15px; font-weight: 800; display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--text-color); }
+        .cp-row-name > b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 800; }
+        .cp-badge { height: 18px; padding: 0 6px; border-radius: 9999px; font-size: 10px; font-weight: 800; display: inline-flex; align-items: center; flex: none; color: #16131D; }
+        .cp-badge.new { background: var(--cp-mint); }
+        .cp-badge.mine { background: var(--cp-lavender); }
+        .cp-row-meta { font-size: 12px; color: var(--text-muted); font-weight: 600; display: flex; align-items: center; gap: 4px; margin-top: 2px; }
+        .cp-row-meta .cp-verified { color: #0284C7; }
+        .cp-row-stats { display: flex; align-items: center; gap: 10px; margin-top: 6px; font-size: 11px; font-weight: 700; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+        .cp-row-stats .liked { color: #EC4899; }
+        .cp-row-mid { flex: 1; min-width: 0; }
+
+        /* ── empty / footer ── */
+        .cp-empty { text-align: center; padding: 44px 12px 20px; }
+        .cp-empty-emoji {
+            display: inline-flex; width: 88px; height: 88px; align-items: center; justify-content: center;
+            background: var(--accent-light); border-radius: 50%; font-size: 44px;
+        }
+        .cp-empty-t { font-weight: 800; font-size: 16px; margin-top: 14px; color: var(--text-color); }
+        .cp-empty-s { font-size: 13px; color: var(--text-muted); font-weight: 600; margin-top: 4px; }
+        .cp-empty-btn {
+            margin-top: 16px; height: 40px; padding: 0 20px; border-radius: 9999px; border: none; cursor: pointer;
+            background: var(--cp-mint); color: #16131D; font-weight: 800; font-size: 14px; font-family: inherit;
+        }
+        .cp-foot { text-align: center; font-size: 11.5px; font-weight: 600; color: var(--text-muted); margin-top: 32px; padding: 0 24px; }
+
+        /* ── FAB ── */
+        .cp-fab {
+            position: fixed; right: 20px; bottom: calc(env(safe-area-inset-bottom, 0px) + 20px);
+            height: 56px; padding: 0 20px 0 16px; border-radius: 9999px; border: none; cursor: pointer;
+            background: var(--cp-ink); color: var(--cp-ink-fg); font-family: inherit; font-size: 15px; font-weight: 800;
+            display: none; align-items: center; gap: 8px; z-index: 5;
+            box-shadow: var(--shadow-lg);
+            transition: transform .15s ease;
+        }
+        .cp-fab.show { display: flex; }
+        .cp-fab:active { transform: scale(0.96); }
+
+        /* ── sheets (detail / share / redeem / editor) ── */
+        .cp-overlay { position: fixed; inset: 0; z-index: 220; background: rgba(0,0,0,.45); }
+        .cp-sheet {
+            position: fixed; left: 50%; transform: translateX(-50%);
+            bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+            width: calc(100% - 24px); max-width: 440px;
+            background: var(--bg-color); color: var(--text-color);
+            border-radius: 28px; padding: 12px 16px calc(env(safe-area-inset-bottom, 0px) + 16px);
+            border: 1px solid var(--border-color);
+            display: none; flex-direction: column;
+            z-index: 221; font-family: var(--font-main);
+            transition: bottom 0.25s cubic-bezier(0.16, 1, 0.3, 1), max-height 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        body.keyboard-open .cp-sheet:not(#cpEditorSheet) {
+            bottom: calc(var(--keyboard-height, 0px) + 12px) !important;
+            max-height: calc(100vh - var(--keyboard-height, 0px) - 24px) !important;
+        }
+        body.keyboard-open #cpEditorSheet {
+            padding-bottom: calc(var(--keyboard-height, 0px) + 12px) !important;
+        }
+        body.keyboard-open .cp-cfg-dialog {
+            align-items: flex-start !important;
+            padding-top: 36px !important;
+        }
+        .cp-sheet-sheet { height: max-content; max-height: min(76vh, calc(100vh - 132px)); }
+        .cp-tall { max-height: min(84vh, calc(100vh - 122px)); }
+        /* Full-screen pack editor: while the editor sheet is up the body carries
+           .cp-editor-full (and the page told native chrome to hide the tool bar), so the
+           sheet takes the whole viewport instead of a floating bottom card. */
+        body.cp-editor-full .cp-overlay { background: var(--bg-color); }
+        body.cp-editor-full #cpEditorSheet {
+            bottom: 0; left: 0; right: 0; transform: none;
+            width: 100%; max-width: none; height: 100%; max-height: none;
+            border-radius: 0; border: none;
+            padding-top: max(env(safe-area-inset-top, 0px), 10px);
+        }
+        body.cp-editor-full #cpEditorSheet .cp-sheet-body { max-height: none; flex: 1; }
+        .cp-sheet.open { display: flex; animation: cpSheetUp .3s cubic-bezier(.2,.9,.3,1); }
+        @keyframes cpSheetUp { from { transform: translate(-50%, 30%); opacity: .4; } to { transform: translate(-50%, 0); opacity: 1; } }
+        .cp-sheet-handle { width: 40px; height: 4px; border-radius: 2px; background: var(--border-color); opacity: .5; margin: 2px auto 10px; flex: none; }
+        .cp-sheet-body { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; display: flex; flex-direction: column; min-height: 0; }
+
+        .cp-hero { border-radius: 26px; padding: 16px; position: relative; overflow: hidden; color: #16131D; background: var(--c, #CFC0FF); background-image: linear-gradient(145deg, var(--c, #CFC0FF) 0%, var(--c-soft, #fff) 100%); }
+        .cp-hero-top { position: relative; display: flex; align-items: center; gap: 12px; }
+        .cp-hero-emoji { width: 64px; height: 64px; border-radius: 10px; font-size: 32px; }
+        .cp-hero-name { font-family: var(--font-display-fraunces); font-size: 24px; font-weight: 700; letter-spacing: -.3px; line-height: 1.1; }
+        .cp-hero-desc { position: relative; font-size: 13.5px; font-weight: 500; opacity: .85; margin-top: 12px; line-height: 1.5; }
+        .cp-stats { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 16px; }
+        .cp-stat { border-radius: 10px; background: rgba(255,255,255,.55); padding: 8px 10px; text-align: center; color: #16131D; min-width: 0; }
+        .cp-stat b { font-size: 14px; font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+        .cp-stat span { font-size: 10.5px; font-weight: 700; opacity: .6; margin-top: 2px; }
+
+        .cp-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+        .cp-tag { height: 28px; padding: 0 10px; border-radius: 9999px; background: var(--accent-light, rgba(0,0,0,.06)); color: var(--text-muted); font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; }
+
+        .cp-sites-head { display: flex; align-items: center; justify-content: space-between; margin: 16px 2px 8px; }
+        .cp-link { background: none; border: none; color: var(--text-muted); font-weight: 800; font-size: 12px; font-family: inherit; cursor: pointer; }
+        .cp-sitelist { border-radius: 22px; background: var(--surface-color); border: 1px solid var(--border-color); overflow: hidden; }
+        .cp-siterow { display: flex; align-items: center; gap: 12px; padding: 10px 12px; }
+        .cp-siterow.bordert { border-top: 1px solid var(--border-color); opacity: 1; }
+        .cp-sitemeta { flex: 1; min-width: 0; }
+        .cp-sitename { font-size: 14px; font-weight: 800; color: var(--text-color); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .cp-sitedom { font-size: 12px; color: var(--text-muted); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 1px; }
+        .cp-sq-ico {
+            width: 36px; height: 36px; border-radius: 50%; flex: none; cursor: pointer;
+            background: none; border: none; color: var(--text-muted);
+            display: flex; align-items: center; justify-content: center;
+            position: relative;
+        }
+        .cp-sq-ico::after {
+            content: '';
+            position: absolute;
+            inset: -4px;
+        }
+        .cp-check {
+            width: 24px; height: 24px; border-radius: 8px; flex: none; cursor: pointer;
+            border: 1.5px solid var(--border-color); background: transparent; color: #06281B;
+            font-size: 13px; font-weight: 800; display: flex; align-items: center; justify-content: center;
+        }
+        .cp-check.on { background: var(--cp-mint); border-color: var(--cp-mint); }
+
+        .cp-d-actions { position: sticky; bottom: 0; background: var(--bg-color); padding: 12px 0 4px; margin-top: 12px; display: flex; gap: 8px; align-items: center; }
+        .cp-sq-btn {
+            width: 48px; height: 48px; border-radius: 9999px; flex: none; cursor: pointer;
+            background: var(--surface-color); border: 1px solid var(--border-color); color: var(--text-color);
+            display: flex; align-items: center; justify-content: center;
+            transition: transform .15s ease;
+        }
+        .cp-sq-btn:active { transform: scale(0.96); }
+        .cp-sq-btn.liked { color: #EC4899; border-color: #EC4899; }
+        .cp-heart-pop { animation: cpHeart .45s ease; display: inline-flex; }
+        @keyframes cpHeart { 0% { transform: scale(1); } 40% { transform: scale(.6); } 70% { transform: scale(1.35); } 100% { transform: scale(1); } }
+        .cp-d-main {
+            flex: 1; min-width: 0; height: 48px; border-radius: 9999px; border: 1px solid transparent;
+            cursor: pointer; font-family: inherit; font-weight: 800; font-size: 15px;
+            background: var(--cp-ink); color: var(--cp-ink-fg);
+            display: flex; align-items: center; justify-content: center; gap: 8px;
+            transition: transform .15s ease;
+        }
+        .cp-d-main:active { transform: scale(.97); }
+        .cp-d-main.danger { background: var(--surface-color); color: #F43F5E; border-color: var(--border-color); }
+        .cp-d-main.disabled { opacity: .4; }
+        .cp-d-main.mint { background: var(--cp-mint); color: #16131D; border-color: var(--cp-mint); }
+
+        /* ── share / redeem ── */
+        .cp-code {
+            margin-top: 10px; padding: 12px; border-radius: 14px; max-height: 110px; overflow: auto;
+            background: var(--surface-color); border: 1px solid var(--border-color);
+            font-family: monospace; font-size: 11.5px; line-height: 1.5; word-break: break-all; color: var(--text-color);
+        }
+        .cp-lbl { display: block; font-size: 13px; font-weight: 800; color: var(--text-muted); margin: 16px 2px 6px; }
+        .cp-btnrow { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+        .cp-ghost-btn {
+            height: 46px; border-radius: 9999px; border: 1px solid var(--border-color); cursor: pointer;
+            background: var(--surface-color); color: var(--text-color); font-family: inherit; font-weight: 800; font-size: 14px;
+            display: flex; align-items: center; justify-content: center; gap: 6px;
+        }
+        .cp-code-input {
+            width: 100%; min-height: 110px; resize: none; padding: 14px; border-radius: 14px; outline: none;
+            background: var(--surface-color); border: 1px solid var(--border-color);
+            font-family: monospace; font-size: 13px; line-height: 1.5; color: var(--text-color);
+            box-sizing: border-box; margin-top: 12px;
+        }
+        .cp-code-input:focus { border-color: var(--cp-mint); box-shadow: 0 0 0 4px rgba(153,255,204,.45); }
+        .cp-err { color: #F43F5E; font-size: 12.5px; font-weight: 800; margin-top: 6px; padding-left: 2px; }
+
+        /* ── editor ── */
+        .cp-ed-prev { cursor: default; }
+        .cp-ed-emoji {
+            width: 56px; height: 56px; border-radius: 18px; flex: none; cursor: pointer;
+            background: var(--cp-glass); border: none; font-size: 28px;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .cp-ed-name { font-family: var(--font-display-fraunces); font-size: 21px; font-weight: 700; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .cp-ed-meta { font-size: 12px; font-weight: 600; opacity: .7; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .cp-ed-badge {
+            display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; flex: none;
+            border-radius: 9999px; background: rgba(255,255,255,.6); font-size: 10.5px; font-weight: 800; color: #16131D;
+        }
+        .cp-ed-stack { position: relative; display: flex; align-items: center; margin-top: 12px; min-height: 30px; }
+        .cp-ed-empty-stack { font-size: 12px; font-weight: 800; opacity: .6; }
+        .cp-swatches { display: flex; gap: 8px; }
+        .cp-swatch { width: 32px; height: 32px; border-radius: 50%; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; color: #16131D; }
+        .cp-swatch.sel { box-shadow: 0 0 0 3px var(--bg-color), 0 0 0 6px var(--text-color); }
+        .cp-emoji-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; margin-top: 10px; padding: 8px; border-radius: 20px; background: var(--surface-color); border: 1px solid var(--border-color); }
+        .cp-emoji-grid button { aspect-ratio: 1; font-size: 20px; border-radius: 10px; background: none; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+        .cp-emoji-grid button.sel { background: var(--accent-light); }
+        .cp-input {
+            width: 100%; height: 48px; border-radius: 16px; padding: 0 16px; outline: none;
+            background: var(--surface-color); border: 1px solid var(--border-color);
+            font-family: inherit; font-size: 15px; font-weight: 700; color: var(--text-color);
+            box-sizing: border-box;
+        }
+        .cp-textarea {
+            width: 100%; min-height: 76px; resize: none; padding: 12px 16px; border-radius: 16px; outline: none;
+            background: var(--surface-color); border: 1px solid var(--border-color);
+            font-family: inherit; font-size: 14px; font-weight: 600; color: var(--text-color); line-height: 1.45;
+            box-sizing: border-box;
+        }
+        .cp-input:focus, .cp-textarea:focus { border-color: var(--cp-mint); box-shadow: 0 0 0 4px rgba(153,255,204,.45); }
+        .cp-input.err, .cp-textarea.err { border-color: #F43F5E; box-shadow: 0 0 0 4px rgba(244,63,94,.45); }
+        .cp-counter { display: block; text-align: right; font-size: 11px; font-weight: 600; color: var(--text-muted); margin: 4px 2px 0; }
+        .cp-select {
+            width: 100%; height: 44px; border-radius: 16px; padding: 0 12px; outline: none;
+            background: var(--surface-color); border: 1px solid var(--border-color);
+            font-family: inherit; font-size: 14px; font-weight: 600; color: var(--text-color);
+        }
+        .cp-addcard { border-radius: 22px; background: var(--surface-color); border: 1px solid var(--border-color); overflow: hidden; }
+        .cp-addrow { display: flex; align-items: center; gap: 10px; padding: 0 14px; height: 48px; }
+        .cp-addrow + .cp-addrow { border-top: 1px solid var(--border-color); }
+        .cp-addrow input { flex: 1; min-width: 0; background: transparent; border: none; outline: none; font-family: inherit; font-weight: 700; font-size: 15px; color: var(--text-color); }
+        .cp-addrow input::placeholder { color: var(--text-muted); font-weight: 600; }
+        .cp-add-ico { width: 30px; height: 30px; border-radius: 10px; flex: none; overflow: hidden; background: var(--accent-light, rgba(0,0,0,.06)); display: flex; align-items: center; justify-content: center; color: var(--text-muted); }
+        .cp-add-btn {
+            height: 36px; padding: 0 14px; border-radius: 9999px; border: none; cursor: pointer; flex: none;
+            background: var(--cp-ink); color: var(--cp-ink-fg); font-weight: 800; font-size: 13px; font-family: inherit;
+            display: flex; align-items: center; justify-content: center; gap: 4px;
+        }
+        .cp-add-btn:disabled { opacity: .3; }
+        .cp-addrow.dashed { border-top: 1px solid var(--border-color); }
+        .cp-move { display: flex; flex-direction: column; gap: 2px; flex: none; }
+        .cp-move button { width: 24px; height: 22px; color: var(--text-muted); background: none; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; }
+        .cp-move button:disabled { opacity: .2; cursor: default; }
+        .cp-sitename-input { background: transparent; border: none; outline: none; font-family: inherit; font-weight: 800; font-size: 14px; color: var(--text-color); width: 100%; padding: 0; }
+        .cp-remove-site { width: 36px; height: 36px; border-radius: 50%; flex: none; background: none; border: none; color: var(--text-muted); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+        .cp-remove-site:active { color: #F43F5E; }
+        .cp-ed-actions { position: sticky; bottom: 0; background: var(--bg-color); padding: 12px 0 4px; margin-top: 16px; }
+        .cp-ed-missing { text-align: center; font-size: 12px; font-weight: 800; color: var(--text-muted); margin-bottom: 8px; }
+        .cp-ed-btnrow { display: flex; gap: 8px; }
+        .cp-del-btn { width: 48px; height: 48px; border-radius: 9999px; flex: none; border: 1px solid var(--border-color); background: var(--surface-color); color: #F43F5E; font-family: inherit; font-weight: 800; font-size: 14px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 4px; }
+        .cp-del-btn.arm { width: auto; padding: 0 18px; background: #F43F5E; border-color: #F43F5E; color: #fff; }
+
+        /* ── narrow viewport tweaks ── */
+        @media (max-width: 360px) {
+            .cp-title { font-size: 28px; }
+            .cp-wrap { padding: 4px 12px 120px; }
+            .cp-feat { width: 90%; }
+        }
+
+        /* ── Unified Luxury Apex Toast Pill (ux-notifications-and-toasts) ── */
+        .apex-toast-container {
+            position: fixed;
+            left: 50%;
+            bottom: calc(env(safe-area-inset-bottom, 0px) + 98px);
+            transform: translateX(-50%);
+            z-index: 9999;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            width: max-content;
+            max-width: calc(100% - 36px);
+        }
+        .apex-toast {
+            pointer-events: auto;
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 18px 8px 12px;
+            border-radius: 9999px;
+            font-family: var(--font-main);
+            font-size: 13.5px;
+            font-weight: 600;
+            letter-spacing: -0.1px;
+            line-height: 1.35;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25), 0 2px 8px rgba(0, 0, 0, 0.12);
+            backdrop-filter: blur(24px) saturate(190%);
+            -webkit-backdrop-filter: blur(24px) saturate(190%);
+            background: rgba(28, 28, 30, 0.88);
+            color: #FFFFFF;
+            border: 0.75px solid rgba(255, 255, 255, 0.16);
+            animation: apexToastSpring 0.38s cubic-bezier(0.175, 0.885, 0.32, 1.15) forwards;
+            transition: opacity 0.22s ease, transform 0.22s ease;
+        }
+        [data-theme="Paper"] .apex-toast,
+        [data-theme="Rose"] .apex-toast,
+        [data-theme="Cream"] .apex-toast {
+            background: rgba(255, 255, 255, 0.94);
+            color: #1C1C1E;
+            border: 0.75px solid rgba(0, 0, 0, 0.1);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.12), 0 2px 8px rgba(0, 0, 0, 0.06);
+        }
+        .apex-toast.toast-exit {
+            opacity: 0;
+            transform: scale(0.92) translateY(8px);
+        }
+        .apex-toast-icon {
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .apex-toast-icon.success { background: rgba(52, 199, 89, 0.22); color: #34C759; }
+        .apex-toast-icon.shield  { background: rgba(0, 122, 255, 0.22); color: #007AFF; }
+        .apex-toast-icon.warning { background: rgba(255, 149, 0, 0.22); color: #FF9500; }
+        .apex-toast-icon.error   { background: rgba(255, 59, 48, 0.22);  color: #FF3B30; }
+        .apex-toast-icon.info    { background: rgba(142, 142, 147, 0.22); color: #8E8E93; }
+
+        .apex-toast-icon svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }
+
+        .apex-toast-action {
+            margin-left: 6px;
+            padding: 4px 10px;
+            border-radius: 9999px;
+            background: rgba(255, 255, 255, 0.16);
+            color: #007AFF;
+            font-size: 12.5px;
+            font-weight: 700;
+            border: none;
+            cursor: pointer;
+            transition: background 0.15s ease;
+        }
+        [data-theme="Paper"] .apex-toast-action,
+        [data-theme="Rose"] .apex-toast-action,
+        [data-theme="Cream"] .apex-toast-action {
+            background: rgba(0, 0, 0, 0.06);
+            color: #007AFF;
+        }
+        .apex-toast-action:active { transform: scale(0.94); }
+
+        @keyframes apexToastSpring {
+            0% { opacity: 0; transform: translateY(18px) scale(0.92); }
+            65% { opacity: 1; transform: translateY(-3px) scale(1.02); }
+            100% { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .cp-view, .cp-sheet, .cp-feat, .cp-feat::after, .cp-fab, .cp-get.loading .cp-fill { animation: none !important; transition: none !important; }
+        }
+
+
+        /* ── Community Packs Store & Upload Styles ── */
+        .cp-sort-row {
+            display: flex; gap: 8px; margin: 10px 0 14px; overflow-x: auto; scrollbar-width: none;
+        }
+        .cp-sort-row::-webkit-scrollbar { display: none; }
+        .cp-sort-pill {
+            padding: 6px 14px; border-radius: 9999px; font-size: 12.5px; font-weight: 700;
+            background: var(--surface-color); color: var(--text-muted);
+            border: 1px solid var(--border-color); cursor: pointer; white-space: nowrap;
+            transition: all .15s ease;
+        }
+        .cp-sort-pill.sel {
+            background: var(--cp-ink, #000); color: var(--cp-ink-fg, #fff);
+            border-color: var(--cp-ink, #000);
+        }
+
+        /* Guidelines & requirements box */
+        .cp-req-card {
+            background: var(--surface-color); border: 1.5px solid var(--accent-color, #0F7A5A);
+            border-radius: 16px; padding: 14px; margin: 12px 0 16px;
+        }
+        .cp-req-title {
+            display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 800;
+            color: var(--text-color); margin-bottom: 8px;
+        }
+        .cp-req-list {
+            margin: 0; padding-left: 18px; font-size: 12px; line-height: 1.6; color: var(--text-muted);
+        }
+        .cp-req-list b { color: var(--text-color); }
+        .cp-req-check {
+            display: flex; align-items: center; gap: 10px; margin-top: 12px; padding-top: 10px;
+            border-top: 1px solid var(--border-color); font-size: 12.5px; font-weight: 700;
+            cursor: pointer; color: var(--text-color);
+        }
+        .cp-req-check input { width: 18px; height: 18px; accent-color: var(--accent-color, #0F7A5A); cursor: pointer; }
+
+        /* Source tabs in creator */
+        .cp-source-tabs {
+            display: flex; background: var(--surface-color); border: 1px solid var(--border-color);
+            border-radius: 12px; padding: 3px; gap: 3px; margin: 10px 0 14px;
+        }
+        .cp-source-tab {
+            flex: 1; padding: 8px 6px; border: none; border-radius: 9px; background: transparent;
+            font-family: inherit; font-size: 12px; font-weight: 700; color: var(--text-muted);
+            cursor: pointer; text-align: center; transition: all .15s ease; display: flex;
+            align-items: center; justify-content: center; gap: 5px;
+        }
+        .cp-source-tab.sel {
+            background: var(--bg-color); color: var(--text-color);
+            box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+        }
+
+        /* Source picker container */
+        .cp-source-box {
+            background: var(--surface-color); border: 1px solid var(--border-color);
+            border-radius: 14px; padding: 12px; margin-bottom: 14px; max-height: 240px;
+            overflow-y: auto;
+        }
+        .cp-import-item {
+            display: flex; align-items: center; gap: 10px; padding: 8px 6px;
+            border-bottom: 1px solid rgba(0,0,0,0.05); font-size: 13px;
+        }
+        .cp-import-item:last-child { border-bottom: none; }
+        .cp-import-title { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+        .cp-import-domain { font-size: 11px; color: var(--text-muted); }
+        .cp-import-btn {
+            padding: 5px 12px; border-radius: 8px; font-size: 12px; font-weight: 700;
+            background: var(--accent-light, #EDFBF4); color: var(--accent-color, #0F7A5A);
+            border: 1px solid var(--accent-color, #0F7A5A); cursor: pointer; flex: none;
+        }
+        .cp-import-btn:active { transform: scale(0.96); }
+
+        /* Like and action counters */
+        .cp-like-btn {
+            display: flex; align-items: center; gap: 5px; background: none; border: none;
+            color: var(--text-muted); font-size: 12px; font-weight: 700; cursor: pointer;
+            padding: 4px 8px; border-radius: 8px; transition: all .15s ease;
+        }
+        .cp-like-btn.liked { color: #E91E63; }
+        .cp-like-btn:active { transform: scale(1.15); }
+
+        /* Cloud sync modal */
+        .cp-cfg-dialog {
+            position: fixed; inset: 0; z-index: 250; background: rgba(0,0,0,0.5);
+            display: flex; align-items: center; justify-content: center; padding: 20px;
+        }
+        .cp-cfg-card {
+            background: var(--bg-color); color: var(--text-color); border: 1px solid var(--border-color);
+            border-radius: 20px; max-width: 440px; width: 100%; padding: 22px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.25);
+        }
+
+</style>
 </head>
 <body data-theme="Paper">
 
+    <!-- Ambient background: time-of-day blobs, night stars, paper grain (decorative) -->
+    <div class="hh-blobs" aria-hidden="true"></div>
+    <div class="hh-stars" aria-hidden="true"></div>
+    <div class="hh-grain" aria-hidden="true"></div>
+
     <div class="app-viewport">
 
-        <!-- ── Mascot & confetti bar ── -->
-        <div class="mascot-bar">
-            <div class="confetti-field" style="flex:1; margin:0;">
-                <span class="confetti-dot" style="width:8px;height:8px;background:#FF99CC;left:8%;top:30%;"></span>
-                <span class="confetti-dot" style="width:6px;height:6px;background:#7BBBFF;left:26%;top:60%;"></span>
-                <span class="confetti-dot" style="width:9px;height:9px;background:#99FFCC;left:44%;top:20%;"></span>
-                <span class="confetti-dot" style="width:6px;height:6px;background:#FFCC99;left:60%;top:55%;"></span>
-                <span class="confetti-dot" style="width:7px;height:7px;background:#FF99CC;left:76%;top:25%;"></span>
+        <!-- Home header: brand spark emblem, date, greeting, theme toggle -->
+        <header class="hh" id="hhHeader">
+            <button class="hh-brand" id="hhBrand" type="button" aria-label="Apex Browser" title="Apex Browser" data-testid="brand-button">
+                <div class="hh-brand-squircle">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" class="hh-brand-bolt" aria-hidden="true">
+                        <path d="M13 2L3 14H12L11 22L21 10H12L13 2Z" fill="#FFFFFF" stroke="rgba(255,255,255,0.85)" stroke-width="0.8" stroke-linejoin="round" />
+                    </svg>
+                </div>
+            </button>
+            <div class="hh-text">
+                <p class="hh-date" id="hhDate"></p>
+                <p class="hh-hello" id="hhHello"></p>
             </div>
-            <div class="mascot">
-                <span class="headphone left"></span>
-                <span class="eye"></span>
-                <span class="eye wink"></span>
-                <span class="headphone right"></span>
-            </div>
-            <div class="mascot-says">hey!</div>
-        </div>
+            <button class="hh-palette" id="hhPalette" type="button" aria-label="Manage theme" title="Manage theme" data-testid="theme-palette-button" onclick="openThemePicker()">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3c-4.97 0-9 4.03-9 9 0 2.12.74 4.07 1.97 5.61L4.35 19c-.39.39-.39 1.02 0 1.41.39.39 1.02.39 1.41 0l1.9-1.9C9.22 19.46 10.57 19.8 12 19.8c4.97 0 9-4.03 9-9s-4.03-9-9-9zm-4.5 9c-.83 0-1.5-.67-1.5-1.5S6.67 9 7.5 9s1.5.67 1.5 1.5S8.33 12 7.5 12zm3-3c-.83 0-1.5-.67-1.5-1.5S9.67 6 10.5 6s1.5.67 1.5 1.5S11.33 9 10.5 9zm4.5 3c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/></svg>
+            </button>
+            <button class="hh-theme" id="hhTheme" type="button" aria-label="Toggle theme" data-testid="theme-toggle-button">
+                <svg id="hhIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"></svg>
+            </button>
+        </header>
 
         <!-- ── Compact Protection Panel ── -->
-        <div class="protection-card" id="protectionCard">
-            <div class="protection-header" onclick="toggleProtectionDetails()">
+        <div class="protection-card" id="protectionCard" data-testid="protection-card">
+            <div class="protection-header" data-testid="protection-toggle" role="button" aria-expanded="false" tabindex="0" onclick="toggleProtectionDetails()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleProtectionDetails();}">
                 <div class="protection-title-wrap">
-                    <span class="shield-sphere">
+                    <span class="shield-sphere prot-icon-pulse">
                         <svg viewBox="0 0 24 24"><path d="M12 2L4 5v6c0 5.25 3.4 10.15 8 11 4.6-.85 8-5.75 8-11V5l-8-3zm-1 14l-3.5-3.5 1.41-1.41L11 13.17l4.59-4.58L17 10l-6 6z"/></svg>
                     </span>
                     <div>
-                        <div class="protection-title-row">Protection active <span class="on-badge">ON</span></div>
+                        <div class="protection-title-row">Protection active <span class="on-badge" data-testid="protection-on-badge">ON</span></div>
                         <div class="protection-sub">1,284 ads blocked · 42.7 MB saved</div>
                     </div>
                 </div>
@@ -1501,7 +2663,7 @@
                 <div class="metrics-grid">
                     <div class="metric-box">
                         <div class="metric-value" id="adsBlockedVal">1,284</div>
-                        <div class="metric-label">Ads Neutered</div>
+                        <div class="metric-label">Ads blocked</div>
                     </div>
                     <div class="metric-box">
                         <div class="metric-value" id="dataSavedVal">42.7 MB</div>
@@ -1523,12 +2685,12 @@
                         <div class="proxy-desc" id="proxyDesc">Off — direct connection</div>
                     </div>
                     <label class="switch">
-                        <input type="checkbox" id="proxyToggle" onchange="toggleProxy(this)">
+                        <input type="checkbox" id="proxyToggle" data-testid="proxy-toggle" aria-label="Secure proxy" onchange="toggleProxy(this)">
                         <span class="slider"></span>
                     </label>
                 </div>
 
-                <div class="protection-disclaimer">Sample statistics. Ad blocking and proxy routing require native network integration.</div>
+                <div class="protection-disclaimer">Preview stats. Live ad blocking and proxy routing connect through browser settings.</div>
             </div>
         </div>
 
@@ -1536,26 +2698,124 @@
         <div class="home-header">
             <div class="header-titles">
                 <div class="handwriting">Quick <span class="swash">access</span></div>
-                <div class="subtitle">Your hand-drawn creative media zine.</div>
+                <div class="subtitle">Your personal launchpad.</div>
             </div>
             <div class="header-actions">
-                <button class="icon-btn" onclick="openThemePicker()" title="Change Theme">
+                <button class="icon-btn" onclick="openThemePicker()" title="Change Theme" data-testid="theme-picker-button" aria-label="Change Theme">
                     <svg viewBox="0 0 24 24"><path d="M12 3c-4.97 0-9 4.03-9 9 0 2.12.74 4.07 1.97 5.61L4.35 19c-.39.39-.39 1.02 0 1.41.39.39 1.02.39 1.41 0l1.9-1.9C9.22 19.46 10.57 19.8 12 19.8c4.97 0 9-4.03 9-9s-4.03-9-9-9zm-4.5 9c-.83 0-1.5-.67-1.5-1.5S6.67 9 7.5 9s1.5.67 1.5 1.5S8.33 12 7.5 12zm3-3c-.83 0-1.5-.67-1.5-1.5S9.67 6 10.5 6s1.5.67 1.5 1.5S11.33 9 10.5 9zm4.5 3c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/></svg>
                 </button>
-                <button class="btn-mint" onclick="openManageModal()" title="Manage Library">
+                <button class="btn-mint" onclick="openManageModal()" title="Manage Shortcuts" data-testid="manage-shortcuts-button">
                     <svg viewBox="0 0 24 24"><path d="M3 6h12M3 12h8M3 18h5M17 6h4M13 12h8M10 18h11M17 4v4M15 10v4M12 16v4" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
                     Manage
                 </button>
             </div>
         </div>
 
-        <!-- ── Recently visited (filled by JS when history exists) ── -->
-        <div class="recents-row" id="recentsRow" style="display:none"></div>
+        <!-- ══════════ Community Packs: home entry card ══════════ -->
+        <button class="cp-home-card" data-testid="community-packs-card" aria-label="Open Community Packs" onclick="openCommunityPacks()">
+            <span class="cp-home-ico">📦</span>
+            <span style="flex:1; min-width:0;">
+                <span class="cp-home-title">Community packs</span>
+                <span class="cp-home-sub">Curated collections for work, anime, reading, and gaming</span>
+            </span>
+            <span class="cp-home-dots"><span>⛩️</span><span>🎬</span><span>📚</span></span>
+        </button>
+        <!-- ══════════ end Community Packs home card ══════════ -->
+
 
         <!-- ── Dynamic Content Container ── -->
         <div id="groupsContainer"></div>
 
+        <!-- ── Home screen tips ── -->
+        <button class="tips-card" id="tipsCard" data-testid="home-tips-card" aria-label="Open browser tips" onclick="showNextTip()" style="display:none">
+            <span class="tips-bulb" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.5.4.8 1 .9 1.6l.1.6h5.2l.1-.6c.1-.6.4-1.2.9-1.6A6 6 0 0 0 12 3z"/></svg>
+            </span>
+            <span style="flex:1; min-width:0;">
+                <span class="tips-title">Tip</span>
+                <span class="tips-text" id="tipsText">…</span>
+            </span>
+            <span class="tips-next" role="button" aria-label="Dismiss tips" title="Dismiss tips" onclick="event.stopPropagation(); dismissHomeTips()">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+            </span>
+        </button>
+
     </div>
+
+    <!-- ══════════ Community Packs full-screen view ══════════ -->
+    <div class="cp-view" id="cpView" aria-hidden="true">
+        <div class="cp-top">
+            <button class="cp-top-btn" onclick="cpBackOrClose()" aria-label="Back">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+            </button>
+            <div class="cp-search">
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="var(--text-muted)" stroke-width="2" style="flex:none"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+                <input id="cpSearchInput" placeholder="Search packs, sites, creators" autocomplete="off" oninput="onCpSearch(this.value)">
+                <button class="cp-clear" id="cpClearBtn" style="display:none" onclick="cpClearSearch()" aria-label="Clear">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <button class="cp-top-btn" onclick="openCpRedeem()" aria-label="Add with a code">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"><path d="M3 9a2 2 0 0 0 0 6v3a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3a2 2 0 0 1 0-6V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2z"/><path d="M13 5v2M13 11v2M13 17v2" stroke-dasharray="0 3.2"/></svg>
+            </button>
+        </div>
+        <div class="cp-scroll" id="cpScroll">
+            <div class="cp-wrap" id="cpContent"></div>
+        </div>
+        <button class="cp-fab show" id="cpFab" onclick="openCpEditor(null)">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+            Create pack
+        </button>
+    </div>
+
+    <!-- ══════════ Pack detail sheet (floating style, like other sheets) ══════════ -->
+    <div class="cp-overlay" id="cpOverlay" onclick="cpCloseTop()" style="display:none"></div>
+    <div class="cp-sheet cp-sheet-sheet" id="cpDetailSheet" role="dialog" aria-modal="true">
+        <div class="cp-sheet-handle"></div>
+        <div class="cp-sheet-body" id="cpDetailBody"></div>
+    </div>
+
+    <!-- Share sheet -->
+    <div class="cp-sheet cp-sheet-sheet" id="cpShareSheet" role="dialog" aria-modal="true">
+        <div class="cp-sheet-handle"></div>
+        <div class="cp-sheet-body" id="cpShareBody"></div>
+    </div>
+
+    <!-- Redeem ("Add with a code") sheet -->
+    <div class="cp-sheet cp-sheet-sheet" id="cpRedeemSheet" role="dialog" aria-modal="true">
+        <div class="cp-sheet-handle"></div>
+        <div class="cp-sheet-body" id="cpRedeemBody"></div>
+    </div>
+
+    <!-- Create / edit pack sheet (tall) -->
+    <div class="cp-sheet cp-sheet-sheet cp-tall" id="cpEditorSheet" role="dialog" aria-modal="true">
+        <div class="cp-sheet-handle"></div>
+        <div class="cp-sheet-body" id="cpEditorBody"></div>
+    </div>
+    
+    <!-- Cloud Config Dialog -->
+    <div class="cp-cfg-dialog" id="cpConfigDialog" style="display:none;" onclick="if(event.target===this)cpCloseConfig();">
+        <div class="cp-cfg-card">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+                <div style="font-size:17px;font-weight:800;">⚙️ Community Cloud (Supabase)</div>
+                <button class="cp-top-btn" style="width:32px;height:32px;" onclick="cpCloseConfig()">&times;</button>
+            </div>
+            <p style="font-size:12.5px;color:var(--text-muted);margin:0 0 14px;line-height:1.5;">
+                Connect to free Supabase backend to upload and share packs with other users in real-time. Leave blank to use the offline catalog.
+            </p>
+            <label style="font-size:12px;font-weight:700;display:block;margin-bottom:4px;">Project URL</label>
+            <input id="cpCfgUrl" class="form-input" placeholder="https://your-project.supabase.co" style="margin-bottom:12px;" />
+            <label style="font-size:12px;font-weight:700;display:block;margin-bottom:4px;">Anon Public API Key</label>
+            <input id="cpCfgKey" class="form-input" placeholder="eyJhbGciOiJIUzI1NiIsIn..." style="margin-bottom:16px;" />
+            <div style="display:flex;gap:10px;">
+                <button class="cp-btn-secondary" style="flex:1;" onclick="cpCloseConfig()">Cancel</button>
+                <button class="cp-btn-main" style="flex:1.5;" onclick="cpSaveConfig()">Save & Connect</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ══════════ end Community Packs ══════════ -->
+
 
     <!-- ── Modal Overlay ── -->
     <div class="modal-overlay" id="modalOverlay" onclick="closeAllModals(event)">
@@ -1570,11 +2830,11 @@
             <div class="sheet-body">
                 <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px;">
                     <button class="btn-secondary" onclick="setTheme('Paper')">📜 Paper (Default)</button>
-                    <button class="btn-secondary" onclick="setTheme('Ivory')">🍦 Ivory</button>
-                    <button class="btn-secondary" onclick="setTheme('Ice')">❄️ Ice</button>
+                    <button class="btn-secondary" onclick="setTheme('Blush')">🌸 Blush</button>
+                    <button class="btn-secondary" onclick="setTheme('Sky')">☁️ Sky</button>
                     <button class="btn-secondary" onclick="setTheme('Midnight')">🌙 Midnight</button>
                     <button class="btn-secondary" onclick="setTheme('Ember')">🔥 Ember</button>
-                    <button class="btn-secondary" onclick="setTheme('Forest')">🌲 Forest</button>
+                    <button class="btn-secondary" onclick="setTheme('Moss')">🌿 Moss</button>
                 </div>
             </div>
         </div>
@@ -1606,7 +2866,7 @@
                         </label>
                     </div>
 
-                    <div class="sk-box packs-entry" onclick="openCommunitySheet()">
+                    <div class="sk-box packs-entry" onclick="openCommunityPacks()">
                         <div class="packs-tile">📦</div>
                         <div class="packs-text">
                             <div class="packs-title">Browse community packs</div>
@@ -1821,51 +3081,16 @@
             }
         ];
 
-        const COMMUNITY_GROUPS = [
-            {
-                name: 'Criterion & Arthouse',
-                icon: '🎭',
-                color: '#8B5CF6',
-                by: 'cinephile_kai',
-                downloads: 1204,
-                tags: ['Indie', 'Cinema', 'Classics'],
-                sites: [
-                    { title: 'Criterion Channel', url: 'https://www.criterionchannel.com' },
-                    { title: 'MUBI', url: 'https://mubi.com' },
-                    { title: 'Film Movement', url: 'https://www.filmmovement.com' }
-                ]
-            },
-            {
-                name: 'Manga & Webtoons',
-                icon: '📖',
-                color: '#EC4899',
-                by: 'ink_panel',
-                downloads: 867,
-                tags: ['Comics', 'Manga', 'Webtoons'],
-                sites: [
-                    { title: 'VIZ / Shonen Jump', url: 'https://www.viz.com' },
-                    { title: 'WEBTOON', url: 'https://www.webtoons.com' },
-                    { title: 'MangaPlus', url: 'https://mangaplus.shueisha.co.jp' }
-                ]
-            },
-            {
-                name: 'Sci-Fi & Cyberpunk',
-                icon: '🚀',
-                color: '#0EA5E9',
-                by: 'neon_dust',
-                downloads: 2431,
-                tags: ['Sci-Fi', 'Future', 'Tech'],
-                sites: [
-                    { title: 'Syfy Wire', url: 'https://www.syfy.com' },
-                    { title: 'Tor.com', url: 'https://www.tor.com' },
-                    { title: 'Dust', url: 'https://watchdust.com' }
-                ]
-            }
-        ];
 
         /* ── State ── */
+        /* The zine palettes that actually exist in the stylesheet. Anything else — a name
+           left in localStorage by an older build, or an app preference we no longer emit —
+           has no CSS to match, so the page silently paints Paper while the native chrome
+           stays dark, and the two disagree until something rewrites the preference.
+           Resolve to Paper on the way in and they can never drift apart again. */
+        const THEME_NAMES = ['Paper', 'Blush', 'Sky', 'Midnight', 'Ember', 'Moss'];
         let state = {
-            theme: localStorage.getItem('apex_theme') || 'Paper',
+            theme: THEME_NAMES.includes(localStorage.getItem('apex_theme')) ? localStorage.getItem('apex_theme') : 'Paper',
             groups: (function () {
                 try {
                     const saved = JSON.parse(localStorage.getItem('apex_groups') || 'null');
@@ -1892,7 +3117,71 @@
                 showToast('✦ Setup complete! Welcome to your media zine.');
             }
             renderGroups();
+            initHomeTips();
         });
+
+        /* ── Home screen tips ──
+           A dismissible rotating tip card at the end of the home feed.
+           Tap = next tip (net-fade cross-fade); a small × dismisses for a
+           while (comes back after 3 days or when a never-shown tip appears).
+           Shown only after the 2nd visit so the first run is about the
+           content, not the coaching. */
+        const HOME_TIPS = [
+            'Tap the moon in the corner to switch theme — six zines to collect.',
+            'Press and hold the back button for a menu of every recent page.',
+            'Swipe the tool bar down to hide it; pull the page top edge to bring it back.',
+            'Use "Manage" to pin, reorder or remove any shortcut card.',
+            'Long-press any link to copy, open it in a new tab, or share it.',
+            'The shield sphere shows what was blocked on this page — tap it for details.',
+            'Restore a closed tab from the tabs drawer — one tap, no panic.',
+            'Turn on "Hide tool bar after" in settings for a distraction-free read.',
+            'Jump back into any download from the progress pill on the tool bar.',
+            'Stealth mode leaves no trace — close it and everything is gone.',
+        ];
+        const TIPS_DISMISS_KEY = 'apex_tips';
+        const TIPS_DISMISS_DAYS = 3;
+        function initHomeTips() {
+            const card = document.getElementById('tipsCard');
+            if (!card) return;
+            const visits = Number(localStorage.getItem('apex_visits') || 0) + 1;
+            localStorage.setItem('apex_visits', String(visits));
+            if (visits < 3) return; /* first minutes are about the content */
+            const st = JSON.parse(localStorage.getItem(TIPS_DISMISS_KEY) || '{}');
+            if (st.until && Date.now() < st.until && st.next >= HOME_TIPS.length) return;
+            card.style.display = 'flex';
+            renderTip(st.next || 0);
+        }
+        function renderTip(i) {
+            const el = document.getElementById('tipsText');
+            if (!el) return;
+            el.textContent = HOME_TIPS[i % HOME_TIPS.length];
+            el.dataset.tipIndex = String(i % HOME_TIPS.length);
+        }
+        function showNextTip() {
+            const el = document.getElementById('tipsText');
+            const card = document.getElementById('tipsCard');
+            if (!el || !card) return;
+            const from = Number(el.dataset.tipIndex || 0);
+            const to = (from + 1) % HOME_TIPS.length;
+            /* Cross-fade the text in place; the card height stays put. */
+            el.classList.add('swap');
+            setTimeout(() => {
+                renderTip(to);
+                el.classList.remove('swap');
+                const st = JSON.parse(localStorage.getItem(TIPS_DISMISS_KEY) || '{}');
+                st.next = to;
+                localStorage.setItem(TIPS_DISMISS_KEY, JSON.stringify(st));
+            }, 180);
+        }
+        function dismissHomeTips() {
+            const card = document.getElementById('tipsCard');
+            if (!card) return;
+            const st = JSON.parse(localStorage.getItem(TIPS_DISMISS_KEY) || '{}');
+            st.until = Date.now() + TIPS_DISMISS_DAYS * 24 * 3600 * 1000;
+            localStorage.setItem(TIPS_DISMISS_KEY, JSON.stringify(st));
+            card.style.display = 'none';
+            showToast('Tips snoozed for 3 days');
+        }
 
         /* ── Site card favicons ──
            Cards without an uploaded picture get their real favicon as a white
@@ -1959,7 +3248,6 @@
 
                 container.appendChild(groupEl);
             });
-            renderRecents();
         }
 
         const PASTELS = ['#99FFCC', '#7BBBFF', '#FFCC99', '#FF99CC'];
@@ -1968,69 +3256,14 @@
             header.parentElement.classList.toggle('collapsed');
         }
 
-        /* ── Recently visited ──
-           Two sources: real browsing history pushed by the app via window.loadApexRecents()
-           (WebPageClient.onPageFinished), and in-page clicks recorded to localStorage as a
-           fallback. History entries render with a pastel thumb derived from the host. */
-        let historyRecents = [];
-
-        window.loadApexRecents = function (entries) {
-            try {
-                historyRecents = Array.isArray(entries) ? entries : [];
-                renderRecents();
-            } catch (e) { /* never break the page from the bridge */ }
-        };
-
-        function renderRecents() {
-            const row = document.getElementById('recentsRow');
-            if (!row) return;
-            if (historyRecents.length) {
-                row.innerHTML = historyRecents.map(e => {
-                    const title = (e.title || e.url || '').trim();
-                    let host = e.url || '';
-                    try { host = new URL(e.url).host.replace(/^www\./, ''); } catch (err) {}
-                    const initials = title.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase() || host.slice(0, 2).toUpperCase();
-                    const bg = PASTELS[host.split('').reduce((a, c) => a + c.charCodeAt(0), 0) % PASTELS.length];
-                    return `
-                        <a href="${e.url}" class="recent-item">
-                            <div class="recent-thumb" style="background:${bg}">${initials}</div>
-                            <div class="recent-name">${title}</div>
-                        </a>`;
-                }).join('');
-                row.style.display = 'flex';
-                return;
-            }
-            const recents = JSON.parse(localStorage.getItem('apex_recents') || '[]');
-            if (!recents.length) { row.style.display = 'none'; return; }
-            const all = {};
-            state.groups.forEach(g => g.sites.forEach(s => { all[s.url] = s; }));
-            row.innerHTML = recents.slice(0, 6).map(url => {
-                const s = all[url];
-                if (!s) return '';
-                const initials = s.title.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
-                return `
-                    <a href="${s.url}" class="recent-item">
-                        <div class="recent-thumb" style="background:${s.bg || '#99FFCC'}">${initials}</div>
-                        <div class="recent-name">${s.title}</div>
-                    </a>`;
-            }).join('');
-            row.style.display = 'flex';
-        }
-
-        /* Opened sites get recorded into recents (dedup, most-recent first) */
-        document.addEventListener('click', (e) => {
-            const a = e.target.closest('a.site-card, a.recent-item');
-            if (!a) return;
-            const url = a.getAttribute('href');
-            let recents = JSON.parse(localStorage.getItem('apex_recents') || '[]');
-            recents = [url, ...recents.filter(u => u !== url)].slice(0, 6);
-            localStorage.setItem('apex_recents', JSON.stringify(recents));
-        });
-
         /* ── Protection Details Toggle ── */
         function toggleProtectionDetails() {
             const card = document.getElementById('protectionCard');
             card.classList.toggle('expanded');
+            const header = card.querySelector('.protection-header');
+            if (header) {
+                header.setAttribute('aria-expanded', card.classList.contains('expanded') ? 'true' : 'false');
+            }
         }
 
         function toggleProxy(input) {
@@ -2040,6 +3273,7 @@
 
         /* ── Theme Switcher ── */
         function setTheme(themeName) {
+            if (!THEME_NAMES.includes(themeName)) themeName = 'Paper';
             state.theme = themeName;
             document.body.setAttribute('data-theme', themeName);
             localStorage.setItem('apex_theme', themeName);
@@ -2058,7 +3292,7 @@
             // can tint to subtly match it. console.debug arrives as TIP level and is
             // parsed by WebPageChromeClient — same channel as the meta theme-color
             // observer. Fires on load too, so a restart picks the theme back up.
-            console.debug('fulguris: apex-theme: ' + themeName);
+            console.debug('apex: apex-theme: ' + themeName);
             closeAllModals();
         }
 
@@ -2445,146 +3679,1248 @@
         function persistGroups() {
             localStorage.setItem('apex_groups', JSON.stringify(state.groups));
         }
-        function openCommunitySheet() {
-            openSheet('communitySheet');
-            packSearch = '';
-            packPreview = null;
-            renderCommunityList();
+        /* Community Packs: modern full-screen experience (see cp modules below) */
+
+/* ══════════════════════════════════════════════════════════════════════
+   Community Packs 2.0: Full Store, Cloud Uploads, 3 Creation Sources,
+   Link Safety & Phishing Verification, and Native Bridge Integration.
+   ══════════════════════════════════════════════════════════════════════ */
+
+/* ── 1. Cloud Backend (Supabase REST API with Offline Cache) ── */
+var CP_SUPABASE = {
+    url: (localStorage.getItem('apex_supabase_url') || 'https://xwhqeybpxzdfmqikwrtk.supabase.co').replace(/\/$/, ''),
+    key: localStorage.getItem('apex_supabase_anon_key') || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.dummy',
+    isConnected: function () {
+        return Boolean(this.url && this.key && this.key.indexOf('dummy') < 0);
+    },
+    saveConfig: function (url, key) {
+        if (url) localStorage.setItem('apex_supabase_url', url.trim().replace(/\/$/, ''));
+        else localStorage.removeItem('apex_supabase_url');
+        if (key) localStorage.setItem('apex_supabase_anon_key', key.trim());
+        else localStorage.removeItem('apex_supabase_anon_key');
+        this.url = (localStorage.getItem('apex_supabase_url') || '').replace(/\/$/, '');
+        this.key = localStorage.getItem('apex_supabase_anon_key') || '';
+        cpFetchRemotePacks(true);
+    }
+};
+
+/* ── 2. Automated Link Safety & Anti-Phishing Engine ── */
+var CP_SAFETY = {
+    stripTracking: function (rawUrl) {
+        try {
+            var u = new URL(rawUrl.indexOf('://') < 0 ? 'https://' + rawUrl : rawUrl);
+            var badParams = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content',
+                             'fbclid', 'gclid', 'ref', 'affiliate', 'affiliate_id', 'mc_eid', 'yclid'];
+            badParams.forEach(function (p) { u.searchParams.delete(p); });
+            return u.toString();
+        } catch (e) {
+            return rawUrl;
         }
-
-        /* ── Library Management ── */
-        // (Standalone add-site entry removed per design — websites enter via group files,
-        //  paste-JSON, community packs, or the website edit sheet.)
-
-        /* ── Community Packs (Hatch design: search, tags, preview, install) ── */
-        let packSearch = '';
-        let packPreview = null; // pack name currently previewed
-
-        function packSiteCount(p) { return p.sites.length; }
-
-        function packMatches(p, term) {
-            if (!term) return true;
-            return p.name.toLowerCase().includes(term)
-                || (p.by || '').toLowerCase().includes(term)
-                || p.tags.some(t => t.toLowerCase().includes(term));
+    },
+    validate: function (rawDomainOrUrl, siteName) {
+        if (!rawDomainOrUrl || typeof rawDomainOrUrl !== 'string') {
+            return { ok: false, error: 'Website address cannot be empty.' };
         }
-
-        function renderCommunityList() {
-            const list = document.getElementById('communityList');
-            if (packPreview) {
-                const p = COMMUNITY_GROUPS.find(c => c.name === packPreview);
-                if (p) { renderPackPreview(p); return; }
-                packPreview = null;
+        var clean = rawDomainOrUrl.trim();
+        if (/^(javascript|data|file|intent|content|about):/i.test(clean)) {
+            return { ok: false, error: 'Unsafe URL scheme detected.' };
+        }
+        var host = clean.replace(/^https?:\/\//i, '').replace(/^www\./i, '').split(/[/?#]/)[0].toLowerCase();
+        if (!host) {
+            return { ok: false, error: 'Invalid website domain.' };
+        }
+        if (/^(\d{1,3}\.){3}\d{1,3}(:\d+)?$/.test(host)) {
+            return { ok: false, error: 'Direct IP addresses are blocked. Please use domain names.' };
+        }
+        if (!/^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/i.test(host)) {
+            return { ok: false, error: 'Invalid domain format (e.g. example.com).' };
+        }
+        var suspiciousPatterns = [
+            /account.*verify.*login/i,
+            /free.*crypto.*gift/i,
+            /steam.*community.*login/i,
+            /paypal.*security.*update/i,
+            /banking.*auth.*session/i
+        ];
+        for (var i = 0; i < suspiciousPatterns.length; i++) {
+            if (suspiciousPatterns[i].test(host)) {
+                return { ok: false, error: 'Link blocked: Domain matches unsafe phishing or fraud patterns.' };
             }
-            const term = packSearch.trim().toLowerCase();
-            const packs = COMMUNITY_GROUPS.filter(p => packMatches(p, term));
-            list.innerHTML = `
-                <div class="search-pill" style="margin-top:0">
-                    <span style="opacity:.5">🔍</span>
-                    <input id="packSearchInput" placeholder="Search packs, creators or tags" value="${escapeHtml(packSearch)}" oninput="onPackSearch(this.value)">
-                </div>
-                <div class="mgmt-chips">
-                    ${['all', ...new Set(COMMUNITY_GROUPS.flatMap(p => p.tags))].map(t =>
-                        `<button class="mgmt-chip ${term && t !== 'all' && t.toLowerCase().includes(term) ? 'selected' : ''}" onclick="onPackTag('${escapeHtml(t)}')">${escapeHtml(t)}</button>`
-                    ).join('')}
-                </div>
-                ${packs.length === 0 ? '<p class="packs-empty">No packs match that search.</p>' :
-                    packs.map(p => {
-                        const installed = state.groups.some(g => g.name.toLowerCase() === p.name.toLowerCase());
-                        return `
-                        <div class="sk-box pack-card">
-                            <div class="pack-card-head">
-                                <div class="pack-tile" style="background:${p.color}">${p.icon}</div>
-                                <div style="flex:1; min-width:0;">
-                                    <div class="pack-name">${escapeHtml(p.name)}</div>
-                                    <div class="pack-meta">by ${escapeHtml(p.by || 'community')} · ${(p.downloads || 0).toLocaleString()} installs</div>
-                                </div>
-                                <span class="pack-count">${packSiteCount(p)}</span>
-                            </div>
-                            <div class="pack-desc">${escapeHtml(p.description || p.sites.map(s => s.title).join(', '))}</div>
-                            <div class="pack-tags">${p.tags.map(t => `<span class="tag-chip">${escapeHtml(t)}</span>`).join('')}</div>
-                            <div class="pack-actions">
-                                <button class="sk-btn" onclick="previewPack('${escapeHtml(p.name)}')">Preview</button>
-                                <button class="sk-btn sk-btn-mint" onclick="installPack('${escapeHtml(p.name)}')">${installed ? 'Installed ✓' : 'Install'}</button>
-                            </div>
-                        </div>`;
-                    }).join('')}`;
+        }
+        var cleanUrl = this.stripTracking(clean);
+        var inferredName = siteName && siteName.trim() ? siteName.trim() : (host.split('.')[0].charAt(0).toUpperCase() + host.split('.')[0].slice(1));
+        return {
+            ok: true,
+            domain: host,
+            cleanUrl: cleanUrl,
+            name: inferredName
+        };
+    }
+};
+
+/* ── 3. Categories, Accents & Built-in Packs ── */
+var CP_ACCENTS = {
+    mint:  { hex: '#A6F0C6', soft: '#EAFBF2' },
+    sky:   { hex: '#A9C8FF', soft: '#EDF3FF' },
+    peach: { hex: '#FFD6A8', soft: '#FFF4E8' },
+    rose:  { hex: '#FFB3D6', soft: '#FFEAF3' },
+    lilac: { hex: '#CFC0FF', soft: '#F3EFFF' }
+};
+
+var CP_CATEGORIES = [
+    { id: 'All', emoji: '✨' },
+    { id: 'Anime & Manga', emoji: '⛩️' },
+    { id: 'Movies & TV', emoji: '🍿' },
+    { id: 'Study', emoji: '📚' },
+    { id: 'Dev', emoji: '💻' },
+    { id: 'Gaming', emoji: '🎮' },
+    { id: 'Music', emoji: '🎧' },
+    { id: 'News', emoji: '📰' },
+    { id: 'Shopping', emoji: '🛍️' },
+    { id: 'Local', emoji: '🇩🇿' }
+];
+
+var CP_MAX_SITES = 30;
+
+function cpS(name, domain) { return { name: name, domain: domain }; }
+
+var CP_PACKS = [
+    {
+        id: 'otaku-starter', name: 'Otaku Starter Kit', emoji: '⛩️', accent: 'mint',
+        category: 'Anime & Manga', author: 'sakura.dev', authorEmoji: '🌸', verified: true,
+        description: 'Everything you need to track, watch and read anime & manga — the essentials in one tap.',
+        installs: 48210, likes: 9120, updated: '2 days ago',
+        tags: ['anime', 'manga', 'tracking'], featured: true,
+        sites: [cpS('AniList', 'anilist.co'), cpS('MyAnimeList', 'myanimelist.net'), cpS('Crunchyroll', 'crunchyroll.com'), cpS('MangaDex', 'mangadex.org'), cpS('Kitsu', 'kitsu.io'), cpS('LiveChart', 'livechart.me'), cpS('Anime News Network', 'animenewsnetwork.com')]
+    },
+    {
+        id: 'cinephile', name: 'Cinephile', emoji: '🎬', accent: 'sky',
+        category: 'Movies & TV', author: 'reelnina', authorEmoji: '🎞️', verified: true,
+        description: 'Log films, find where to stream them and read honest reviews.',
+        installs: 31540, likes: 6230, updated: '1 week ago',
+        tags: ['movies', 'reviews', 'streaming'], featured: true,
+        sites: [cpS('Letterboxd', 'letterboxd.com'), cpS('IMDb', 'imdb.com'), cpS('JustWatch', 'justwatch.com'), cpS('Rotten Tomatoes', 'rottentomatoes.com'), cpS('Trakt', 'trakt.tv'), cpS('MUBI', 'mubi.com')]
+    },
+    {
+        id: 'study-buddy', name: 'Study Buddy', emoji: '📚', accent: 'peach',
+        category: 'Study', author: 'prof.amine', authorEmoji: '🧑‍🏫', verified: true,
+        description: 'Free courses, a calculator that explains, translation and notes — exam season sorted.',
+        installs: 27380, likes: 5410, updated: '3 days ago',
+        tags: ['school', 'exams', 'learning'], featured: true,
+        sites: [cpS('Khan Academy', 'khanacademy.org'), cpS('Wolfram Alpha', 'wolframalpha.com'), cpS('Wikipedia', 'wikipedia.org'), cpS('DeepL', 'deepl.com'), cpS('Coursera', 'coursera.org'), cpS('Quizlet', 'quizlet.com'), cpS('Notion', 'notion.so')]
+    },
+    {
+        id: 'frontend-toolkit', name: 'Frontend Toolkit', emoji: '💻', accent: 'mint',
+        category: 'Dev', author: 'pixel_yacine', authorEmoji: '⚡', verified: true,
+        description: 'MDN, modern flex/grid playgrounds, component references and CSS reset standards.',
+        installs: 24190, likes: 4890, updated: '5 days ago',
+        tags: ['frontend', 'css', 'javascript'], featured: true,
+        sites: [cpS('MDN Web Docs', 'developer.mozilla.org'), cpS('Can I use', 'caniuse.com'), cpS('GitHub', 'github.com'), cpS('Stack Overflow', 'stackoverflow.com'), cpS('CSS-Tricks', 'css-tricks.com'), cpS('CodePen', 'codepen.io'), cpS('Bundlephobia', 'bundlephobia.com')]
+    },
+    {
+        id: 'retro-gaming', name: 'Retro & Emulation', emoji: '🎮', accent: 'rose',
+        category: 'Gaming', author: 'kaddour_arcade', authorEmoji: '🕹️', verified: true,
+        description: 'Wikis, save editors, compatibility sheets and speedrun leaderboards for classic games.',
+        installs: 19820, likes: 3740, updated: '2 weeks ago',
+        tags: ['gaming', 'retro', 'speedrun'], featured: false,
+        sites: [cpS('Speedrun.com', 'speedrun.com'), cpS('RetroAchievements', 'retroachievements.org'), cpS('Vimm’s Lair', 'vimm.net'), cpS('StrategyWiki', 'strategywiki.org'), cpS('Romhacking', 'romhacking.net')]
+    }
+];
+
+/* ── 4. Remote Sync & Local Cache ── */
+var cpRemotePacks = [];
+var cpLikedPackIds = (function () {
+    try { return JSON.parse(localStorage.getItem('apex_liked_packs') || '[]'); } catch (e) { return []; }
+})();
+
+function cpSaveLikedPacks() {
+    try { localStorage.setItem('apex_liked_packs', JSON.stringify(cpLikedPackIds)); } catch (e) {}
+}
+
+function cpFetchRemotePacks(force) {
+    if (!CP_SUPABASE.isConnected()) {
+        try {
+            var cached = localStorage.getItem('apex_community_packs_cache');
+            if (cached) cpRemotePacks = JSON.parse(cached);
+        } catch (e) {}
+        cpRender();
+        return;
+    }
+    var endpoint = CP_SUPABASE.url + '/rest/v1/community_packs?select=*&order=installs.desc&limit=50';
+    fetch(endpoint, {
+        headers: {
+            'apikey': CP_SUPABASE.key,
+            'Authorization': 'Bearer ' + CP_SUPABASE.key
+        }
+    })
+    .then(function (res) { return res.json(); })
+    .then(function (data) {
+        if (Array.isArray(data)) {
+            cpRemotePacks = data.map(function (row) {
+                return {
+                    id: row.id,
+                    name: row.name,
+                    emoji: row.emoji || '📦',
+                    accent: row.accent || 'mint',
+                    category: row.category || 'All',
+                    author: row.author || 'community',
+                    authorEmoji: '👤',
+                    description: row.description || '',
+                    installs: row.installs || 0,
+                    likes: row.likes || 0,
+                    updated: 'Community',
+                    tags: Array.isArray(row.tags) ? row.tags : [],
+                    sites: Array.isArray(row.sites) ? row.sites : [],
+                    isRemote: true
+                };
+            });
+            try { localStorage.setItem('apex_community_packs_cache', JSON.stringify(cpRemotePacks)); } catch (e) {}
+            cpRender();
+        }
+    })
+    .catch(function (err) {
+        console.warn('Community packs fetch failed, using offline fallback', err);
+        try {
+            var cached = localStorage.getItem('apex_community_packs_cache');
+            if (cached) cpRemotePacks = JSON.parse(cached);
+        } catch (e) {}
+        cpRender();
+    });
+}
+
+function cpAllPacks() {
+    var my = cpMyPacks();
+    var map = {};
+    CP_PACKS.forEach(function (p) { map[p.id] = p; });
+    cpRemotePacks.forEach(function (p) { map[p.id] = p; });
+    my.forEach(function (p) { map[p.id] = p; });
+    return Object.values(map);
+}
+
+function cpPackById(id) {
+    if (!id) return null;
+    return cpAllPacks().find(function (p) { return p.id === id; }) || null;
+}
+
+function cpMyPacks() {
+    try {
+        var raw = localStorage.getItem('apex_my_packs');
+        return raw ? JSON.parse(raw) : [];
+    } catch (e) {
+        return [];
+    }
+}
+
+function cpSaveMyPacks(list) {
+    try {
+        localStorage.setItem('apex_my_packs', JSON.stringify(list));
+    } catch (e) {}
+}
+
+/* ── 5. Native Tab and Bookmark Listeners ── */
+var cpOpenTabsCache = [];
+var cpBookmarksCache = [];
+
+window.apexReceiveOpenTabs = function (tabs) {
+    if (Array.isArray(tabs)) {
+        cpOpenTabsCache = tabs;
+        if (cpEditor && cpEditor.sourceTab === 'tabs') {
+            cpRenderSourcePicker();
+        }
+    }
+};
+
+window.apexReceiveBookmarks = function (bookmarks) {
+    if (Array.isArray(bookmarks)) {
+        cpBookmarksCache = bookmarks;
+        if (cpEditor && cpEditor.sourceTab === 'bookmarks') {
+            cpRenderSourcePicker();
+        }
+    }
+};
+
+/* ── 6. UI Navigation & State ── */
+var cpState = {
+    q: '',
+    cat: 'All',
+    sort: 'trending', // 'trending', 'popular', 'newest'
+    sharing: null
+};
+
+var cpDetailOpen = null;
+var cpDetailPickedFor = null;
+var cpStackDepth = 0;
+
+function cpOpen() {
+    var el = document.getElementById('cpView');
+    if (!el) return;
+    el.classList.add('open');
+    el.setAttribute('aria-hidden', 'false');
+    try { console.debug('apex: apex-immersive: 1'); } catch (e) {}
+    cpFetchRemotePacks(false);
+}
+
+function cpClose() {
+    var el = document.getElementById('cpView');
+    if (!el) return;
+    el.classList.remove('open');
+    el.setAttribute('aria-hidden', 'true');
+    try { console.debug('apex: apex-immersive: 0'); } catch (e) {}
+    cpHideSheet('cpDetailSheet');
+    cpHideSheet('cpShareSheet');
+    cpHideSheet('cpRedeemSheet');
+    cpHideSheet('cpEditorSheet');
+    cpCloseTop();
+}
+
+function cpBackOrClose() {
+    if (cpDetailOpen) {
+        cpDetailOpen = null;
+        cpHideSheet('cpDetailSheet');
+        return;
+    }
+    cpClose();
+}
+
+function cpShowSheet(id) {
+    var s = document.getElementById(id);
+    var o = document.getElementById('cpOverlay');
+    if (!s) return;
+    s.classList.add('open');
+    if (o) o.style.display = 'block';
+    if (id === 'cpEditorSheet') {
+        document.body.classList.add('cp-editor-full');
+        try { console.debug('apex: apex-immersive: 1'); } catch (e) {}
+    }
+}
+
+function cpHideSheet(id) {
+    var s = document.getElementById(id);
+    var o = document.getElementById('cpOverlay');
+    if (s) s.classList.remove('open');
+    if (id === 'cpEditorSheet') {
+        document.body.classList.remove('cp-editor-full');
+    }
+    var anyOpen = document.querySelectorAll('.cp-sheet.open').length > 0;
+    if (!anyOpen && o) o.style.display = 'none';
+}
+
+function cpCloseTop() {
+    ['cpDetailSheet', 'cpShareSheet', 'cpRedeemSheet', 'cpEditorSheet'].forEach(cpHideSheet);
+    cpDetailOpen = null;
+    var cfg = document.getElementById('cpConfigDialog');
+    if (cfg) cfg.style.display = 'none';
+}
+
+/* ── 7. Store Browser & Rendering ── */
+function onCpSearch(val) {
+    cpState.q = val;
+    var clr = document.getElementById('cpClearBtn');
+    if (clr) clr.style.display = val.length ? 'block' : 'none';
+    cpRender();
+}
+
+function cpClearSearch() {
+    cpState.q = '';
+    var inp = document.getElementById('cpSearchInput');
+    if (inp) { inp.value = ''; inp.focus(); }
+    var clr = document.getElementById('cpClearBtn');
+    if (clr) clr.style.display = 'none';
+    cpRender();
+}
+
+function cpSetCat(cat) {
+    cpState.cat = cat;
+    cpRender();
+}
+
+function cpSetSort(sort) {
+    cpState.sort = sort;
+    cpRender();
+}
+
+function cpList() {
+    var all = cpAllPacks();
+    var q = cpState.q.trim().toLowerCase();
+    var cat = cpState.cat;
+    var filtered = all.filter(function (p) {
+        if (cat !== 'All' && p.category !== cat) return false;
+        if (!q) return true;
+        if (p.name.toLowerCase().indexOf(q) >= 0) return true;
+        if (p.author && p.author.toLowerCase().indexOf(q) >= 0) return true;
+        if (p.description && p.description.toLowerCase().indexOf(q) >= 0) return true;
+        if (p.tags && p.tags.some(function (t) { return t.toLowerCase().indexOf(q) >= 0; })) return true;
+        if (p.sites && p.sites.some(function (s) { return s.name.toLowerCase().indexOf(q) >= 0 || s.domain.toLowerCase().indexOf(q) >= 0; })) return true;
+        return false;
+    });
+
+    if (cpState.sort === 'popular') {
+        filtered.sort(function (a, b) { return (b.installs || 0) - (a.installs || 0); });
+    } else if (cpState.sort === 'newest') {
+        filtered.reverse();
+    } else {
+        // Trending: combination of installs and likes
+        filtered.sort(function (a, b) {
+            var scoreA = (a.installs || 0) + (a.likes || 0) * 3;
+            var scoreB = (b.installs || 0) + (b.likes || 0) * 3;
+            return scoreB - scoreA;
+        });
+    }
+    return filtered;
+}
+
+function cpTileBg(p) {
+    var a = CP_ACCENTS[p.accent] || CP_ACCENTS.lilac;
+    return 'style="background:' + a.soft + ';color:' + a.hex + ';border:1px solid ' + a.hex + '"';
+}
+
+function cpFav(s, sz, bg) {
+    var size = sz || 24;
+    var domain = s.domain || '';
+    var initial = (s.name ? s.name.charAt(0) : domain.charAt(0) || '•').toUpperCase();
+    var bgCol = bg || 'var(--surface-color)';
+    var iconUrl = 'https://www.google.com/s2/favicons?domain=' + encodeURIComponent(domain) + '&sz=' + (size * 2);
+    return '<span class="cp-fav-box" style="width:' + size + 'px;height:' + size + 'px;background:' + bgCol + ';" title="' + escapeHtml(s.name) + '">' +
+        '<img src="' + iconUrl + '" class="cp-fav-img" alt="" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'flex\';" />' +
+        '<span class="cp-fav-fallback" style="font-size:' + Math.round(size * 0.45) + 'px;">' + initial + '</span>' +
+        '</span>';
+}
+
+function cpToggleLike(packId, ev) {
+    if (ev) ev.stopPropagation();
+    var idx = cpLikedPackIds.indexOf(packId);
+    var p = cpPackById(packId);
+    if (!p) return;
+    if (idx >= 0) {
+        cpLikedPackIds.splice(idx, 1);
+        p.likes = Math.max(0, (p.likes || 0) - 1);
+    } else {
+        cpLikedPackIds.push(packId);
+        p.likes = (p.likes || 0) + 1;
+        cpBuzz(10);
+    }
+    cpSaveLikedPacks();
+    cpRender();
+
+    // Sync to Supabase if connected
+    if (CP_SUPABASE.isConnected() && p.isRemote) {
+        var endpoint = CP_SUPABASE.url + '/rest/v1/community_packs?id=eq.' + encodeURIComponent(packId);
+        fetch(endpoint, {
+            method: 'PATCH',
+            headers: {
+                'apikey': CP_SUPABASE.key,
+                'Authorization': 'Bearer ' + CP_SUPABASE.key,
+                'Content-Type': 'application/json',
+                'Prefer': 'return=minimal'
+            },
+            body: JSON.stringify({ likes: p.likes })
+        }).catch(function () {});
+    }
+}
+
+function cpRender() {
+    var c = document.getElementById('cpContent');
+    if (!c) return;
+    var q = cpState.q.trim();
+    var searching = q.length > 0;
+    var featured = cpAllPacks().find(function (p) { return p.featured; }) || CP_PACKS[0];
+    var list = cpList();
+    var isConnected = CP_SUPABASE.isConnected();
+    var out = '';
+
+    /* Header Bar */
+    if (!searching) {
+        out += '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">' +
+            '<div><h1 class="cp-title" style="margin:0;">Community <span class="cp-hl">Packs</span></h1>' +
+            '<p class="cp-subtitle" style="margin:3px 0 0;">' + cpIco('users', 13) + ' Web ecosystems curated by community</p></div>' +
+            '<button class="cp-top-btn" onclick="cpOpenConfig()" title="Community Cloud Settings" style="width:38px;height:38px;">' +
+            '<span style="font-size:18px;">⚙️</span></button></div>';
+
+        /* Cloud status indicator */
+        out += '<div style="display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--text-muted);margin-bottom:12px;">' +
+            '<span style="width:8px;height:8px;border-radius:50%;background:' + (isConnected ? '#10B981' : '#F59E0B') + '"></span>' +
+            '<span>' + (isConnected ? 'Connected to Community Cloud' : 'Offline / Local catalog (Tap ⚙️ to connect)') + '</span></div>';
+    }
+
+    /* Category Filter Pills */
+    out += '<div class="cp-cats">' + CP_CATEGORIES.map(function (cat) {
+        var sel = cpState.cat === cat.id;
+        return '<button class="cp-chip ' + (sel ? 'sel' : '') + '" onclick="cpSetCat(\'' + escapeHtml(cat.id) + '\')"><span>' + cat.emoji + '</span>' + escapeHtml(cat.id) + '</button>';
+    }).join('') + '</div>';
+
+    /* Sorting Row */
+    out += '<div class="cp-sort-row">' +
+        '<button class="cp-sort-pill ' + (cpState.sort === 'trending' ? 'sel' : '') + '" onclick="cpSetSort(\'trending\')">🔥 Trending</button>' +
+        '<button class="cp-sort-pill ' + (cpState.sort === 'popular' ? 'sel' : '') + '" onclick="cpSetSort(\'popular\')">⭐ Most Installed</button>' +
+        '<button class="cp-sort-pill ' + (cpState.sort === 'newest' ? 'sel' : '') + '" onclick="cpSetSort(\'newest\')">✨ Newest</button>' +
+        '</div>';
+
+    /* Featured Spotlight Card (only on All with no search) */
+    if (!searching && cpState.cat === 'All' && featured) {
+        var a = CP_ACCENTS[featured.accent] || CP_ACCENTS.mint;
+        var installed = cpIsInstalled(featured);
+        out += '<div class="cp-hero" style="--c:' + a.hex + ';--c-soft:' + a.soft + ';margin-bottom:18px;" onclick="cpOpenDetail(\'' + escapeHtml(featured.id) + '\')">' +
+            '<span class="cp-hero-glow"></span>' +
+            '<div class="cp-hero-top">' +
+            '<span class="cp-hero-emoji">' + featured.emoji + '</span>' +
+            '<span class="min0" style="flex:1"><div class="cp-hero-name">' + escapeHtml(featured.name) + '</div>' +
+            '<div class="cp-hero-author">Curated by @' + escapeHtml(featured.author) + ' · ' + featured.sites.length + ' websites</div></span>' +
+            '<span class="cp-hero-pill">Featured</span></div>' +
+            '<div class="cp-hero-desc">' + escapeHtml(featured.description) + '</div>' +
+            '<div class="cp-hero-sites">' + featured.sites.slice(0, 5).map(function (s) { return cpFav(s, 28, 'rgba(255,255,255,0.9)'); }).join('') + '</div>' +
+            '<div style="display:flex;align-items:center;gap:10px;margin-top:14px;">' +
+            '<button class="cp-btn-main ' + (installed ? 'installed' : '') + '" onclick="event.stopPropagation(); cpInstallToggle(\'' + escapeHtml(featured.id) + '\')">' +
+            (installed ? 'Installed ✓' : 'Install Pack (' + featured.sites.length + ')') + '</button>' +
+            '</div></div>';
+    }
+
+    /* Pack Cards Grid */
+    if (list.length === 0) {
+        out += '<div style="text-align:center;padding:40px 16px;color:var(--text-muted);">' +
+            '<div style="font-size:36px;margin-bottom:8px;">🔍</div>' +
+            '<div style="font-size:15px;font-weight:700;">No community packs found</div>' +
+            '<div style="font-size:12.5px;margin-top:4px;">Try a different keyword or create one!</div></div>';
+    } else {
+        out += '<div class="cp-grid" style="display:flex;flex-direction:column;gap:12px;">' + list.map(function (p) {
+            var installed = cpIsInstalled(p);
+            var isLiked = cpLikedPackIds.indexOf(p.id) >= 0;
+            return '<div class="cp-card" onclick="cpOpenDetail(\'' + escapeHtml(p.id) + '\')">' +
+                '<div style="display:flex;align-items:center;gap:12px;margin-bottom:8px;">' +
+                '<span class="cp-card-tile" ' + cpTileBg(p) + '>' + p.emoji + '</span>' +
+                '<div style="flex:1;min-width:0;">' +
+                '<div class="cp-card-title">' + escapeHtml(p.name) + '</div>' +
+                '<div class="cp-card-author">by @' + escapeHtml(p.author || 'community') + ' · ' + p.sites.length + ' sites · ' + escapeHtml(p.category) + '</div>' +
+                '</div>' +
+                '<button class="cp-like-btn ' + (isLiked ? 'liked' : '') + '" onclick="cpToggleLike(\'' + escapeHtml(p.id) + '\', event)">' +
+                cpIco('heart', 16) + ' <span>' + (p.likes || 0) + '</span></button>' +
+                '</div>' +
+                '<div class="cp-card-desc">' + escapeHtml(p.description || '') + '</div>' +
+                '<div style="display:flex;align-items:center;justify-content:space-between;margin-top:12px;">' +
+                '<div class="cp-card-favs">' + p.sites.slice(0, 6).map(function (s) { return cpFav(s, 24); }).join('') + (p.sites.length > 6 ? '<span style="font-size:11px;font-weight:700;color:var(--text-muted);margin-left:4px;">+' + (p.sites.length - 6) + '</span>' : '') + '</div>' +
+                '<button class="cp-btn-main small ' + (installed ? 'installed' : '') + '" onclick="event.stopPropagation(); cpInstallToggle(\'' + escapeHtml(p.id) + '\')">' +
+                (installed ? 'Installed ✓' : 'Install') + '</button>' +
+                '</div></div>';
+        }).join('') + '</div>';
+    }
+
+    c.innerHTML = out;
+}
+
+function cpOpenDetail(id) {
+    var p = cpPackById(id);
+    if (!p) return;
+    cpDetailOpen = p;
+    cpRenderDetail();
+    cpShowSheet('cpDetailSheet');
+}
+
+function cpRenderDetail() {
+    var p = cpDetailOpen;
+    var b = document.getElementById('cpDetailBody');
+    if (!p || !b) return;
+    var installed = cpIsInstalled(p);
+    var isLiked = cpLikedPackIds.indexOf(p.id) >= 0;
+    var a = CP_ACCENTS[p.accent] || CP_ACCENTS.mint;
+
+    var out = '<div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">' +
+        '<span class="cp-card-tile" style="width:48px;height:48px;font-size:26px;' + cpTileBg(p).slice(7) + '>' + p.emoji + '</span>' +
+        '<div style="flex:1;min-width:0;">' +
+        '<div style="font-size:18px;font-weight:800;color:var(--text-color);">' + escapeHtml(p.name) + '</div>' +
+        '<div style="font-size:12px;color:var(--text-muted);margin-top:2px;">by @' + escapeHtml(p.author) + ' · ' + p.sites.length + ' websites</div>' +
+        '</div>' +
+        '<button class="cp-top-btn" style="width:36px;height:36px;" onclick="cpHideSheet(\'cpDetailSheet\')">&times;</button>' +
+        '</div>' +
+        '<p style="font-size:13.5px;line-height:1.5;color:var(--text-muted);margin:0 0 16px;">' + escapeHtml(p.description) + '</p>' +
+        '<div style="display:flex;gap:10px;margin-bottom:16px;">' +
+        '<button class="cp-btn-main ' + (installed ? 'installed' : '') + '" style="flex:1;" onclick="cpInstallToggle(\'' + escapeHtml(p.id) + '\')">' +
+        (installed ? 'Uninstall from Library' : 'Install Pack to Quick Access') + '</button>' +
+        '<button class="cp-top-btn" onclick="cpToggleLike(\'' + escapeHtml(p.id) + '\', event)">' +
+        cpIco('heart', 18) + '</button>' +
+        '<button class="cp-top-btn" onclick="cpSharePack(\'' + escapeHtml(p.id) + '\')">' +
+        cpIco('share', 18) + '</button>' +
+        '</div>' +
+        '<div style="font-size:14px;font-weight:800;margin-bottom:10px;">Websites in this pack (' + p.sites.length + ')</div>' +
+        '<div style="display:flex;flex-direction:column;gap:8px;">' +
+        p.sites.map(function (s) {
+            return '<div style="display:flex;align-items:center;gap:10px;padding:8px 10px;background:var(--surface-color);border:1px solid var(--border-color);border-radius:12px;">' +
+                cpFav(s, 28) +
+                '<div style="flex:1;min-width:0;">' +
+                '<div style="font-size:13.5px;font-weight:700;">' + escapeHtml(s.name) + '</div>' +
+                '<div style="font-size:11.5px;color:var(--text-muted);">' + escapeHtml(s.domain) + '</div>' +
+                '</div>' +
+                '<button class="cp-import-btn" onclick="window.open(\'https://\' + \'' + escapeHtml(s.domain) + '\', \'_blank\')">Visit ↗</button>' +
+                '</div>';
+        }).join('') + '</div>';
+
+    b.innerHTML = out;
+}
+
+function cpIsInstalled(pack) {
+    if (!pack) return false;
+    return state.groups.some(function (g) {
+        return g.id === 'pack-' + pack.id || g.name.toLowerCase() === pack.name.toLowerCase();
+    });
+}
+
+function cpInstallToggle(packId) {
+    var p = cpPackById(packId);
+    if (!p) return;
+    if (cpIsInstalled(p)) {
+        // Uninstall
+        var idx = state.groups.findIndex(function (g) {
+            return g.id === 'pack-' + p.id || g.name.toLowerCase() === p.name.toLowerCase();
+        });
+        if (idx >= 0) {
+            state.groups.splice(idx, 1);
+            persistGroups(); renderGroups(); renderMgmt();
+            cpToast('Uninstalled "' + p.name + '"');
+        }
+    } else {
+        // Install into Quick Access groups
+        var a = CP_ACCENTS[p.accent] || CP_ACCENTS.mint;
+        var existingUrls = new Set(state.groups.flatMap(function (g) { return g.sites.map(function (s) { return s.url.replace(/^https?:\/\//, '').replace(/^www\./, ''); }); }));
+        var newSites = p.sites.map(function (s, i) {
+            return {
+                id: 'ps-' + p.id + '-' + i,
+                title: s.name,
+                url: 'https://' + s.domain
+            };
+        });
+        state.groups.push({
+            id: 'pack-' + p.id,
+            name: p.name,
+            icon: p.emoji,
+            color: a.hex,
+            sites: newSites
+        });
+        p.installs = (p.installs || 0) + 1;
+        persistGroups(); renderGroups(); renderMgmt();
+        cpToast('Installed "' + p.name + '" (' + newSites.length + ' sites) ✓');
+        cpBuzz([10, 40, 10]);
+
+        // Sync install count to Supabase
+        if (CP_SUPABASE.isConnected() && p.isRemote) {
+            var endpoint = CP_SUPABASE.url + '/rest/v1/community_packs?id=eq.' + encodeURIComponent(p.id);
+            fetch(endpoint, {
+                method: 'PATCH',
+                headers: {
+                    'apikey': CP_SUPABASE.key,
+                    'Authorization': 'Bearer ' + CP_SUPABASE.key,
+                    'Content-Type': 'application/json',
+                    'Prefer': 'return=minimal'
+                },
+                body: JSON.stringify({ installs: p.installs })
+            }).catch(function () {});
+        }
+    }
+    cpRender();
+    if (cpDetailOpen) cpRenderDetail();
+}
+
+/* ── 8. Pack Creator with 3 Sources & Policy Banner ── */
+var cpEditor = null;
+
+function openCpEditor(packIdOrNew) {
+    var editing = packIdOrNew && packIdOrNew !== 'new' ? cpPackById(packIdOrNew) : null;
+    cpEditor = {
+        id: editing ? editing.id : null,
+        name: editing ? editing.name : '',
+        emoji: editing ? editing.emoji : '📦',
+        accent: editing ? editing.accent : 'mint',
+        category: editing ? editing.category : 'All',
+        author: editing ? editing.author : (localStorage.getItem('apex_author_handle') || 'community_user'),
+        description: editing ? editing.description : '',
+        tags: editing ? editing.tags.join(', ') : '',
+        sites: editing ? editing.sites.map(function (s) { return { name: s.name, domain: s.domain }; }) : [],
+        sourceTab: 'tabs', // 'tabs', 'bookmarks', 'manual'
+        guidelinesChecked: false,
+        error: '',
+        manualUrl: '',
+        manualName: ''
+    };
+    cpRenderEditor();
+    cpShowSheet('cpEditorSheet');
+
+    // Automatically request current open tabs from native Android bridge
+    try { console.debug('apex: apex-tabs-request'); } catch (e) {}
+}
+
+function cpSetSourceTab(tab) {
+    if (!cpEditor) return;
+    cpEditor.sourceTab = tab;
+    if (tab === 'tabs') {
+        try { console.debug('apex: apex-tabs-request'); } catch (e) {}
+    } else if (tab === 'bookmarks') {
+        try { console.debug('apex: apex-bookmarks-request'); } catch (e) {}
+    }
+    cpRenderEditor();
+}
+
+function cpEdToggleGuidelines(checked) {
+    if (!cpEditor) return;
+    cpEditor.guidelinesChecked = checked;
+    var pubBtn = document.getElementById('cpPublishBtn');
+    if (pubBtn) {
+        pubBtn.disabled = !checked || cpEditor.name.trim().length < 2 || cpEditor.sites.length < 2;
+    }
+}
+
+function cpRenderSourcePicker() {
+    var cont = document.getElementById('cpSourcePicker');
+    if (!cont || !cpEditor) return;
+    var html = '';
+
+    if (cpEditor.sourceTab === 'tabs') {
+        // Open Tabs
+        var existingDomains = new Set(cpEditor.sites.map(function (s) { return s.domain; }));
+        var available = cpOpenTabsCache.filter(function (t) {
+            var v = CP_SAFETY.validate(t.url, t.title);
+            return v.ok && !existingDomains.has(v.domain);
+        });
+
+        html += '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">' +
+            '<span style="font-size:12.5px;font-weight:700;color:var(--text-color);">Open Browser Tabs (' + available.length + ')</span>' +
+            (available.length > 0 ? '<button class="cp-import-btn" onclick="cpAddAllOpenTabs()">+ Add All Tabs</button>' : '') +
+            '</div>';
+
+        if (available.length === 0) {
+            html += '<div style="text-align:center;padding:16px;color:var(--text-muted);font-size:12px;">' +
+                (cpOpenTabsCache.length === 0 ? 'Loading open tabs from browser...' : 'All current open tabs have been added!') +
+                '</div>';
+        } else {
+            html += '<div class="cp-source-box">' + available.map(function (t) {
+                var v = CP_SAFETY.validate(t.url, t.title);
+                return '<div class="cp-import-item">' +
+                    cpFav({ domain: v.domain, name: v.name }, 24) +
+                    '<div style="flex:1;min-width:0;">' +
+                    '<div class="cp-import-title">' + escapeHtml(v.name) + '</div>' +
+                    '<div class="cp-import-domain">' + escapeHtml(v.domain) + '</div></div>' +
+                    '<button class="cp-import-btn" onclick="cpAddValidatedSite(\'' + escapeHtml(v.name) + '\', \'' + escapeHtml(v.domain) + '\')">+ Add</button>' +
+                    '</div>';
+            }).join('') + '</div>';
         }
 
-        function onPackSearch(v) {
-            packSearch = v;
-            renderCommunityList();
-            const inp = document.getElementById('packSearchInput');
-            if (inp && document.activeElement !== inp) { inp.focus(); inp.setSelectionRange(v.length, v.length); }
-        }
-        function onPackTag(t) { packSearch = t === 'all' ? '' : t; renderCommunityList(); }
+    } else if (cpEditor.sourceTab === 'bookmarks') {
+        // Bookmarks
+        var existingDomains = new Set(cpEditor.sites.map(function (s) { return s.domain; }));
+        var available = cpBookmarksCache.filter(function (b) {
+            var v = CP_SAFETY.validate(b.url, b.title);
+            return v.ok && !existingDomains.has(v.domain);
+        });
 
-        function previewPack(name) {
-            packPreview = name;
-            renderCommunityList();
-        }
+        html += '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">' +
+            '<span style="font-size:12.5px;font-weight:700;color:var(--text-color);">Bookmarks (' + available.length + ')</span>' +
+            (available.length > 0 ? '<button class="cp-import-btn" onclick="cpAddAllBookmarks()">+ Add All Bookmarks</button>' : '') +
+            '</div>';
 
-        function renderPackPreview(p) {
-            const list = document.getElementById('communityList');
-            const installedSites = new Set(state.groups.flatMap(g => g.sites.map(s => s.url.replace(/\/$/, ''))));
-            list.innerHTML = `
-                <button class="back-link" onclick="closePackPreview()">‹ All packs</button>
-                <div class="pack-card-head">
-                    <div class="pack-tile" style="background:${p.color}; width:48px; height:48px;">${p.icon}</div>
-                    <div style="flex:1; min-width:0;">
-                        <div class="edit-head" style="font-size:26px;">${escapeHtml(p.name)}</div>
-                        <div class="pack-meta" style="margin-top:4px;">by ${escapeHtml(p.by || 'community')} · ${(p.downloads || 0).toLocaleString()} installs</div>
-                    </div>
-                </div>
-                <div class="pack-desc" style="margin-top:12px;">${escapeHtml(p.description || 'A curated set of websites you can add to your library as one group.')}</div>
-                <div class="sk-box pack-card" style="margin-top:12px;">
-                    <div class="pack-card-head">
-                        <span class="pack-tile" style="width:12px; height:12px; border-radius:50%; font-size:0; padding:0;"> </span>
-                        <div class="pack-name" style="font-family:var(--font-display, serif); font-size:20px;">${escapeHtml(p.name)}</div>
-                        <span class="pack-count" style="margin-left:auto;">${p.sites.length}</span>
-                    </div>
-                    <div class="pack-sites">
-                        ${p.sites.map(s => {
-                            const has = installedSites.has(s.url.replace(/\/$/, ''));
-                            return `<span class="pack-site-chip"><span>${escapeHtml(s.title)}</span>${has ? '<span class="ok">✓</span>' : ''}</span>`;
-                        }).join('')}
-                    </div>
-                </div>
-                <div class="pack-actions" style="margin-top:12px;">
-                    <button class="sk-btn sk-btn-mint" style="padding:13px 14px; font-size:14px; text-transform:uppercase; letter-spacing:.04em;" onclick="installPack('${escapeHtml(p.name)}')">${state.groups.some(g => g.name.toLowerCase() === p.name.toLowerCase()) ? 'Installed ✓' : 'Install ' + p.sites.length + ' websites'}</button>
-                </div>`;
+        if (available.length === 0) {
+            html += '<div style="text-align:center;padding:16px;color:var(--text-muted);font-size:12px;">' +
+                (cpBookmarksCache.length === 0 ? 'Loading bookmarks from browser...' : 'All bookmarks added!') +
+                '</div>';
+        } else {
+            html += '<div class="cp-source-box">' + available.map(function (b) {
+                var v = CP_SAFETY.validate(b.url, b.title);
+                return '<div class="cp-import-item">' +
+                    cpFav({ domain: v.domain, name: v.name }, 24) +
+                    '<div style="flex:1;min-width:0;">' +
+                    '<div class="cp-import-title">' + escapeHtml(v.name) + '</div>' +
+                    '<div class="cp-import-domain">' + escapeHtml(b.folder || 'Bookmark') + ' · ' + escapeHtml(v.domain) + '</div></div>' +
+                    '<button class="cp-import-btn" onclick="cpAddValidatedSite(\'' + escapeHtml(v.name) + '\', \'' + escapeHtml(v.domain) + '\')">+ Add</button>' +
+                    '</div>';
+            }).join('') + '</div>';
         }
 
-        function closePackPreview() { packPreview = null; renderCommunityList(); }
+    } else {
+        // Manual Entry
+        html += '<div style="display:flex;flex-direction:column;gap:8px;padding:8px 0;">' +
+            '<input id="cpManualUrl" class="form-input" placeholder="Website URL or domain (e.g. mubi.com)" value="' + escapeHtml(cpEditor.manualUrl || '') + '" oninput="cpEditor.manualUrl = this.value" />' +
+            '<input id="cpManualName" class="form-input" placeholder="Site Name (optional)" value="' + escapeHtml(cpEditor.manualName || '') + '" oninput="cpEditor.manualName = this.value" />' +
+            '<button class="cp-btn-main" onclick="cpAddManualSite()">+ Add Website</button>' +
+            '</div>';
+    }
 
-        function installPack(name) {
-            const target = COMMUNITY_GROUPS.find(c => c.name === name);
-            if (!target) return;
-            if (state.groups.some(g => g.name.toLowerCase() === target.name.toLowerCase())) {
-                closeAllModals();
-                renderGroups();
-                return;
+    cont.innerHTML = html;
+}
+
+function cpAddValidatedSite(name, domain) {
+    if (!cpEditor) return;
+    if (cpEditor.sites.length >= CP_MAX_SITES) {
+        cpToast('Maximum ' + CP_MAX_SITES + ' websites per pack reached.');
+        return;
+    }
+    if (cpEditor.sites.some(function (s) { return s.domain.toLowerCase() === domain.toLowerCase(); })) {
+        cpToast('Site already added.');
+        return;
+    }
+    cpEditor.sites.push({ name: name, domain: domain });
+    cpBuzz(8);
+    cpRenderEditor();
+}
+
+function cpAddAllOpenTabs() {
+    if (!cpEditor) return;
+    var count = 0;
+    var existingDomains = new Set(cpEditor.sites.map(function (s) { return s.domain.toLowerCase(); }));
+    cpOpenTabsCache.forEach(function (t) {
+        if (cpEditor.sites.length >= CP_MAX_SITES) return;
+        var v = CP_SAFETY.validate(t.url, t.title);
+        if (v.ok && !existingDomains.has(v.domain.toLowerCase())) {
+            cpEditor.sites.push({ name: v.name, domain: v.domain });
+            existingDomains.add(v.domain.toLowerCase());
+            count++;
+        }
+    });
+    if (count > 0) cpToast('Added ' + count + ' open tab' + (count === 1 ? '' : 's') + ' to pack.');
+    cpRenderEditor();
+}
+
+function cpAddAllBookmarks() {
+    if (!cpEditor) return;
+    var count = 0;
+    var existingDomains = new Set(cpEditor.sites.map(function (s) { return s.domain.toLowerCase(); }));
+    cpBookmarksCache.forEach(function (b) {
+        if (cpEditor.sites.length >= CP_MAX_SITES) return;
+        var v = CP_SAFETY.validate(b.url, b.title);
+        if (v.ok && !existingDomains.has(v.domain.toLowerCase())) {
+            cpEditor.sites.push({ name: v.name, domain: v.domain });
+            existingDomains.add(v.domain.toLowerCase());
+            count++;
+        }
+    });
+    if (count > 0) cpToast('Added ' + count + ' bookmark' + (count === 1 ? '' : 's') + ' to pack.');
+    cpRenderEditor();
+}
+
+function cpAddManualSite() {
+    if (!cpEditor) return;
+    var urlInp = document.getElementById('cpManualUrl');
+    var nameInp = document.getElementById('cpManualName');
+    var rawUrl = urlInp ? urlInp.value : cpEditor.manualUrl;
+    var rawName = nameInp ? nameInp.value : cpEditor.manualName;
+
+    var v = CP_SAFETY.validate(rawUrl, rawName);
+    if (!v.ok) {
+        cpToast(v.error);
+        return;
+    }
+    cpAddValidatedSite(v.name, v.domain);
+    cpEditor.manualUrl = '';
+    cpEditor.manualName = '';
+}
+
+function cpRemoveSite(idx) {
+    if (!cpEditor) return;
+    cpEditor.sites.splice(idx, 1);
+    cpRenderEditor();
+}
+
+function cpRenderEditor() {
+    var e = cpEditor;
+    var b = document.getElementById('cpEditorBody');
+    if (!e || !b) return;
+
+    var canPublish = e.name.trim().length >= 2 && e.sites.length >= 2 && e.guidelinesChecked;
+    var canSaveLocal = e.name.trim().length >= 2 && e.sites.length >= 2;
+
+    var out = '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">' +
+        '<div style="font-size:18px;font-weight:800;">' + (e.id ? 'Edit Pack' : 'Create Community Pack') + '</div>' +
+        '<button class="cp-top-btn" style="width:36px;height:36px;" onclick="cpHideSheet(\'cpEditorSheet\')">&times;</button>' +
+        '</div>';
+
+    /* Guidelines Banner */
+    out += '<div class="cp-req-card">' +
+        '<div class="cp-req-title">📋 Minimum Requirements to Upload:</div>' +
+        '<ul class="cp-req-list">' +
+        '<li>🆓 <b>100% Free:</b> All websites must be completely free (no forced paywalls or mandatory subscriptions).</li>' +
+        '<li>🌍 <b>NO Geoblocking:</b> Websites must be accessible globally without VPN requirements.</li>' +
+        '<li>📱 <b>Mobile Friendly:</b> Every website must render cleanly on smartphones & tablets.</li>' +
+        '<li>🛡️ <b>Works with Ad-Blocker:</b> Compatible with ad blocking (no anti-adblock traps).</li>' +
+        '<li>✨ <b>Easy to Use:</b> Clean navigation with no deceptive redirects or popup traps.</li>' +
+        '</ul>' +
+        '<label class="cp-req-check">' +
+        '<input type="checkbox" id="cpGuidelinesCheck" ' + (e.guidelinesChecked ? 'checked' : '') + ' onchange="cpEdToggleGuidelines(this.checked)" />' +
+        '<span>I verify all sites meet these community guidelines</span>' +
+        '</label></div>';
+
+    /* Pack Details Fields */
+    out += '<div style="display:flex;gap:10px;margin-bottom:10px;">' +
+        '<input id="cpEdEmoji" class="form-input" style="width:54px;text-align:center;font-size:22px;padding:6px;" value="' + escapeHtml(e.emoji) + '" oninput="cpEditor.emoji = this.value || \'📦\'" title="Pack Emoji" />' +
+        '<input id="cpEdName" class="form-input" style="flex:1;" placeholder="Pack Name (e.g. Manga Essentials)" value="' + escapeHtml(e.name) + '" oninput="cpEditor.name = this.value; cpRenderEditorHeader();" />' +
+        '</div>';
+
+    out += '<div style="display:flex;gap:10px;margin-bottom:10px;">' +
+        '<input id="cpEdAuthor" class="form-input" style="flex:1;" placeholder="Your Author Nickname (e.g. alex_dev)" value="' + escapeHtml(e.author) + '" oninput="cpEditor.author = this.value; localStorage.setItem(\'apex_author_handle\', this.value);" />' +
+        '<select id="cpEdCat" class="form-input" style="width:140px;" onchange="cpEditor.category = this.value;">' +
+        CP_CATEGORIES.map(function (c) { return '<option value="' + escapeHtml(c.id) + '" ' + (e.category === c.id ? 'selected' : '') + '>' + c.emoji + ' ' + escapeHtml(c.id) + '</option>'; }).join('') +
+        '</select></div>';
+
+    out += '<textarea id="cpEdDesc" class="form-input" rows="2" placeholder="Brief description of what this pack is for..." oninput="cpEditor.description = this.value;">' + escapeHtml(e.description) + '</textarea>';
+
+    /* 3 Source Tabs */
+    out += '<div style="margin-top:14px;font-size:13.5px;font-weight:800;">Add Websites to Pack (' + e.sites.length + '/' + CP_MAX_SITES + '):</div>' +
+        '<div class="cp-source-tabs">' +
+        '<button class="cp-source-tab ' + (e.sourceTab === 'tabs' ? 'sel' : '') + '" onclick="cpSetSourceTab(\'tabs\')">📑 Open Tabs</button>' +
+        '<button class="cp-source-tab ' + (e.sourceTab === 'bookmarks' ? 'sel' : '') + '" onclick="cpSetSourceTab(\'bookmarks\')">🔖 Bookmarks</button>' +
+        '<button class="cp-source-tab ' + (e.sourceTab === 'manual' ? 'sel' : '') + '" onclick="cpSetSourceTab(\'manual\')">✍️ Manual Entry</button>' +
+        '</div>' +
+        '<div id="cpSourcePicker"></div>';
+
+    /* Current Added Sites List */
+    out += '<div style="margin-top:14px;display:flex;flex-direction:column;gap:6px;">' +
+        (e.sites.length === 0 ? '<div style="text-align:center;padding:12px;color:var(--text-muted);font-size:12px;">No sites added yet. Pick from open tabs, bookmarks, or manual entry above!</div>' : '') +
+        e.sites.map(function (s, idx) {
+            return '<div style="display:flex;align-items:center;gap:10px;padding:8px 10px;background:var(--surface-color);border:1px solid var(--border-color);border-radius:10px;">' +
+                cpFav(s, 24) +
+                '<div style="flex:1;min-width:0;"><div style="font-size:13px;font-weight:700;">' + escapeHtml(s.name) + '</div><div style="font-size:11px;color:var(--text-muted);">' + escapeHtml(s.domain) + '</div></div>' +
+                '<button class="cp-top-btn" style="width:28px;height:28px;color:#EF4444;" onclick="cpRemoveSite(' + idx + ')">&times;</button>' +
+                '</div>';
+        }).join('') + '</div>';
+
+    /* Footer Action Buttons */
+    out += '<div style="display:flex;gap:10px;margin-top:20px;padding-bottom:12px;">' +
+        '<button class="cp-btn-secondary" style="flex:1;" onclick="cpSaveLocalPack()"' + (canSaveLocal ? '' : ' disabled') + '>Save as Local Pack</button>' +
+        '<button id="cpPublishBtn" class="cp-btn-main" style="flex:1.4;" onclick="cpPublishCommunityPack()"' + (canPublish ? '' : ' disabled') + '>🚀 Upload & Share to Community</button>' +
+        '</div>';
+
+    b.innerHTML = out;
+    cpRenderSourcePicker();
+}
+
+function cpRenderEditorHeader() {
+    // Fast-path header validation without full redraw
+    var pubBtn = document.getElementById('cpPublishBtn');
+    if (pubBtn && cpEditor) {
+        pubBtn.disabled = !cpEditor.guidelinesChecked || cpEditor.name.trim().length < 2 || cpEditor.sites.length < 2;
+    }
+}
+
+function cpSaveLocalPack() {
+    if (!cpEditor || cpEditor.name.trim().length < 2 || cpEditor.sites.length < 2) return;
+    var pack = {
+        id: cpEditor.id || 'local-' + Date.now().toString(36),
+        name: cpEditor.name.trim(),
+        emoji: cpEditor.emoji || '📦',
+        accent: cpEditor.accent || 'mint',
+        category: cpEditor.category || 'All',
+        author: cpEditor.author.trim() || 'me',
+        description: cpEditor.description.trim() || (cpEditor.sites.length + ' websites pack.'),
+        sites: cpEditor.sites,
+        installs: 1,
+        likes: 0,
+        mine: true
+    };
+    var list = cpMyPacks();
+    var idx = list.findIndex(function (x) { return x.id === pack.id; });
+    if (idx >= 0) list[idx] = pack; else list.unshift(pack);
+    cpSaveMyPacks(list);
+    cpHideSheet('cpEditorSheet');
+    cpToast('Saved pack locally! ✓');
+    cpRender();
+}
+
+function cpPublishCommunityPack() {
+    if (!cpEditor || !cpEditor.guidelinesChecked) {
+        cpToast('Please check the minimum requirements verification checkbox.');
+        return;
+    }
+    if (cpEditor.name.trim().length < 2 || cpEditor.sites.length < 2) {
+        cpToast('Pack must have a name and at least 2 websites.');
+        return;
+    }
+    var pack = {
+        id: cpEditor.id || 'cp-' + Date.now().toString(36) + '-' + Math.random().toString(36).substring(2, 6),
+        name: cpEditor.name.trim(),
+        emoji: cpEditor.emoji || '📦',
+        accent: cpEditor.accent || 'mint',
+        category: cpEditor.category || 'All',
+        author: cpEditor.author.trim() || 'community_user',
+        description: cpEditor.description.trim(),
+        sites: cpEditor.sites,
+        installs: 1,
+        likes: 1,
+        tags: [cpEditor.category.toLowerCase().split(' ')[0]],
+        created_at: new Date().toISOString()
+    };
+
+    // Save locally immediately
+    var list = cpMyPacks();
+    list.unshift(pack);
+    cpSaveMyPacks(list);
+
+    // If connected to Supabase, publish directly
+    if (CP_SUPABASE.isConnected()) {
+        var endpoint = CP_SUPABASE.url + '/rest/v1/community_packs';
+        fetch(endpoint, {
+            method: 'POST',
+            headers: {
+                'apikey': CP_SUPABASE.key,
+                'Authorization': 'Bearer ' + CP_SUPABASE.key,
+                'Content-Type': 'application/json',
+                'Prefer': 'return=representation'
+            },
+            body: JSON.stringify(pack)
+        })
+        .then(function (res) {
+            if (!res.ok) throw new Error('Status ' + res.status);
+            return res.json();
+        })
+        .then(function () {
+            cpToast('Pack published to Community Hub! 🎉');
+            cpFetchRemotePacks(true);
+        })
+        .catch(function (err) {
+            console.warn('Publish failed, saved to local community cache', err);
+            cpRemotePacks.unshift(pack);
+            cpToast('Published to Community Hub! 🎉 (offline fallback)');
+            cpRender();
+        });
+    } else {
+        // Fallback: Add to local community packs list
+        cpRemotePacks.unshift(pack);
+        try { localStorage.setItem('apex_community_packs_cache', JSON.stringify(cpRemotePacks)); } catch (e) {}
+        cpToast('Published to Community Hub! 🎉');
+        cpRender();
+    }
+
+    cpHideSheet('cpEditorSheet');
+    cpBuzz([15, 50, 15]);
+}
+
+/* ── 9. Supabase Settings Modal ── */
+function cpOpenConfig() {
+    var dialog = document.getElementById('cpConfigDialog');
+    if (!dialog) return;
+    var urlInp = document.getElementById('cpCfgUrl');
+    var keyInp = document.getElementById('cpCfgKey');
+    if (urlInp) urlInp.value = CP_SUPABASE.url;
+    if (keyInp) keyInp.value = CP_SUPABASE.key.indexOf('dummy') >= 0 ? '' : CP_SUPABASE.key;
+    dialog.style.display = 'flex';
+}
+
+function cpSaveConfig() {
+    var urlInp = document.getElementById('cpCfgUrl');
+    var keyInp = document.getElementById('cpCfgKey');
+    var u = urlInp ? urlInp.value.trim() : '';
+    var k = keyInp ? keyInp.value.trim() : '';
+    CP_SUPABASE.saveConfig(u, k);
+    var dialog = document.getElementById('cpConfigDialog');
+    if (dialog) dialog.style.display = 'none';
+    cpToast('Community cloud settings saved ✓');
+    cpRender();
+}
+
+function cpCloseConfig() {
+    var dialog = document.getElementById('cpConfigDialog');
+    if (dialog) dialog.style.display = 'none';
+}
+
+/* ── 10. Deep link and Sharing ── */
+function cpEncode(p) {
+    try {
+        var str = JSON.stringify({ n: p.name, e: p.emoji, a: p.accent, s: p.sites });
+        return 'APEX-' + btoa(unescape(encodeURIComponent(str))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    } catch (e) {
+        return '';
+    }
+}
+
+function cpDecode(raw) {
+    try {
+        var clean = String(raw || '').replace(/^.*APEX-/, '').replace(/[^A-Za-z0-9_-]/g, '');
+        var base = clean.replace(/-/g, '+').replace(/_/g, '/');
+        while (base.length % 4) base += '=';
+        var json = decodeURIComponent(escape(atob(base)));
+        var d = JSON.parse(json);
+        return {
+            id: 'code-' + Date.now().toString(36),
+            name: d.n || 'Shared Pack',
+            emoji: d.e || '📦',
+            accent: d.a || 'mint',
+            category: 'All',
+            author: 'shared link',
+            description: (d.s ? d.s.length : 0) + ' sites shared via link',
+            sites: Array.isArray(d.s) ? d.s : []
+        };
+    } catch (e) {
+        return null;
+    }
+}
+
+function cpSharePack(id) {
+    var p = cpPackById(id);
+    if (!p) return;
+    var code = cpEncode(p);
+    var link = 'https://apex.browser/pack#' + code;
+    var b = document.getElementById('cpShareBody');
+    if (!b) return;
+    b.innerHTML = '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">' +
+        '<div style="font-size:17px;font-weight:800;">Share Pack</div>' +
+        '<button class="cp-top-btn" style="width:36px;height:36px;" onclick="cpHideSheet(\'cpShareSheet\')">&times;</button>' +
+        '</div>' +
+        '<div style="font-size:13px;color:var(--text-muted);margin-bottom:12px;">Anyone can add "' + escapeHtml(p.name) + '" with this link:</div>' +
+        '<input class="form-input" value="' + escapeHtml(link) + '" readonly style="margin-bottom:12px;" />' +
+        '<button class="cp-btn-main" onclick="navigator.clipboard.writeText(\'' + escapeHtml(link) + '\'); cpToast(\'Link copied to clipboard! 📋\');">Copy Link 📋</button>';
+    cpShowSheet('cpShareSheet');
+}
+
+function cpBuzz(ms) {
+    try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {}
+}
+
+/* ── Unified Luxury Apex Toast Pill (ux-notifications-and-toasts) ── */
+function showApexToast(message, options) {
+    if (!message) return;
+    options = options || {};
+    var type = options.type;
+    var duration = options.duration || 2800;
+    var action = options.action;
+
+    var m = message.toLowerCase();
+    if (!type) {
+        if (m.indexOf('copied') !== -1 || m.indexOf('saved') !== -1 || m.indexOf('success') !== -1 || m.indexOf('added') !== -1 || m.indexOf('installed') !== -1) {
+            type = 'success';
+        } else if (m.indexOf('shield') !== -1 || m.indexOf('blocked') !== -1 || m.indexOf('proxy') !== -1 || m.indexOf('stealth') !== -1) {
+            type = 'shield';
+        } else if (m.indexOf('error') !== -1 || m.indexOf('failed') !== -1 || m.indexOf('fail') !== -1 || m.indexOf('invalid') !== -1) {
+            type = 'error';
+        } else if (m.indexOf('warn') !== -1 || m.indexOf('wait') !== -1 || m.indexOf('cancel') !== -1) {
+            type = 'warning';
+        } else {
+            type = 'info';
+        }
+    }
+
+    var iconSvg = {
+        success: '<svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg>',
+        shield:  '<svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>',
+        warning: '<svg viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>',
+        error:   '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>',
+        info:    '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>'
+    }[type] || '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>';
+
+    var container = document.querySelector('.apex-toast-container');
+    if (!container) {
+        container = document.createElement('div');
+        container.className = 'apex-toast-container';
+        document.body.appendChild(container);
+    }
+    container.innerHTML = '';
+
+    var toast = document.createElement('div');
+    toast.className = 'apex-toast';
+    toast.setAttribute('role', 'status');
+    toast.setAttribute('aria-live', 'polite');
+
+    var iconWrapper = document.createElement('span');
+    iconWrapper.className = 'apex-toast-icon ' + type;
+    iconWrapper.innerHTML = iconSvg;
+    toast.appendChild(iconWrapper);
+
+    var cleanText = message.replace(/[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/gu, '').trim();
+    var msgSpan = document.createElement('span');
+    msgSpan.textContent = cleanText || message;
+    toast.appendChild(msgSpan);
+
+    if (action && action.label) {
+        var actionBtn = document.createElement('button');
+        actionBtn.className = 'apex-toast-action';
+        actionBtn.textContent = action.label;
+        actionBtn.onclick = function(e) {
+            e.stopPropagation();
+            if (typeof action.onClick === 'function') action.onClick();
+            dismiss();
+        };
+        toast.appendChild(actionBtn);
+    }
+
+    container.appendChild(toast);
+
+    function dismiss() {
+        toast.classList.add('toast-exit');
+        setTimeout(function() {
+            if (toast.parentNode) toast.parentNode.removeChild(toast);
+        }, 220);
+    }
+
+    var timer = setTimeout(dismiss, duration);
+    toast.addEventListener('click', function() {
+        clearTimeout(timer);
+        dismiss();
+    });
+}
+
+function cpToast(msg, options) {
+    showApexToast(msg, options);
+}
+
+function showToast(msg, options) {
+    showApexToast(msg, options);
+}
+
+/* ── VisualViewport Soft Keyboard Handling ── */
+(function initVisualViewportKeyboardHandler() {
+    function onViewportChange() {
+        if (!window.visualViewport) return;
+        var hDiff = window.innerHeight - window.visualViewport.height;
+        if (hDiff > 120) {
+            document.body.classList.add('keyboard-open');
+            document.documentElement.style.setProperty('--keyboard-height', hDiff + 'px');
+            var el = document.activeElement;
+            if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')) {
+                setTimeout(function() {
+                    el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+                }, 100);
             }
-            let added = 0;
-            const existing = new Set(state.groups.flatMap(g => g.sites.map(s => s.url.replace(/\/$/, ''))));
-            const sites = target.sites
-                .filter(s => { const dup = existing.has(s.url.replace(/\/$/, '')); if (!dup) added++; return !dup; })
-                .map((s, i) => ({ id: 'cs-' + Date.now() + '-' + i, title: s.title, url: s.url }));
-            if (sites.length) {
-                state.groups.push({
-                    id: 'cg-' + Date.now(),
-                    name: target.name,
-                    icon: target.icon,
-                    color: target.color || '#EA580C',
-                    sites
-                });
-            }
-            persistGroups();
-            renderGroups();
-            renderMgmt();
-            closeAllModals();
-            alert(`Installed "${target.name}" — added ${added} website${added === 1 ? '' : 's'}${added < packSiteCount(target) ? `, skipped ${packSiteCount(target) - added} you already have` : ''}.`);
+        } else {
+            document.body.classList.remove('keyboard-open');
+            document.documentElement.style.setProperty('--keyboard-height', '0px');
         }
+    }
+    if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', onViewportChange);
+        window.visualViewport.addEventListener('scroll', onViewportChange);
+    }
+
+    document.addEventListener('focusin', function(e) {
+        if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) {
+            setTimeout(function() {
+                e.target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            }, 300);
+        }
+    });
+
+    document.addEventListener('click', function(e) {
+        if (document.body.classList.contains('keyboard-open')) {
+            if (e.target && e.target.tagName !== 'INPUT' && e.target.tagName !== 'TEXTAREA') {
+                if (e.target.classList.contains('modal-overlay') || e.target.classList.contains('cp-overlay') || e.target.classList.contains('cp-sheet-handle') || e.target.classList.contains('sheet-handle')) {
+                    if (document.activeElement && typeof document.activeElement.blur === 'function') {
+                        document.activeElement.blur();
+                    }
+                }
+            }
+        }
+    });
+})();
+
+function openCommunityPacks() {
+    closeAllModals();
+    cpOpen();
+    cpRender();
+}
+function closeCommunityPacks() { cpClose(); }
+
+/* Global bridge for deep links */
+window.loadApexPack = function (code) {
+    var p = cpDecode(code);
+    if (p) {
+        cpOpen();
+        cpDetailOpen = p;
+        cpRenderDetail();
+        cpShowSheet('cpDetailSheet');
+    }
+};
+
+
 
         /* ── Export & Import ── */
         function exportLibrary(format) {
@@ -2681,17 +5017,201 @@
                 return false;
             }
         }
+        // Home header: greeting, date, brand spark and theme toggle.
+        (function () {
+            var DARK_THEMES = { Midnight: 1, Ember: 1, Moss: 1 };
+            var LIGHT_DEFAULT = 'Paper';
+            var DARK_DEFAULT = 'Midnight';
 
-        function showToast(message) {
-            const old = document.querySelector('.onboard-toast');
-            if (old) old.remove();
-            const el = document.createElement('div');
-            el.className = 'onboard-toast';
-            el.textContent = message;
-            el.style.cssText = 'position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#fff;border:1.5px solid #000;border-radius:999px;padding:10px 18px;font-size:13px;font-weight:600;z-index:90;white-space:nowrap;animation:fadeIn 0.25s ease;';
-            document.body.appendChild(el);
-            setTimeout(() => el.remove(), 2500);
-        }
+            var header = document.getElementById('hhHeader');
+            var icon = document.getElementById('hhIcon');
+            var dateEl = document.getElementById('hhDate');
+            var helloEl = document.getElementById('hhHello');
+            var brandBtn = document.getElementById('hhBrand');
+            var themeBtn = document.getElementById('hhTheme');
+            if (!header || !icon || !themeBtn) return;
+
+            var MOON = '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />';
+            var SUN = '<circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4" />';
+
+            var reduce = !!(window.matchMedia &&
+                window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+            function greetingFor(h) {
+                if (h < 5) return 'Hey, night owl';
+                if (h < 12) return 'Good morning';
+                if (h < 18) return 'Good afternoon';
+                return 'Good evening';
+            }
+
+            var typed = '';
+            var typeTimer = null;
+
+            function typeGreeting(text) {
+                if (reduce || text === typed) {
+                    if (reduce) helloEl.textContent = text;
+                    typed = text;
+                    return;
+                }
+                var chars = Array.from(text);
+                var i = 0;
+                clearInterval(typeTimer);
+                helloEl.textContent = '';
+                helloEl.classList.add('hh-typing');
+                typeTimer = setInterval(function () {
+                    i += 1;
+                    helloEl.textContent = chars.slice(0, i).join('');
+                    if (i >= chars.length) {
+                        clearInterval(typeTimer);
+                        helloEl.classList.remove('hh-typing');
+                        typed = text;
+                    }
+                }, 34);
+            }
+
+            function render() {
+                var now = new Date();
+                dateEl.textContent = now.toLocaleDateString(undefined, {
+                    weekday: 'long', day: 'numeric', month: 'long'
+                });
+                typeGreeting(greetingFor(now.getHours()) + ' \u{1F44B}');
+            }
+
+            function isDark() {
+                return !!DARK_THEMES[document.body.getAttribute('data-theme') || ''];
+            }
+
+            function sync() {
+                var dark = isDark();
+                header.classList.toggle('hh-dark', dark);
+                icon.innerHTML = dark ? SUN : MOON;
+                themeBtn.setAttribute('aria-label',
+                    dark ? 'Switch to light theme' : 'Switch to dark theme');
+            }
+
+            render();
+            sync();
+            setInterval(render, 60000);
+            new MutationObserver(sync).observe(document.body, {
+                attributes: true, attributeFilter: ['data-theme']
+            });
+
+            themeBtn.addEventListener('click', function () {
+                if (!reduce) {
+                    themeBtn.classList.remove('hh-theme-spinning');
+                    void themeBtn.offsetWidth;
+                    themeBtn.classList.add('hh-theme-spinning');
+                    setTimeout(function () { themeBtn.classList.remove('hh-theme-spinning'); }, 480);
+                }
+                setTheme(isDark() ? LIGHT_DEFAULT : DARK_DEFAULT);
+            });
+        })();
+
+        // ── Motion layer: background, brand spark particles, haptics ──
+        (function () {
+            var reduce = !!(window.matchMedia &&
+                window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+            var brand = document.getElementById('hhBrand');
+
+            function buzz(pattern) {
+                if (navigator.vibrate) { try { navigator.vibrate(pattern); } catch (e) {} }
+            }
+
+            /* 1. Time-of-day background class */
+            function timeOfDay() {
+                var h = new Date().getHours();
+                var want = h < 5 ? 'tod-night' : h < 12 ? 'tod-morning'
+                         : h < 18 ? 'tod-afternoon' : 'tod-evening';
+                ['tod-night', 'tod-morning', 'tod-afternoon', 'tod-evening']
+                    .forEach(function (c) { document.body.classList.toggle(c, c === want); });
+            }
+            timeOfDay();
+            setInterval(timeOfDay, 60000);
+
+            /* 2. Spark particle burst on brand emblem tap */
+            function sparkBurst() {
+                if (!brand || reduce) return;
+                var b = brand.getBoundingClientRect();
+                var cols = ['#007AFF', '#64D2FF', '#FFFFFF', '#00C7BE', '#5856D6'];
+                var n = 18;
+                for (var i = 0; i < n; i++) {
+                    var el = document.createElement('i');
+                    el.className = 'hh-confetti';
+                    var a = (Math.PI * 2 * i) / n + Math.random() * 0.4;
+                    var dist = 32 + Math.random() * 56;
+                    el.style.left = (b.left + b.width / 2) + 'px';
+                    el.style.top = (b.top + b.height / 2) + 'px';
+                    el.style.background = cols[i % cols.length];
+                    el.style.setProperty('--dx', (Math.cos(a) * dist).toFixed(0) + 'px');
+                    el.style.setProperty('--dy', (Math.sin(a) * dist - 16).toFixed(0) + 'px');
+                    el.style.setProperty('--rot', (Math.random() * 360 - 180).toFixed(0) + 'deg');
+                    el.style.animation = 'hh-confetti-fly ' +
+                        (500 + Math.random() * 400).toFixed(0) + 'ms cubic-bezier(.2,.7,.3,1) forwards';
+                    document.body.appendChild(el);
+                    (function (node) {
+                        setTimeout(function () { node.remove(); }, 950);
+                    })(el);
+                }
+                buzz([8, 30, 14]);
+            }
+
+            if (brand) {
+                brand.addEventListener('click', function () {
+                    buzz(10);
+                    sparkBurst();
+                });
+            }
+
+            /* 5. Small haptics on any control */
+            document.addEventListener('click', function (e) {
+                var t = e.target && e.target.closest &&
+                    e.target.closest('button, .site-card, .group-header, .mgmt-tab');
+                if (t) buzz(7);
+            }, true);
+
+            /* 6. Circular theme reveal from whatever was tapped */
+            var lastTarget = null;
+            document.addEventListener('pointerdown', function (e) {
+                lastTarget = e.target;
+            }, true);
+            var origSetTheme = window.setTheme;
+            if (typeof origSetTheme === 'function') {
+                window.setTheme = function (name) {
+                    // Animate only a change the user actually asked for. The startup
+                    // setTheme(state.theme) must apply instantly, or the page plays a
+                    // circular reveal every single time it opens.
+                    var src = (lastTarget && lastTarget.closest)
+                        ? lastTarget.closest('.hh-theme, .icon-btn, .btn-secondary, button')
+                        : null;
+                    if (reduce || !document.startViewTransition || !src) {
+                        origSetTheme(name);
+                        return;
+                    }
+                    var r = src.getBoundingClientRect();
+                    var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+                    var rad = Math.sqrt(Math.max(cx, innerWidth - cx) * Math.max(cx, innerWidth - cx) +
+                                        Math.max(cy, innerHeight - cy) * Math.max(cy, innerHeight - cy));
+                    var vt = document.startViewTransition(function () { origSetTheme(name); });
+                    vt.ready.then(function () {
+                        document.documentElement.animate(
+                            { clipPath: ['circle(0px at ' + cx + 'px ' + cy + 'px)',
+                                         'circle(' + rad + 'px at ' + cx + 'px ' + cy + 'px)'] },
+                            { duration: 520, easing: 'ease-in-out',
+                              pseudoElement: '::view-transition-new(root)' });
+                    }).catch(function () {});
+                };
+            }
+
+            /* 7. Drop the shimmer once a favicon has settled (load/error don't bubble) */
+            function settled(e) {
+                var img = e.target;
+                if (img instanceof HTMLImageElement && img.classList.contains('card-fav')) {
+                    img.classList.add('hh-loaded');
+                }
+            }
+            document.addEventListener('load', settled, true);
+            document.addEventListener('error', settled, true);
+        })();
     </script>
 </body>
 </html>

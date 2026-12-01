@@ -30,6 +30,7 @@ import android.view.View
 import android.view.ViewConfiguration
 
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+import java.lang.reflect.Field
 import java.lang.reflect.Method
 import kotlin.math.abs
 
@@ -48,28 +49,42 @@ class PullRefreshLayout(context: Context, attrs: AttributeSet?) : SwipeRefreshLa
 
     private val LOG_TAG = PullRefreshLayout::class.java.simpleName
 
-    private val iMethodEnsureTarget: Method = SwipeRefreshLayout::class.java.getDeclaredMethod("ensureTarget")
-    private val iFieldTarget = SwipeRefreshLayout::class.java.getDeclaredField("mTarget")
+    /**
+     * [SwipeRefreshLayout.ensureTarget] and its `mTarget` field are private, so they are reached
+     * through reflection for the crash workaround below (issues #60 and #285).
+     *
+     * Both used to be resolved in *field initializers*, which run from the constructor: a support
+     * library version that renames either one would throw NoSuchMethodException /
+     * NoSuchFieldException while the activity layout is being inflated — i.e. the browser would
+     * die on launch instead of merely losing this workaround. Resolving lazily, and tolerating a
+     * miss, degrades to the stock SwipeRefreshLayout behaviour instead.
+     */
+    private val iMethodEnsureTarget: Method? by lazy {
+        runCatching {
+            SwipeRefreshLayout::class.java.getDeclaredMethod("ensureTarget").apply { isAccessible = true }
+        }.getOrNull()
+    }
 
-    // I vaguely remember that Kotlin init blocks are called in order of declaration.
-    // Since this comes after iMethodEnsureTarget was set we should be fine.
-    init {
-        iMethodEnsureTarget.isAccessible = true
-        iFieldTarget.isAccessible = true
+    private val iFieldTarget: Field? by lazy {
+        runCatching {
+            SwipeRefreshLayout::class.java.getDeclaredField("mTarget").apply { isAccessible = true }
+        }.getOrNull()
     }
 
     /**
-     * Calls private method [SwipeRefreshLayout.ensureTarget].
+     * Calls private method [SwipeRefreshLayout.ensureTarget], when it is still there.
      */
     private fun callEnsureTarget() {
-        iMethodEnsureTarget.invoke(this)
+        val method = iMethodEnsureTarget ?: return
+        runCatching { method.invoke(this) }
     }
 
     /**
      * Get value of private field [SwipeRefreshLayout.mTarget].
      */
     private fun getTarget() : View? {
-        return iFieldTarget.get(this) as View?
+        val field = iFieldTarget ?: return null
+        return runCatching { field.get(this) as View? }.getOrNull()
     }
 
     /**
@@ -94,7 +109,9 @@ class PullRefreshLayout(context: Context, attrs: AttributeSet?) : SwipeRefreshLa
         // Prevent crash when SwipeRefreshLayout does not have a target
         // See: https://github.com/Slion/Fulguris/issues/285
         callEnsureTarget()
-        if (getTarget()==null) {
+        // Only bail out when we can actually see the target: if reflection stopped working we
+        // must not permanently disable touch handling, we just lose the workaround.
+        if (iFieldTarget != null && getTarget() == null) {
             //Log.d(LOG_TAG,"================FIXED-IT================::onTouchEvent")
             return false;
         }
@@ -110,7 +127,7 @@ class PullRefreshLayout(context: Context, attrs: AttributeSet?) : SwipeRefreshLa
         // Prevent crash when SwipeRefreshLayout does not have a target
         // See: https://github.com/Slion/Fulguris/issues/285
         callEnsureTarget()
-        if (getTarget()==null) {
+        if (iFieldTarget != null && getTarget() == null) {
             //Log.d(LOG_TAG,"================FIXED-IT================")
             return false;
         }

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Apple iOS Design System Settings Palette -->
+<resources>
+    <color name="settings_background_light">#F2F2F7</color>
+    <color name="settings_card_light">#FFFFFF</color>
+    <color name="settings_stroke_light">#E5E5EA</color>
+    <color name="settings_title_light">#000000</color>
+    <color name="settings_summary_light">#8A8A8E</color>
+    <color name="settings_tile_light">#007AFF</color>
+    <color name="settings_tile_icon_light">#FFFFFF</color>
+
+    <color name="settings_background_dark">#000000</color>
+    <color name="settings_card_dark">#1C1C1E</color>
+    <color name="settings_stroke_dark">#2C2C2E</color>
+    <color name="settings_title_dark">#FFFFFF</color>
+    <color name="settings_summary_dark">#8D8D93</color>
+    <color name="settings_tile_dark">#0A84FF</color>
+    <color name="settings_tile_icon_dark">#FFFFFF</color>
+
+    <!-- White theme set (follows iOS light) -->
+    <color name="settings_background_white">#F2F2F7</color>
+    <color name="settings_card_white">#FFFFFF</color>
+    <color name="settings_stroke_white">#E5E5EA</color>
+    <color name="settings_title_white">#000000</color>
+    <color name="settings_summary_white">#8A8A8E</color>
+    <color name="settings_tile_white">#007AFF</color>
+    <color name="settings_tile_icon_white">#FFFFFF</color>
+
+    <color name="settings_switch_thumb_off">#FFFFFF</color>
+    <color name="settings_switch_track_off">#E5E5EA</color>
+</resources>

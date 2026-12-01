@@ -25,6 +25,13 @@
     <string name="action_history">History</string>
     <string name="action_bookmarks">Bookmarks</string>
     <string name="action_downloads">Downloads</string>
+
+    <!-- Empty states for the built-in list pages. Wording is deliberate: say what
+         is missing, why it is empty, and the one action that fills it. -->
+    <string name="history_empty_title">Nothing here yet</string>
+    <string name="history_empty_message">Sites you visit appear here. Your history stays on this device unless you clear it.</string>
+    <string name="downloads_empty_title">No downloads yet</string>
+    <string name="downloads_empty_message">Files you download show up here. Downloads start when you tap a file or link in a page.</string>
     <string name="action_add_bookmark">Add bookmark</string>
     <string name="action_forward">Forward</string>
     <string name="action_sessions">Sessions</string>
@@ -36,9 +43,10 @@
     <string name="settings">Settings</string>
     <string name="options">Options</string>
     <string name="pref_title_location">Location</string>
-    <string name="password">Save your passwords</string>
+    <string name="password">Save form data</string>
     <string name="agent">User agent</string>
     <string name="home">Homepage</string>
+    <string name="start_page">Start Page</string>
     <string name="download">Download location</string>
     <string name="settings_advanced">Advanced</string>
     <string name="settings_more">More</string>
@@ -55,6 +63,8 @@
     <string name="recommended">Recommended</string>
     <string name="search">Search engine</string>
     <string name="search_hint">Search</string>
+    <!-- Address field placeholder while searching (spec §2). -->
+    <string name="search_field_hint">Search or type a URL</string>
     <string name="search_action">@string/search_hint</string>
     <string name="overViewMode">Load pages in overview mode</string>
     <string name="restore_tabs_on_startup">Restore tabs on startup</string>
@@ -165,9 +175,6 @@
     <string name="download_status_unknown">Unknown status</string>
     <string name="downloads_could_not_remove">Some downloads could not be removed</string>
     <string name="error_cant_open_file">Error: Can\'t open file</string>
-    <string name="dialog_title_install_apk">Open system settings?</string>
-    <string name="dialog_message_install_apk">To install APK files, you need to enable \"Allow app installs\" in system settings</string>
-    <string name="install_permission_denied">Cannot install APK without permission</string>
     <string name="action_clear">Clear</string>
     <string name="action_clean">Clean up</string>
 
@@ -459,12 +466,25 @@
     <string name="action_block">Block</string>
 
     <string name="pref_title_default_browser">Default browser</string>
+    <string name="pref_title_quick_tour">Show the tour again</string>
+    <string name="pref_summary_quick_tour">Points out the address bar, your tabs and the menu</string>
     <string name="text_encoding">Text encoding</string>
     <string name="reset_settings">Reset settings</string>
     <string name="reset_settings_confirmation">You will lose all your settings. Are you sure you want to proceed?</string>
     <string name="invert_color">Invert color</string>
     <string name="settings_black_status_bar">Black status bar</string>
     <string name="tabs">Tabs</string>
+    <string name="tabs_open_tabs_title">Open Tabs</string>
+    <string name="tab_active_badge">ACTIVE</string>
+
+    <!--
+        Spoken label for the tab-count chip in the toolbar. The chip only draws a
+        number, so without this TalkBack announces a bare "9" with no context.
+    -->
+    <plurals name="tab_count_description">
+        <item quantity="one"><xliff:g id="tab_count" example="1">%d</xliff:g> tab</item>
+        <item quantity="other"><xliff:g id="tab_count" example="9">%d</xliff:g> tabs</item>
+    </plurals>
     <string name="theme">Theme</string>
     <string name="theme_default">Automatic</string>
     <string name="theme_light">Light</string>
@@ -498,6 +518,7 @@
     <string name="save_data">Request \'Save-Data\'</string>
     <string name="remove_identifying_headers">Remove identifying headers</string>
     <string name="pref_title_webrtc">WebRTC Support</string>
+    <string name="pref_summary_password">Lets websites offer to remember what you type in forms. This is WebView form autofill, not a password manager: data is not encrypted.</string>
     <string name="pref_summary_webrtc">Allows Real Time Communication over the Web using your device camera and microphone</string>
     <string name="action_add_to_homescreen">Add to home screen</string>
     <string name="message_added_to_homescreen">Shortcut added to home screen</string>
@@ -528,12 +549,30 @@
     <string name="dialog_remove_from_history">Remove from history</string>
     <string name="dialog_copy_link">Copy link</string>
     <string name="dialog_copy_text">Copy text</string>
+
+    <!-- Link long-press bottom sheet (Hatch design) -->
+    <string name="link_menu_title">Link</string>
+    <string name="link_menu_open_new_tab">Open in new tab</string>
+    <string name="link_menu_open_stealth">Open in Stealth</string>
+    <string name="link_menu_copy">Copy link</string>
+    <string name="link_menu_share">Share</string>
     <string name="dialog_rename_folder">Rename folder</string>
     <string name="dialog_remove_folder">Remove folder</string>
     <string name="dialog_title_close_browser">Close browser</string>
     <string name="dialog_title_incoming_url">Open %1$s</string>
     <string name="dialog_message_incoming_url">%1$s\n\n%2$s</string>
     <string name="message_blocked_domain">Blocked %1$s</string>
+    <string name="message_popup_blocked">Popup blocked: %1$s</string>
+    <string name="message_ad_blocked">Ad blocked</string>
+    <!-- Snackbar shown once per page when a video or audio file was requested by the page, so the user can save it -->
+    <string name="message_media_detected">Video or audio found on this page</string>
+    <!-- Floating pill button that saves the video/audio the page is playing -->
+    <string name="media_save_button">Save video</string>
+    <!-- Foreground service notification shown while audio keeps playing in the background -->
+    <string name="media_playback_channel_name">Background audio</string>
+    <string name="media_playback_channel_description">Keeps audio playing when the browser is in the background</string>
+    <string name="media_playback_notification_title">Playing in the background</string>
+    <string name="media_playback_notification_text">Audio from a web page is still playing</string>
     <string name="dialog_delete_all_downloads">Delete all downloads</string>
 
     <!-- Tools dialog -->
@@ -678,7 +717,7 @@
     <string name="button_link">Link</string>
     <string name="button_image">Image</string>
     <!-- Displayed in snackbar to notify user a tab was closed -->
-    <string name="notify_tab_closed">Tab closed</string>
+    <string name="notify_tab_closed">Tab closed — recover it here</string>
     <string name="button_undo">Undo</string>
     <string name="button_dismiss">Dismiss</string>
     <!-- Find in page -->
@@ -710,6 +749,20 @@
     <string name="error_recovery_session">Error: a recovery session was created!</string>
     <string name="message_session_imported">Imported session: <xliff:g id="session_name" example="News">%s</xliff:g></string>
     <string name="message_session_exported">Exported session: <xliff:g id="session_name" example="Cooking">%s</xliff:g></string>
+
+    <!-- Shareable Focus Spaces: a session encoded as an apex://space/v1/… link. -->
+    <string name="action_share_space">Share space</string>
+    <string name="focus_space_share_subject">Apex space: <xliff:g id="space_name" example="Research">%1$s</xliff:g></string>
+    <string name="focus_space_share_body">My \"<xliff:g id="space_name" example="Research">%1$s</xliff:g>\" space with <xliff:g id="tab_count" example="7">%2$d</xliff:g> tabs. Open it in Apex Browser:\n<xliff:g id="space_link" example="apex://space/v1/...">%3$s</xliff:g></string>
+    <string name="focus_space_imported">Imported \"<xliff:g id="space_name" example="Research">%1$s</xliff:g>\" with <xliff:g id="tab_count" example="7">%2$d</xliff:g> tabs</string>
+    <string name="focus_space_invalid">This space link is damaged or has no tabs to open</string>
+    <string name="focus_space_empty">This session has no tabs to share yet</string>
+    <string name="focus_space_import_title">Import this session?</string>
+    <string name="focus_space_import_message">Another app sent a session called \"<xliff:g id="space_name" example="Research">%1$s</xliff:g>\" with <xliff:g id="tab_count" example="7">%2$d</xliff:g> tabs. Importing opens its pages in this browser.</string>
+    <string name="focus_space_import_confirm">Import</string>
+    <string name="panic_trigger_title">Erase all browsing data?</string>
+    <string name="panic_trigger_message">An app sent a panic trigger. That deletes every open tab, every saved session and the browsing history, then closes the browser.</string>
+    <string name="panic_trigger_erase">Erase</string>
 
 
     <string name="force_zoom_summary">Does not work if JavaScript is not enabled</string>
@@ -804,7 +857,7 @@
     <string name="intro_welcome_title">Welcome to Apex</string>
     <string name="intro_welcome_description">Experience fast, secure, and customizable web browsing with advanced privacy features and modern design.</string>
     <string name="intro_title_terms">Let\'s Get Started!</string>
-    <string name="intro_title_telemetry">Help Us, Help You!</string>
+    <string name="intro_title_telemetry">Optional: help improve Apex</string>
     <string name="intro_title_ad_blocker">Be Safe!</string>
     <string name="intro_description_ad_blocker">Enable our powerful ad blocker to browse faster, safer, and with fewer distractions. You can always change this later in settings.</string>
     <string name="intro_notification_permission_title">Notification permission</string>
@@ -884,4 +937,422 @@
     <string name="extension_author_not_specified">Not specified</string>
     <string name="action_install">Install</string>
     <string name="pref_title_source_code">Source code</string>
+
+    <!-- Full-screen search overlay (see search_overlay.xml) -->
+    <string name="search_overlay_cancel">Cancel</string>
+    <string name="search_overlay_section_recent">RECENT SEARCHES</string>
+    <string name="search_overlay_section_sites">Your sites</string>
+    <string name="search_overlay_clear">Clear</string>
+    <string name="search_overlay_undo">Undo</string>
+    <string name="search_overlay_clear_field">Clear the text</string>
+    <string name="search_overlay_copy_link">Copy link</string>
+    <string name="search_overlay_share">Share</string>
+    <string name="search_overlay_edit">Edit</string>
+    <string name="search_overlay_fill">Insert suggestion into the field</string>
+    <string name="search_overlay_remove_history">Remove from history</string>
+    <string name="search_overlay_link_copied">Link copied</string>
+    <string name="search_overlay_private">Private</string>
+    <string name="search_overlay_open_website_subtitle">Go to website</string>
+    <string name="search_overlay_search_with">Search %1$s</string>
+    <string name="search_overlay_engine_custom">Custom</string>
+    <string name="search_overlay_group_open">Open website</string>
+    <string name="search_overlay_group_search">Search the web</string>
+    <string name="search_overlay_group_saved">Saved sites</string>
+    <string name="search_overlay_group_history">History</string>
+
+    <!-- Direct-link ads kill switch (Settings → More), see DirectAdSystem.kt -->
+    <string name="pref_title_direct_ads">Direct-link ads</string>
+    <string name="pref_summary_direct_ads_on">An ad opens in a new tab after every 4 page loads</string>
+    <string name="pref_summary_direct_ads_off">No ad tabs. The app is funded by sponsorships and donations</string>
+
+    <!-- Compose chrome (apex/browser/ui/ios) — these screens used to ship hardcoded English. -->
+    <string name="toolbar_search_engine_desc">Search engine: %1$s. Double tap to change.</string>
+    <string name="toolbar_search_or_address">Search or enter address</string>
+    <string name="toolbar_search_hint_engine">Search with %1$s or type URL</string>
+    <string name="toolbar_clear_query">Clear search query</string>
+    <string name="toolbar_search_action">Search</string>
+    <string name="toolbar_cancel_search">Cancel search</string>
+    <string name="toolbar_cancel">Cancel</string>
+    <string name="toolbar_home_desc">Home. Double-tap to go to home screen.</string>
+    <string name="toolbar_menu_desc">Browser menu and actions</string>
+    <string name="a11y_select_engine">Select search engine</string>
+    <string name="a11y_expand_address">Expand address bar</string>
+    <string name="a11y_privacy_protections">Privacy protections</string>
+    <string name="a11y_download_media">Download media</string>
+    <string name="a11y_report_broken_site">Report broken site</string>
+    <string name="a11y_open_blocker_settings">Open blocker settings</string>
+    <plurals name="toolbar_tabs_desc">
+        <item quantity="one">Tabs, %1$d open tab. Double-tap to switch tabs.</item>
+        <item quantity="other">Tabs, %1$d open tabs. Double-tap to switch tabs.</item>
+    </plurals>
+    <string name="toolbar_block_site">Block on this site</string>
+    <string name="toolbar_force_dark">Force Dark Mode</string>
+    <string name="toolbar_override_colors">Override page colors</string>
+    <string name="toolbar_site_broken">Site broken?</string>
+    <string name="toolbar_blocker_settings">Blocker settings</string>
+
+    <!-- Protection card on home: these read live AdblockStats counters, never invented numbers. -->
+    <string name="protection_requests_blocked">%1$s requests blocked</string>
+    <string name="protection_none_blocked">No requests blocked yet</string>
+    <string name="protection_paused">Blocking paused for all sites</string>
+    <string name="protection_blocked_so_far">blocked so far</string>
+    <string name="protection_counted_note">Counted since install. Data saved is an estimate from typical payload sizes.</string>
+
+    <!-- Search overlay: section labels and actions. -->
+    <string name="search_overlay_stealth_banner">🕶️ Stealth Mode · nothing searched or visited is saved</string>
+    <string name="search_overlay_section_engine">SEARCH ENGINE</string>
+    <string name="search_overlay_active_engine">Active engine</string>
+    <string name="search_overlay_copied">Copied</string>
+    <string name="search_overlay_section_top_hit">TOP HIT</string>
+    <string name="search_overlay_clear_all">Clear All</string>
+    <string name="search_overlay_delete_search">Delete search</string>
+    <string name="search_overlay_section_suggestions">SUGGESTIONS</string>
+    <string name="search_overlay_section_recently_visited">RECENTLY VISITED</string>
+
+    <!-- Manage Library sheet -->
+    <string name="library_title">Manage Library</string>
+    <string name="library_subtitle">Organise groups and edit website destinations</string>
+    <string name="library_tab_groups">Groups (%1$d)</string>
+    <string name="library_tab_sites">Websites (%1$d)</string>
+    <string name="library_tab_favorites">Favorites (%1$d)</string>
+    <string name="library_new_group">New Group</string>
+    <string name="library_add_site">Add Website</string>
+    <string name="library_browse_packs">Browse Community Packs</string>
+    <string name="library_browse_packs_subtitle">Explore 10+ starter packs for Anime, Movies, Dev...</string>
+    <string name="library_groups_header">YOUR GROUPS (%1$d)</string>
+    <string name="library_search_site">Find a website</string>
+    <string name="library_star_hint">Star a site to pin it to the home screen</string>
+    <string name="library_field_group_name">GROUP NAME</string>
+    <string name="library_hint_group_name">e.g. Work, Anime, Design</string>
+    <string name="library_field_emoji">EMOJI ICON</string>
+    <string name="library_field_color">BRAND COLOR</string>
+    <string name="library_field_title">TITLE</string>
+    <string name="library_hint_title">e.g. Wikipedia</string>
+    <string name="library_field_url">WEB ADDRESS (URL)</string>
+    <string name="library_hint_url">e.g. wikipedia.org</string>
+    <string name="library_field_group">ADD TO GROUP</string>
+    <string name="library_add_to_library">Add to Library</string>
+    <string name="a11y_edit_group">Edit Group</string>
+    <string name="a11y_delete_group">Delete Group</string>
+
+    <!-- Community packs -->
+    <string name="packs_title">Community Packs</string>
+    <string name="packs_subtitle">Curated collections with 1-tap install</string>
+    <string name="packs_search_hint">Search packs, topics or sites...</string>
+    <string name="packs_added">Added</string>
+    <string name="packs_create_title">Create Community Pack</string>
+    <string name="packs_create_subtitle">Curate &amp; share a collection of sites</string>
+    <string name="packs_standards_title">Quality &amp; Safety Standards</string>
+    <string name="packs_standards_ack">I verify these links meet the 5 community standards</string>
+    <string name="packs_section_info">Pack Info</string>
+    <string name="packs_field_name">PACK NAME</string>
+    <string name="packs_field_handle">YOUR HANDLE / NICKNAME</string>
+    <string name="packs_field_description">DESCRIPTION</string>
+    <string name="packs_section_appearance">Appearance &amp; Category</string>
+    <string name="packs_field_icon">CHOOSE ICON</string>
+    <string name="packs_field_color">ACCENT COLOR</string>
+    <string name="packs_field_category">CATEGORY</string>
+    <string name="packs_sites_in_pack">Sites in Pack (%1$d)</string>
+    <string name="packs_min_sites">Min 2 sites</string>
+    <string name="packs_sites_added">CURRENTLY ADDED SITES</string>
+    <string name="packs_save_locally">Save Locally</string>
+
+    <!-- Shared accessibility labels -->
+    <string name="a11y_close">Close</string>
+    <string name="a11y_back">Back</string>
+    <string name="a11y_home">Home</string>
+    <string name="a11y_new_tab">New tab</string>
+    <string name="a11y_search">Search</string>
+    <string name="a11y_share">Share</string>
+    <string name="a11y_delete">Delete</string>
+    <string name="a11y_remove">Remove</string>
+    <string name="a11y_clear">Clear</string>
+    <string name="a11y_like">Like</string>
+    <string name="a11y_search_tabs">Search tabs</string>
+    <string name="a11y_tab_options">Tab options</string>
+    <string name="a11y_close_tab">Close tab</string>
+    <string name="a11y_close_all_tabs">Close all tabs</string>
+    <string name="a11y_toggle_theme">Toggle theme</string>
+    <string name="a11y_customise_home">Customise home</string>
+    <string name="a11y_shield">Shield</string>
+    <string name="a11y_reorder_group">Reorder %1$s</string>
+
+    <!-- Home screen chrome -->
+    <string name="home_quick_access">Quick Access</string>
+    <string name="home_favorites">Favorites</string>
+    <string name="home_community_packs">Community Packs</string>
+    <string name="home_community_packs_subtitle">Discover &amp; share curated site collections</string>
+    <string name="home_all_sections_hidden">Every home section is hidden. Tap the gear above to bring back the greeting, protection, packs or favorites.</string>
+    <string name="home_group_empty">This group is empty. Add sites from Manage.</string>
+    <string name="protection_trackers">Trackers</string>
+    <string name="protection_data_saved">Data saved</string>
+
+    <!-- Customise Home sheet -->
+    <string name="customise_home_title">Customise Home</string>
+    <string name="customise_home_subtitle">Only how it looks — nothing is deleted</string>
+    <string name="customise_cards_per_row">Cards per row</string>
+    <string name="customise_tile_shape">Tile shape</string>
+    <string name="customise_no_groups">No groups yet.</string>
+    <string name="customise_reset_layout">Reset layout</string>
+
+    <!-- Generic actions -->
+    <string name="action_done">Done</string>
+    <string name="action_manage">Manage</string>
+    <string name="action_create">Create</string>
+    <string name="action_skip">Skip</string>
+    <string name="downloads_title">Downloads</string>
+
+    <!-- Downloads sheet rows -->
+    <string name="downloads_open_folder">Open folder</string>
+    <string name="downloads_clean_up">Clean up</string>
+    <string name="downloads_clean_up_sub">Remove failed and orphaned</string>
+    <string name="downloads_remove_all">Remove all</string>
+    <string name="downloads_remove_all_sub">Remove from list, keep files</string>
+    <string name="downloads_delete_all">Delete all</string>
+    <string name="downloads_delete_all_sub">Remove and delete files</string>
+
+    <!-- Tab switcher -->
+    <string name="tabs_new_incognito">New incognito tab</string>
+
+    <!-- Community pack creation hints -->
+    <string name="packs_hint_description">Why do you recommend these sites? (1-2 sentences)</string>
+    <string name="packs_no_tabs">No web tabs open currently.</string>
+    <string name="packs_no_bookmarks">No bookmarks found.</string>
+    <string name="packs_hint_site_name">Site Name (e.g. AniWatch)</string>
+    <string name="packs_hint_site_url">URL (e.g. https://aniwatchtv.to)</string>
+
+    <!-- Customise Home section rows -->
+    <string name="customise_show_site_names">Show site names</string>
+    <string name="customise_show_site_names_sub">Off keeps just the icons — denser, quieter grid</string>
+    <string name="customise_greeting">Greeting &amp; mascot</string>
+    <string name="customise_greeting_sub">Date and time-of-day line with Buddy</string>
+    <string name="customise_protection">Protection card</string>
+    <string name="customise_protection_sub">Blocked count, bar chart and totals</string>
+    <string name="customise_community_sub">The curated-collections band</string>
+    <string name="customise_favorites">Favorites row</string>
+    <string name="customise_favorites_sub">Pinned sites, under Quick Access. Star them in Manage Library</string>
+    <string name="customise_quick_access">Quick Access heading</string>
+    <string name="customise_quick_access_sub">Title, site count and the Manage pill</string>
+
+    <!-- Site context menu -->
+    <string name="home_ctx_open">Open</string>
+    <string name="home_ctx_copy_link">Copy link</string>
+
+    <!-- Counts -->
+    <string name="home_sites_groups">%1$d sites · %2$d groups</string>
+    <plurals name="sites_count">
+        <item quantity="one">%1$d site</item>
+        <item quantity="other">%1$d sites</item>
+    </plurals>
+    <plurals name="websites_count">
+        <item quantity="one">%1$d website</item>
+        <item quantity="other">%1$d websites</item>
+    </plurals>
+    <string name="a11y_move_group_up">Move %1$s up</string>
+    <string name="a11y_move_group_down">Move %1$s down</string>
+    <!-- Community packs: catalog, categories, sheet chrome -->
+    <string name="packs_tab_discover">✨ Discover</string>
+    <string name="packs_tab_my_packs">📦 My Packs (%1$d)</string>
+    <string name="packs_empty_mine_title">No packs created yet</string>
+    <string name="packs_empty_search_title">No matching packs found</string>
+    <string name="packs_empty_mine_message">Create your first pack from open tabs or bookmarks to share with others!</string>
+    <string name="packs_empty_search_message">Try a different search keyword or category.</string>
+    <string name="packs_create_first">+ Create First Pack</string>
+    <string name="packs_toast_removed">%1$s removed from Speed Dial</string>
+    <string name="packs_toast_added">%1$s added to Speed Dial</string>
+    <string name="packs_toast_deleted">Pack deleted</string>
+    <string name="packs_toast_created">\"%1$s\" created &amp; saved!</string>
+    <string name="packs_toast_save_failed">Could not save — your packs are unchanged</string>
+    <string name="packs_badge_cloud">☁️ Cloud</string>
+    <string name="packs_installs">📥 %1$s installs</string>
+    <string name="packs_share_subject">Check out the \'%1$s\' pack on Apex Browser</string>
+    <string name="packs_share_body">📦 %1$s (%2$s)\n%3$s\n\n%4$s</string>
+    <string name="packs_share_chooser">Share Pack</string>
+    <string name="packs_requirements_hide">Hide</string>
+    <string name="packs_requirements_review">Review</string>
+    <string name="packs_rule_free">100% Free: No paywalls or scam redirects</string>
+    <string name="packs_rule_geo">No Geoblocking: Accessible globally without mandatory VPNs</string>
+    <string name="packs_rule_mobile">Mobile Friendly: Works seamlessly on phone viewports</string>
+    <string name="packs_rule_ads">Ad-Blocker Compatible: Does not aggressively block ABP</string>
+    <string name="packs_rule_easy">Easy to Use: Clean playback or navigation flow</string>
+    <string name="packs_hint_name">e.g. Cinema Nights, Retro Anime</string>
+    <string name="packs_source_tabs">Open Tabs</string>
+    <string name="packs_source_bookmarks">Bookmarks</string>
+    <string name="packs_source_manual">Manual URL</string>
+    <string name="packs_add_link">+ Add Link</string>
+    <string name="packs_publishing">Publishing…</string>
+    <string name="packs_publish_cloud">🚀 Publish to Cloud</string>
+    <string name="packs_category_all">All</string>
+    <string name="packs_category_entertainment">Entertainment</string>
+    <string name="packs_category_anime_manga">Anime &amp; Manga</string>
+    <string name="packs_category_reading">Reading</string>
+    <string name="packs_category_sports">Sports</string>
+    <string name="packs_category_study">Study</string>
+    <string name="packs_category_dev">Dev</string>
+    <string name="packs_category_gaming">Gaming</string>
+    <string name="packs_category_other">Other</string>
+    <string name="packs_curated_cinema_title">Cinema &amp; Movie Nights</string>
+    <string name="packs_curated_cinema_desc">The film libraries and streaming services with a real catalogue, plus the trackers that tell you where a title is streaming in your country.</string>
+    <string name="packs_curated_tv_title">TV Series &amp; Binge Central</string>
+    <string name="packs_curated_tv_desc">Episode trackers and schedules, so you know what aired, what is next, and which service carries the season you are waiting for.</string>
+    <string name="packs_curated_anime_title">Anime &amp; Manga Realm</string>
+    <string name="packs_curated_anime_desc">Licensed simulcast streaming, official digital manga, and the databases that track what you are watching.</string>
+    <string name="packs_curated_books_title">Free Books &amp; Open Library</string>
+    <string name="packs_curated_books_desc">Vast digital archives with free classic ebooks, audiobooks, academic papers, and public domain reads.</string>
+    <string name="packs_curated_sports_title">Live Sports &amp; Stadium</string>
+    <string name="packs_curated_sports_desc">Official broadcasters, live scoreboards and fixtures. Check your local rights holder for the match you want to watch.</string>
+    <string name="packs_error_empty_url">URL cannot be empty</string>
+    <string name="packs_error_scheme">Only http:// or https:// URLs are permitted</string>
+    <string name="packs_error_malformed">Malformed URL</string>
+    <string name="packs_error_host">Missing valid host/domain</string>
+    <string name="packs_error_private">Local/private network addresses are not allowed</string>
+    <string name="packs_error_ip">Raw IP addresses are blocked for safety</string>
+    <string name="packs_error_phishing">Link flagged by anti-phishing protection</string>
+    <string name="packs_error_blocked">Blocked: this site distributes copyrighted content without a licence</string>
+    <!-- Helpers used by the iOS-style screens: toolbar a11y, home, sheets, tour -->
+    <string name="a11y_address_collapsed">Address bar collapsed. Current site: %1$s. Double-tap to expand.</string>
+    <string name="a11y_shield_label">Privacy Shield.</string>
+    <string name="a11y_shield_active">Protection active.</string>
+    <string name="a11y_shield_paused">Protection paused.</string>
+    <string name="a11y_shield_blocked_count">%1$d items blocked.</string>
+    <string name="a11y_shield_none_blocked">No items blocked.</string>
+    <string name="a11y_shield_details">Double-tap for privacy details.</string>
+    <string name="a11y_address_home_field">Search or enter address. Double-tap to search.</string>
+    <string name="a11y_address_page_field">Address: %1$s. Secure connection. Double-tap to edit URL, double-tap and hold for page actions.</string>
+    <string name="a11y_stop_loading">Stop loading page</string>
+    <string name="a11y_reload_page">Reload page</string>
+    <string name="a11y_media_downloading">Media downloading: %1$d%% complete. Double-tap for download options.</string>
+    <string name="a11y_media_detected">Media detected. Double-tap to download.</string>
+    <string name="privacy_none_blocked">No items blocked</string>
+    <string name="privacy_one_blocked">1 item blocked</string>
+    <string name="privacy_items_blocked">%1$d items blocked</string>
+    <string name="toolbar_current_page">Current Page</string>
+    <string name="privacy_breakdown_ads">Ads blocked</string>
+    <string name="privacy_breakdown_trackers">Trackers blocked</string>
+    <string name="privacy_breakdown_cookies">Cookie banners</string>
+    <string name="privacy_breakdown_popups">Pop-ups</string>
+    <string name="privacy_value_cleaned">Cleaned</string>
+    <string name="menu_desktop_site">Desktop Site</string>
+    <string name="home_greeting_morning">Good morning</string>
+    <string name="home_greeting_afternoon">Good afternoon</string>
+    <string name="home_greeting_evening">Good evening</string>
+    <string name="home_greeting_night">Hey, night owl</string>
+    <string name="home_buddy_quote_1">1,284 ads blocked today!</string>
+    <string name="home_buddy_quote_2">Fast, private &amp; sleek.</string>
+    <string name="home_buddy_quote_3">Swipe the bar to switch tabs.</string>
+    <string name="home_buddy_quote_4">Edge swipe navigates back!</string>
+    <string name="home_site_removed">Removed %1$s</string>
+    <string name="action_undo">Undo</string>
+    <string name="protection_on">Protection on</string>
+    <string name="protection_paused_state">Protection paused</string>
+    <string name="a11y_hide_details">Hide details</string>
+    <string name="a11y_reveal_details">Reveal details</string>
+    <string name="home_remove_from_favorites">Remove from Favorites</string>
+    <string name="home_add_to_favorites">Add to Favorites</string>
+    <string name="a11y_expand_group">Expand</string>
+    <string name="a11y_fold_group">Fold</string>
+    <string name="bookmarks_empty_title">No Bookmarks Yet</string>
+    <string name="bookmarks_empty_message">Sites you bookmark will appear here.</string>
+    <string name="history_placeholder">Search history</string>
+    <string name="search_no_results">No Results</string>
+    <string name="search_try_different">Try a different search.</string>
+    <string name="history_today">Today</string>
+    <string name="history_yesterday">Yesterday</string>
+    <string name="history_earlier">Earlier</string>
+    <string name="downloads_status_downloading">Downloading %1$d%% · %2$s / %3$s</string>
+    <string name="downloads_status_downloading_short">Downloading · %1$s</string>
+    <string name="downloads_status_paused">Paused</string>
+    <string name="downloads_status_failed">Failed</string>
+    <string name="downloads_status_missing">File missing</string>
+    <string name="downloads_actions">Actions</string>
+    <string name="tabs_private_label">Private</string>
+    <string name="share_url_chooser">Share URL</string>
+    <string name="tour_tip_search_title">Search or type</string>
+    <string name="tour_tip_search_body">One field for both.</string>
+    <string name="tour_tip_menu_title">The menu</string>
+    <string name="tour_tip_menu_body">Bookmarks, history, settings.</string>
+    <string name="tour_tip_tabs_title">Your tabs</string>
+    <string name="tour_tip_tabs_body">Every open page, one tap away.</string>
+    <string name="action_next">Next</string>
+    <string name="action_got_it">Got it</string>
+    <string name="a11y_remove_from_favorites">Remove %1$s from favorites</string>
+    <string name="a11y_add_to_favorites">Add %1$s to favorites</string>
+    <string name="library_add_group">Add Group</string>
+    <string name="action_save_changes">Save Changes</string>
+    <string name="customise_section_cards">Cards</string>
+    <string name="customise_section_sections">On the home screen</string>
+    <string name="customise_section_group_order">Group order</string>
+    <string name="customise_tile_squircle">Squircle</string>
+    <string name="customise_tile_circle">Circle</string>
+    <string name="customise_note_buttons">The palette and gear buttons stay put whatever you turn off, so you can always get back here.</string>
+    <string name="customise_note_drag">Drag by the handle, or use the arrows with a remote — the numbers are the order on the home screen.</string>
+    <string name="customise_note_reset">Reset only restores these display settings — groups, sites and favourites are never touched.</string>
+    <!-- Default Speed Dial group names -->
+    <string name="group_anime">Anime</string>
+    <string name="group_media">Movies &amp; TV</string>
+    <string name="group_dev">Dev &amp; Tools</string>
+    <string name="group_reading">Reading &amp; News</string>
+    <string name="group_social">Social</string>
+    <string name="group_shopping">Shopping</string>
+    <string name="group_gaming">Gaming</string>
+    <string name="group_music">Music</string>
+    <string name="group_sports">Sports</string>
+    <string name="group_learning">Learning</string>
+    <string name="group_finance">Finance</string>
+    <string name="group_travel">Travel</string>
+    <string name="group_design">Design</string>
+    <string name="group_ai">AI &amp; Chat</string>
+
+    <!-- First-run onboarding page (assets/onboarding.html), applied by OnboardingActivity. -->
+    <string name="onboarding_skip">Skip</string>
+    <string name="onboarding_step1">Step 1 of 4</string>
+    <string name="onboarding_step2">Step 2 of 4</string>
+    <string name="onboarding_step3">Step 3 of 4</string>
+    <string name="onboarding_step4">Step 4 of 4</string>
+    <string name="onboarding_hero1_a">The web,</string>
+    <string name="onboarding_hero1_b">without the noise.</string>
+    <string name="onboarding_hero1_sub">Ads and trackers never load. You just get the page.</string>
+    <string name="onboarding_cta_start">Get started</string>
+    <string name="onboarding_hero2_a">What do you</string>
+    <string name="onboarding_hero2_b">actually use?</string>
+    <string name="onboarding_hero2_sub">Every pack is a section. Turn off what you don\'t use.</string>
+    <string name="onboarding_spv_tail">on your start page</string>
+    <string name="onboarding_cta_continue">Continue</string>
+    <string name="onboarding_hero3_a">Two switches.</string>
+    <string name="onboarding_hero3_b">Both real.</string>
+    <string name="onboarding_row_ads">Block ads &amp; trackers</string>
+    <string name="onboarding_row_ads_desc">Ads, trackers, pop-ups</string>
+    <string name="onboarding_row_proxy">Secure proxy</string>
+    <string name="onboarding_row_proxy_desc">Previews go through the proxy</string>
+    <string name="onboarding_note_both">Ads and trackers never load.</string>
+    <string name="onboarding_note_ads">Previews connect directly.</string>
+    <string name="onboarding_note_proxy">Pages load exactly as served.</string>
+    <string name="onboarding_note_none">Nothing is filtered.</string>
+    <string name="onboarding_mini_search">Search with</string>
+    <string name="onboarding_hero4_a">Make Apex</string>
+    <string name="onboarding_hero4_b">your default.</string>
+    <string name="onboarding_hero4_a_done">Apex is</string>
+    <string name="onboarding_def_sub">Links you tap in other apps land here, in the browser you actually set up.</string>
+    <string name="onboarding_def_sub_done">Every link you tap opens here.</string>
+    <string name="onboarding_cta_setdefault">Set as default</string>
+    <string name="onboarding_cta_browse">Start browsing</string>
+    <string name="onboarding_cta_opening">Opening settings…</string>
+    <string name="onboarding_not_now">Not now</string>
+    <string name="onboarding_done_title">You\'re set.</string>
+    <string name="onboarding_done_line">5 sections · 30 sites on your start page.</string>
+    <string name="onboarding_start_over">Start over</string>
+    <string name="onboarding_skip_done">You can change all of this in Settings.</string>
+    <string name="onboarding_unit_section_one">section</string>
+    <string name="onboarding_unit_section_two">sections</string>
+    <string name="onboarding_unit_section_many">sections</string>
+    <string name="onboarding_unit_site_one">site</string>
+    <string name="onboarding_unit_site_two">sites</string>
+    <string name="onboarding_unit_site_many">sites</string>
+    <string name="onboarding_aria_back">Back</string>
+    <string name="onboarding_aria_step1">Welcome</string>
+    <string name="onboarding_aria_step2">Start page</string>
+    <string name="onboarding_aria_step3">Protection</string>
+    <string name="onboarding_aria_step4">Default browser</string>
+    <string name="onboarding_aria_search_engine">Search engine</string>
+    <string name="onboarding_aria_done">Setup complete</string>
 </resources>

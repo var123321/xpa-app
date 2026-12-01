@@ -70,7 +70,7 @@
     <x.SwitchPreference
         android:key="@string/pref_key_pull_to_refresh"
         android:title="@string/pref_title_pull_to_refresh"
-        a:icon="@drawable/ic_action_refresh"
+        a:icon="@drawable/ic_refresh_rounded"
         a:iconSpaceReserved="false"
         a:singleLineTitle="false" />
 

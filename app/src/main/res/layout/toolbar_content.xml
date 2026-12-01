@@ -3,20 +3,30 @@
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
     <!--
-      Hatch floating bottom toolbar.
+      Apex floating bottom toolbar — one compact row.
 
       Composition, left to right:
-          [ address field: lock + url + clear ]  [ reload ]  [ tabs chip ]  [ bolt chip ]
+        [ lock + url/search ] [ reload/stop ] [ tab count ] [ bolt/menu ]
 
-      The bar is a real surface again: a 56dp card with the 24dp "grouped" radius and a
-      1dp hairline. The XML values below are the defaults; applyHatchPillChrome() repaints
-      the surface, hairline and ink from the active zine palette (or, when no zine is
-      known, from the app theme's own settings* tokens). The bar is deliberately never
-      transparent — themed ink over an unknown page was unreadable on light pages.
+      The bar is a real surface: a card with the grouped radius and a 1dp hairline.
+      The XML values below are the defaults; applyHatchPillChrome() repaints the
+      surface, hairline and ink from the active zine palette (or, when no zine is
+      known, from the app theme's own settings* tokens). The bar is deliberately
+      never transparent — themed ink over an unknown page was unreadable on light
+      pages.
 
-      Geometry: controls are 48dp touch targets (settings_control_size) so every action
-      meets the platform minimum; the chip circles inside are inset to 44dp
-      (hatch_chip_ripple) so they stay optically calm in the 56dp bar.
+      Geometry: the card is settings_toolbar_height (56dp) and the circles are
+      settings_toolbar_control_size (36dp), which keeps the bar slim like the
+      original design while the field (44dp) stays the visual centre. The touch
+      targets stay comfortable because the circles sit inside the full-height row.
+
+      Back/forward/home are deliberately NOT in the bar: navigation lives in the
+      system back gesture / WebView, and the bar keeps only the four controls above.
+      The invisible 0dp views below are DataBinding stubs the activity still writes
+      to; they are never drawn.
+
+      While the search screen is up (see setSearchModeChrome) the tab count and
+      bolt hide and Cancel takes their place, so the bar becomes just the field.
     -->
 
     <!-- Transparent root so content bleeds through around the pill -->
@@ -28,7 +38,7 @@
         android:clipToPadding="false"
         android:background="@android:color/transparent">
 
-        <!-- Outer floating pill card -->
+        <!-- Outer floating pill card, one row tall -->
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/floating_toolbar_card"
             android:layout_width="match_parent"
@@ -42,47 +52,36 @@
             app:cardElevation="0dp"
             app:cardMaxElevation="0dp"
             app:strokeWidth="@dimen/settings_stroke_width"
-            app:strokeColor="@color/hatch_ink"
-            app:cardBackgroundColor="@color/hatch_paper">
+            app:strokeColor="@color/tab_border"
+            app:cardBackgroundColor="@color/tab_surface">
 
             <!-- All actions in a single horizontal row -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:orientation="horizontal"
-                android:paddingStart="@dimen/settings_space_s"
-                android:paddingEnd="@dimen/settings_space_xs"
+                android:paddingStart="@dimen/settings_space_l"
+                android:paddingEnd="6dp"
                 android:gravity="center_vertical"
                 android:clipChildren="false">
 
-                <!-- Forward button (hidden stub for DataBinding compatibility).
-                     Kept view-less: no src drawable, forced gone in setupToolBar(),
-                     otherwise the arrow icon bleeds through as a stray artifact. -->
-                <ImageButton
-                    android:id="@+id/button_action_forward"
-                    android:layout_width="0dp"
-                    android:layout_height="0dp"
-                    android:visibility="gone" />
-
                 <!-- Address field: the visual centre of the bar. A 44dp rounded field
-                     (14dp radius, well under the bar's 24dp so it never reads as a pill
-                     inside a pill) holding the lock, the URL and the clear control. -->
+                     holding the lock, the URL and the clear control. -->
                 <include
                     android:id="@+id/address_bar_include"
                     layout="@layout/search"
                     android:layout_width="0dp"
                     android:layout_height="@dimen/settings_address_height"
                     android:layout_gravity="center_vertical"
+                    android:layout_marginEnd="@dimen/settings_space_xs"
                     android:layout_weight="1" />
 
-                <!-- Cancel (search screen): shown only while the full-screen search
-                     overlay is up; the tab count, bolt and reload hide for that time.
-                     Closes the search screen and restores the normal bar. -->
+                <!-- Cancel (search screen): shown only while the search screen is up.
+                     It takes the space of the trailing controls, which hide for it. -->
                 <TextView
                     android:id="@+id/search_cancel"
                     android:layout_width="wrap_content"
-                    android:layout_height="@dimen/settings_control_size"
-                    android:layout_marginStart="@dimen/settings_space_xs"
+                    android:layout_height="@dimen/settings_toolbar_control_size"
                     android:layout_gravity="center_vertical"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:contentDescription="@string/search_overlay_cancel"
@@ -97,33 +96,34 @@
                     android:visibility="gone"
                     android:nextFocusDown="@id/web_view" />
 
-                <!-- Reload / stop. Deliberately plain (borderless circular ripple) so it
-                     does not compete with the chip buttons: field > chips > this. The
-                     icon morphs between refresh and stop, see animateReloadIcon(). -->
+                <!-- Reload / stop. Deliberately plain (borderless circular ripple) so
+                     it does not compete with the field. The icon morphs between
+                     refresh and stop, see animateReloadIcon(). -->
                 <ImageButton
                     android:id="@+id/button_reload"
-                    android:layout_width="@dimen/settings_control_size"
-                    android:layout_height="@dimen/settings_control_size"
+                    android:layout_width="@dimen/settings_toolbar_control_size"
+                    android:layout_height="@dimen/settings_toolbar_control_size"
                     android:layout_marginStart="@dimen/settings_space_xs"
                     android:layout_gravity="center_vertical"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:scaleType="centerInside"
                     android:contentDescription="@string/action_reload"
                     android:nextFocusDown="@id/web_view"
-                    app:srcCompat="@drawable/ic_action_refresh"
+                    app:srcCompat="@drawable/ic_refresh_rounded"
                     app:tint="@color/hatch_ink"
                     app:tooltipText="@{@string/action_reload}" />
 
-                <!-- Tab counter: cream chip with the count inside.
-                     Keeps the tabs_button id on the TabCountView: the activity calls
-                     updateCount() / sets textColor on this binding directly. -->
+                <!-- Tab counter: a cream circle with the count inside. Keeps the
+                     tabs_button id on the TabCountView: the activity calls
+                     updateCount() / sets textColor on this binding directly.
+                     Long press starts the easy tab switcher (FABs). -->
                 <apex.browser.icon.TabCountView
                     android:id="@+id/tabs_button"
-                    android:layout_width="@dimen/settings_control_size"
-                    android:layout_height="@dimen/settings_control_size"
-                    android:layout_marginStart="@dimen/settings_space_xs"
+                    android:layout_width="@dimen/settings_toolbar_control_size"
+                    android:layout_height="@dimen/settings_toolbar_control_size"
+                    android:layout_marginStart="@dimen/settings_space_s"
                     android:layout_gravity="center_vertical"
-                    android:background="@drawable/hatch_chip_ripple"
+                    android:background="@drawable/hatch_circle_cream"
                     android:clickable="true"
                     android:focusable="true"
                     android:contentDescription="@string/tabs"
@@ -132,23 +132,49 @@
                     app:tabIconBorderWidth="0dp"
                     app:tabIconTextSize="@dimen/settings_text_label" />
 
-                <!-- Bolt (menu) button: cream chip. -->
+                <!-- Save media: only visible while the page is playing a video or audio file we
+                     can download. Hidden otherwise so it never competes with reload / tabs. -->
                 <ImageButton
-                    android:id="@+id/button_more"
-                    android:layout_width="@dimen/settings_control_size"
-                    android:layout_height="@dimen/settings_control_size"
+                    android:id="@+id/button_download"
+                    android:layout_width="@dimen/settings_toolbar_control_size"
+                    android:layout_height="@dimen/settings_toolbar_control_size"
                     android:layout_marginStart="@dimen/settings_space_xs"
                     android:layout_gravity="center_vertical"
-                    android:background="@drawable/hatch_chip_ripple"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:scaleType="centerInside"
+                    android:visibility="gone"
+                    android:contentDescription="@string/media_save_button"
+                    android:nextFocusDown="@id/web_view"
+                    app:srcCompat="@drawable/ic_download_rounded"
+                    app:tint="@color/hatch_ink"
+                    app:tooltipText="@{@string/media_save_button}" />
+
+                <!-- Bolt (menu): cream circle closing the bar. Single tap = main menu,
+                     double tap / swipe down = page menu (see setupButtonMore). -->
+                <ImageButton
+                    android:id="@+id/button_more"
+                    android:layout_width="@dimen/settings_toolbar_control_size"
+                    android:layout_height="@dimen/settings_toolbar_control_size"
+                    android:layout_marginStart="6dp"
+                    android:layout_gravity="center_vertical"
+                    android:background="@drawable/hatch_circle_cream"
                     android:scaleType="centerInside"
                     android:contentDescription="@string/action_menu"
+                    android:nextFocusDown="@id/web_view"
                     app:srcCompat="@drawable/ic_lightning"
                     app:tint="@color/hatch_ink"
                     app:tooltipText="@{@string/action_menu}" />
 
-                <!-- Invisible DataBinding stubs (see forward button note above) -->
+                <!-- Invisible DataBinding stubs (never drawn): the activity still
+                     updates these views when the tab model changes. -->
                 <ImageButton
                     android:id="@+id/button_action_back"
+                    android:layout_width="0dp"
+                    android:layout_height="0dp"
+                    android:visibility="gone" />
+
+                <ImageButton
+                    android:id="@+id/button_action_forward"
                     android:layout_width="0dp"
                     android:layout_height="0dp"
                     android:visibility="gone" />

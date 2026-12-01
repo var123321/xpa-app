@@ -1,6 +1,7 @@
 package apex.browser.dialog
 
 import apex.browser.activity.MainActivity
+import apex.browser.activity.WebBrowserActivity
 import apex.browser.R
 import apex.browser.browser.WebBrowser
 import apex.browser.database.Bookmark
@@ -24,8 +25,10 @@ import android.widget.ArrayAdapter
 import android.widget.AutoCompleteTextView
 import android.widget.EditText
 import androidx.core.net.toUri
+import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import dagger.Reusable
+import apex.browser.extensions.applyPremiumSheetPhysics
 import apex.browser.extensions.copyToClipboard
 import apex.browser.extensions.onConfigurationChange
 import apex.browser.extensions.onFocusGained
@@ -129,12 +132,6 @@ class LightningDialogBuilder @Inject constructor(
                     },
                     DialogItem(title = R.string.dialog_open_background_tab) {
                         webBrowser.handleNewTab(NewTab.BACKGROUND, entry.url)
-                    },
-                    DialogItem(
-                        title = R.string.dialog_open_incognito_tab,
-                        show = activity is MainActivity
-                    ) {
-                        webBrowser.handleNewTab(NewTab.INCOGNITO, entry.url)
                     },
                     DialogItem(title = R.string.action_share) {
                         activity.shareUrl(entry.url, entry.title)
@@ -344,12 +341,6 @@ class LightningDialogBuilder @Inject constructor(
                     DialogItem(title = R.string.dialog_open_background_tab) {
                         webBrowser.handleNewTab(NewTab.BACKGROUND, url)
                     },
-                    DialogItem(
-                        title = R.string.dialog_open_incognito_tab,
-                        show = activity is MainActivity
-                    ) {
-                        webBrowser.handleNewTab(NewTab.INCOGNITO, url)
-                    },
                     DialogItem(title = R.string.action_share) {
                         activity.shareUrl(url, null)
                     },
@@ -364,6 +355,54 @@ class LightningDialogBuilder @Inject constructor(
                     })
             )
         )
+
+    /**
+     * Show the Hatch-style link long-press menu as a bottom sheet: header with a close
+     * button, the link URL as caption, then Open in new tab / Open in Stealth /
+     * Copy link / Share actions plus a mint Share pill.
+     *
+     * Replaces the former tabbed AlertDialog for plain links; the combined
+     * link+image long-press still uses [showLongPressLinkImageDialog] since it needs
+     * the two-tab layout. The URL is rendered as literal text on purpose so the
+     * cursor-suite context-menu test can find it in the accessibility tree.
+     */
+    fun showLinkMenuSheet(activity: Activity, webBrowser: WebBrowser, linkUrl: String) {
+        val binding = apex.browser.databinding.LinkLongPressMenuBinding.inflate(activity.layoutInflater)
+        binding.linkMenuUrl.text = linkUrl
+
+        val dialog = BottomSheetDialog(activity)
+        dialog.setContentView(binding.root)
+        dialog.behavior.applyPremiumSheetPhysics()
+
+        binding.linkMenuClose.setOnClickListener { dialog.dismiss() }
+        binding.linkMenuNewTab.setOnClickListener {
+            dialog.dismiss()
+            webBrowser.handleNewTab(NewTab.FOREGROUND, linkUrl)
+        }
+        val copyAndNotify = {
+            clipboardManager.copyToClipboard(linkUrl)
+            activity.snackbar(R.string.message_link_copied)
+        }
+        binding.linkMenuCopy.setOnClickListener {
+            dialog.dismiss()
+            copyAndNotify()
+        }
+        val share = {
+            dialog.dismiss()
+            activity.shareUrl(linkUrl, null)
+        }
+        binding.linkMenuShare.setOnClickListener { share() }
+        binding.linkMenuSharePill.setOnClickListener { share() }
+
+        // A bottom sheet steals window focus (suspending the cursor) but dismissing it
+        // does not reliably re-deliver onWindowFocusChanged(true), so hook the dismissal
+        // like iBottomSheet.observers does. See WebBrowserActivity.onCreate.
+        if (activity is WebBrowserActivity) {
+            dialog.setOnDismissListener { activity.onSheetDismissed() }
+        }
+
+        dialog.show()
+    }
 
     /**
      * Show a dialog allowing the user to action either a link or an image.
@@ -386,12 +425,6 @@ class LightningDialogBuilder @Inject constructor(
             },
                 DialogItem(title = R.string.dialog_open_background_tab) {
                     webBrowser.handleNewTab(NewTab.BACKGROUND, linkUrl)
-                },
-                DialogItem(
-                    title = R.string.dialog_open_incognito_tab,
-                    show = activity is MainActivity
-                ) {
-                    webBrowser.handleNewTab(NewTab.INCOGNITO, linkUrl)
                 },
                 DialogItem(title = R.string.action_share) {
                     activity.shareUrl(linkUrl, null)
@@ -416,12 +449,6 @@ class LightningDialogBuilder @Inject constructor(
                 },
                     DialogItem(title = R.string.dialog_open_background_tab) {
                         webBrowser.handleNewTab(NewTab.BACKGROUND, imageUrl)
-                    },
-                    DialogItem(
-                        title = R.string.dialog_open_incognito_tab,
-                        show = activity is MainActivity
-                    ) {
-                        webBrowser.handleNewTab(NewTab.INCOGNITO, imageUrl)
                     },
                     DialogItem(title = R.string.action_share) {
                         activity.shareUrl(imageUrl, null)

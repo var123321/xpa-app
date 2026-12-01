@@ -148,9 +148,6 @@
     <string name="download_status_unknown">Неизвестный статус</string>
     <string name="downloads_could_not_remove">Не удалось удалить некоторые загрузки</string>
     <string name="error_cant_open_file">Ошибка: Невозможно открыть файл</string>
-    <string name="dialog_title_install_apk">Открыть системные настройки?</string>
-    <string name="dialog_message_install_apk">Для установки APK-файлов необходимо включить \"Разрешить установку приложений\" в системных настройках</string>
-    <string name="install_permission_denied">Невозможно установить APK без разрешения</string>
     <string name="action_clear">Очистить</string>
     <string name="action_clean">Очистить</string>
     <string name="action_incognito">Скрытый</string>

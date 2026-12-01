@@ -21,8 +21,8 @@
  */
 
 (function() {
-    if (window._fulgurisScrollInstalled) return;
-    window._fulgurisScrollInstalled = true;
+    if (window._apexScrollInstalled) return;
+    window._apexScrollInstalled = true;
 
     function isScrollableElement(el) {
         if (!el || el === document.documentElement || el === document.body) return false;
@@ -44,15 +44,15 @@
 
     document.addEventListener('touchstart', function(e) {
         try {
-            window._fulgurisScroll.setNestedScrollable(hasScrollableAncestor(e.target));
+            window._apexScroll.setNestedScrollable(hasScrollableAncestor(e.target));
         } catch(ex) {}
     }, true);
 
     document.addEventListener('touchend', function() {
-        try { window._fulgurisScroll.setNestedScrollable(false); } catch(ex) {}
+        try { window._apexScroll.setNestedScrollable(false); } catch(ex) {}
     }, true);
 
     document.addEventListener('touchcancel', function() {
-        try { window._fulgurisScroll.setNestedScrollable(false); } catch(ex) {}
+        try { window._apexScroll.setNestedScrollable(false); } catch(ex) {}
     }, true);
 })();

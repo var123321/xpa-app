@@ -4,7 +4,7 @@ import com.anthonycr.mezzanine.FileStream
 
 /**
  * Detects whether a touch event targets a nested CSS scrollable element.
- * Notifies the native side via the _fulgurisScroll JavaScript interface
+ * Notifies the native side via the _apexScroll JavaScript interface
  * so that pull-to-refresh can be suppressed when appropriate.
  */
 @FileStream("src/main/js/NestedScrollDetect.js")

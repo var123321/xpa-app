@@ -25,7 +25,7 @@ package apex.browser.utils
 import apex.browser.R
 import android.annotation.TargetApi
 import android.content.Context
-import android.content.res.TypedArray
+import android.content.res.Configuration
 import android.graphics.*
 import android.graphics.drawable.Drawable
 import android.os.Build
@@ -39,8 +39,6 @@ import androidx.core.graphics.drawable.DrawableCompat
 
 
 object ThemeUtils {
-
-    private val sTypedValue = TypedValue()
 
     /**
      * Gets the primary color of the current theme.
@@ -135,17 +133,31 @@ object ThemeUtils {
     /**
      * Gets the color attribute from the current theme.
      *
-     * @param context  the context to get the theme from.
+     * @param context the context to get the theme from.
      * @param resource the color attribute resource.
      * @return the color for the given attribute.
      */
     @JvmStatic
     @ColorInt
     fun getColor(context: Context, @AttrRes resource: Int): Int {
-        val a: TypedArray = context.obtainStyledAttributes(sTypedValue.data, intArrayOf(resource))
-        val color = a.getColor(0, 0)
-        a.recycle()
-        return color
+        // Resolve against the context's own theme. This used to call
+        // obtainStyledAttributes(sTypedValue.data, ...) with an sTypedValue that was
+        // never assigned — i.e. theme id 0 — so every attribute fell through to its
+        // default (0) and every caller got #000000. Callers that pass
+        // App.currentContext() while no activity is resumed got the Application
+        // theme, which made the generated internal pages (bookmarks, history,
+        // downloads) render black-on-black.
+        val value = TypedValue()
+        if (!context.theme.resolveAttribute(resource, value, true)) {
+            return 0
+        }
+        // Most theme colour attrs point at a @color resource; resolve it so that
+        // theme overlays and -night qualifiers are honoured properly.
+        return if (value.resourceId != 0) {
+            ContextCompat.getColor(context, value.resourceId)
+        } else {
+            value.data
+        }
     }
 
     /**

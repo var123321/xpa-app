@@ -1,6 +1,7 @@
 package apex.browser.list
 
 import apex.browser.R
+import apex.browser.animation.PremiumAnimations
 import apex.browser.dialog.DialogItem
 import apex.browser.extensions.inflater
 import android.graphics.PorterDuff
@@ -32,6 +33,8 @@ class RecyclerViewDialogItemAdapter(
         item.colorTint?.let { holder.icon.setColorFilter(it, PorterDuff.Mode.SRC_IN) }
         holder.title.setText(item.title)
         holder.itemView.setOnClickListener { onItemClickListener?.invoke(item) }
+        PremiumAnimations.attachListItemFeedback(holder.itemView)
+        PremiumAnimations.staggeredItemEntrance(holder.itemView, position)
     }
 
 }

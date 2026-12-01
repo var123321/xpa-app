@@ -12,7 +12,7 @@ Contains crash reports and analytics toggles moved from the accept terms slide.
         android:summaryOn="@string/pref_summary_on_crash_reports"
         android:summaryOff="@string/pref_summary_off_crash_reports"
         app:icon="@drawable/ic_bug_report_outline"
-        android:defaultValue="true"
+        android:defaultValue="false"
         app:iconSpaceReserved="true"
         app:singleLineTitle="false" />
 
@@ -22,7 +22,7 @@ Contains crash reports and analytics toggles moved from the accept terms slide.
         android:summaryOn="@string/pref_summary_on_analytics"
         android:summaryOff="@string/pref_summary_off_analytics"
         app:icon="@drawable/ic_analytics_outline"
-        android:defaultValue="true"
+        android:defaultValue="false"
         app:iconSpaceReserved="true"
         app:singleLineTitle="false" />
 

@@ -38,14 +38,48 @@ inline fun Context.dimen(@DimenRes dimenRes: Int): Int = resources.getDimensionP
 inline fun Context.color(@ColorRes colorRes: Int): Int = ContextCompat.getColor(this, colorRes)
 
 /**
- * Shows a toast with the provided [StringRes].
+ * Shows a toast/snackbar with the provided [StringRes].
+ * Automatically upgrades to the Craft-tier floating pill snackbar when called from an [Activity],
+ * adhering to the UX Notifications & Toasts specification.
  */
-inline fun Context.toast(@StringRes stringRes: Int) = Toast.makeText(this, stringRes, Toast.LENGTH_SHORT).show()
+fun Context.toast(@StringRes stringRes: Int) {
+    toast(stringRes, ToastKind.INFO)
+}
 
 /**
- *
+ * Shows a message with an explicit [kind] so the icon and tint do not have to be
+ * guessed from the text (which broke on every translated string).
  */
-inline fun Context.toast(string: String) = Toast.makeText(this, string, Toast.LENGTH_SHORT).show()
+fun Context.toast(@StringRes stringRes: Int, kind: ToastKind) {
+    if (this is Activity) {
+        this.snackbar(stringRes, kind)
+    } else {
+        Toast.makeText(this, stringRes, Toast.LENGTH_SHORT).show()
+    }
+}
+
+/**
+ * Shows a toast/snackbar with the provided [String].
+ * Automatically upgrades to the Craft-tier floating pill snackbar when called from an [Activity].
+ */
+fun Context.toast(string: String) {
+    toast(string, ToastKind.INFO)
+}
+
+/**
+ * Shows a message with an explicit [kind] so the icon and tint do not have to be
+ * guessed from the text.
+ */
+fun Context.toast(string: String, kind: ToastKind) {
+    if (this is Activity) {
+        this.snackbar(string, kind)
+    } else {
+        // A non-Activity context has no window to host the styled bar in, and
+        // Android blocks custom toast views from the background, so this stays
+        // the plain system toast on purpose.
+        Toast.makeText(this, string, Toast.LENGTH_SHORT).show()
+    }
+}
 
 /**
  * The [LayoutInflater] available on the [Context].

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  What Android Auto Backup may copy off the device on API 30 and below.
+
+  A browser's app data is mostly credentials: the WebView keeps its cookie jar, localStorage
+  and IndexedDB under app_webview/, and the userscript store holds whatever tokens a script
+  saved. Backing those up ships live sessions to a user's Drive, where a later restore (or a
+  second device) resurrects them. Bookmarks, history and settings are left in place, which is
+  what makes a restore useful at all.
+
+  data_extraction_rules.xml is the API 31+ equivalent and must be kept in sync with this file.
+-->
+<full-backup-content>
+    <exclude domain="root" path="app_webview/" />
+    <exclude domain="root" path="app_cookies/" />
+    <exclude domain="sharedpref" path="gm_storage.xml" />
+</full-backup-content>

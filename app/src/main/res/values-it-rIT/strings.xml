@@ -148,9 +148,6 @@
     <string name="download_status_unknown">Stato sconosciuto</string>
     <string name="downloads_could_not_remove">Impossibile rimuovere alcuni download</string>
     <string name="error_cant_open_file">Errore: Impossibile aprire il file</string>
-    <string name="dialog_title_install_apk">Aprire le impostazioni di sistema?</string>
-    <string name="dialog_message_install_apk">Per installare file APK, devi abilitare \"Consenti installazione app\" nelle impostazioni di sistema</string>
-    <string name="install_permission_denied">Impossibile installare APK senza autorizzazione</string>
     <string name="action_clear">Cancella</string>
     <string name="action_clean">Pulisci</string>
     <string name="action_incognito">Furtivo</string>

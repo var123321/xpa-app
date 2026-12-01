@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Night variants of the Hatch tab drawer palette: when the app theme follows a dark
-     zine (Midnight/Ember), the drawer flips to its dark plum/ember look instead of
-     staying cream. Names mirror values/colors.xml tab_* entries. -->
+<!-- Night variants of the tab drawer palette: when the app theme follows a dark
+     zine (Midnight/Ember) or the user picks Dark, the drawer flips to the graphite
+     look instead of staying cream. Names mirror values/colors.xml tab_* entries. -->
 <resources>
-    <color name="tab_background">#FF160042</color>
-    <color name="tab_surface">#FF221258</color>
+    <color name="tab_background">#FF0A0C0E</color>
+    <color name="tab_surface">#FF1A1E23</color>
     <color name="tab_surface_active">#FF99FFCC</color>
     <color name="tab_primary">#FF99FFCC</color>
-    <color name="tab_primary_foreground">#FF00301F</color>
-    <color name="tab_text_foreground">#FFEDE7FF</color>
-    <color name="tab_text_muted">#FFC8BDEB</color>
-    <!-- Soft lavender border (35%), matching the Midnight zine's border-color rgba(237,231,255,.35) -->
-    <color name="tab_border">#59EDE7FF</color>
+    <color name="tab_primary_foreground">#FF003C28</color>
+    <color name="tab_text_foreground">#FFEDEFF1</color>
+    <color name="tab_text_muted">#FF9AA1A8</color>
+    <!-- Subtle neutral border, matching the graphite card stroke -->
+    <color name="tab_border">#FF31373C</color>
     <!-- Soft ink lines flip light in the dark drawer -->
-    <color name="hatch_line_soft">#33EDE7FF</color>
+    <color name="hatch_line_soft">#33FFFFFF</color>
 </resources>

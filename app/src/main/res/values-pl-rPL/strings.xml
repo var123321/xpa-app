@@ -148,9 +148,6 @@
     <string name="download_status_unknown">Nieznany status</string>
     <string name="downloads_could_not_remove">Nie można usunąć niektórych pobranych plików</string>
     <string name="error_cant_open_file">Błąd: Nie można otworzyć pliku</string>
-    <string name="dialog_title_install_apk">Otworzyć ustawienia systemowe?</string>
-    <string name="dialog_message_install_apk">Aby zainstalować pliki APK, musisz włączyć \"Zezwalaj na instalację aplikacji\" w ustawieniach systemowych</string>
-    <string name="install_permission_denied">Nie można zainstalować APK bez uprawnień</string>
     <string name="action_clear">Wyczyść</string>
     <string name="action_clean">Wyczyść</string>
     <string name="action_incognito">Ukryty</string>

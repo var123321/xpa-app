@@ -1,14 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+ Background for the browser popup menus, matching the settings redesign:
+ soft card fill + hairline stroke, both following the app theme via
+ the settings* palette attrs (see styles_settings.xml / colors_settings.xml).
+
+ Radius is the grouped-card role (24dp) — a menu is a card of rows, the same
+ shape as the search overlay's results card. It used to be 22dp, which belonged
+ to no role. The inset is 8dp so the first and last rows clear the corners.
+-->
 <shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="?attr/colorSurfaceContainerHigh"/>
+    <solid android:color="?attr/settingsCard"/>
     <stroke
-        android:width="1dp"
-        android:color="?attr/colorOutlineVariant"/>
+        android:width="@dimen/settings_stroke_width"
+        android:color="?attr/settingsStroke"/>
     <corners
-        android:radius="20dp"/>
+        android:radius="@dimen/settings_radius_grouped"/>
     <padding
-        android:bottom="4dp"
-        android:top="4dp"
-        android:left="4dp"
-        android:right="4dp"/>
+        android:bottom="@dimen/settings_space_s"
+        android:top="@dimen/settings_space_s"
+        android:left="@dimen/settings_space_s"
+        android:right="@dimen/settings_space_s"/>
 </shape>

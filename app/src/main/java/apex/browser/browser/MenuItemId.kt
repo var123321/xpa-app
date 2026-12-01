@@ -34,7 +34,6 @@ enum class MenuItemId {
     History,
     Downloads,
     NewTab,
-    Incognito,
     Options,
     Settings,
     Exit,

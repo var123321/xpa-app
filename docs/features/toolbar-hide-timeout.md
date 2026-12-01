@@ -78,17 +78,18 @@ python scripts/tests/run.py --all --test toolbar                   # name filter
 | `test_toolbar_hides_after_timeout` | With a 10 s timeout the tool bar auto-hides ~10 s after the page finishes loading (arms on load completion). |
 | `test_toolbar_not_starved_on_busy_page` | A busy page that keeps firing tab-state callbacks (the local `theme_flipper.html` page changes its theme-color every 2 s, driving the same `onTabChanged` path that busy real sites like bbc.com do) does **not** starve the countdown — the tool bar still hides ~timeout s after load. This is the regression guard for the "bar never hides on bbc.com" bug. |
 | `test_toolbar_not_reset_by_interaction` | A D-pad press after load does **not** restart the countdown (it stays anchored at load, ~10 s after load, not ~10 s after the press). |
-| `test_toolbar_rearms_on_focus_gain` | After a first auto-hide, the tool bar is re-shown (back key), focus is moved to the search field and back onto the web view; that focus gain restarts the countdown (~10 s after the tap). |
+| `test_toolbar_rearms_on_focus_gain` | After a first auto-hide, the tool bar is re-shown (back key), the search overlay is opened and then backed out of, which hands the input focus back to the web view; that focus gain restarts the countdown (~10 s after the overlay closes). |
 | `test_toolbar_rehides_after_back_reshow` | After an auto-hide, back re-shows the tool bar while the web view **keeps** focus (no focus gain) and it auto-hides *again* — the countdown is re-armed by the re-show itself. Regression guard for the “tool bar stuck after back” bug. |
 | `test_cursor_toolbar_rehides_after_back_reshow` | The same back-reshow cycle with the cursor on (leanback only, cursor fade disabled so the overlay is detectable): the non-focusable cursor overlay must not prevent the re-arm. This is the exact case reported in the wild. |
 | `test_toolbar_disabled_at_zero` | A timeout of 0 disables the feature (the tool bar never auto-hides). |
 
 **How the tests observe the tool bar.** Toolbar visibility is read over adb through the
-mirrored address-field text: while the tool bar is visible the field shows the page
-title; once it has hidden the field is empty. The target pages
+mirrored address-field text: while the tool bar is visible the field shows the page's
+site label (its domain); once it has hidden the field is empty. The target pages
 (`scripts/tests/assets/timeout_target.html`, `theme_flipper.html`) are served from the
 host over an `adb reverse` tunnel (Fulguris blocks `file://`) and announce "fully
-loaded" by setting `document.title`, which Fulguris mirrors into the field. Each test
+loaded" through a `status: <value>` text node (the redesigned bar never mirrors the
+page title). Each test
 rewrites the configuration preference (app stopped first so it cannot clobber the file)
 and restores the default (0) afterwards, so devices are left in a known state.
 

@@ -1,0 +1,47 @@
+# Fulguris UI test run — 22120RN86G · portrait-0-sw360
+timestamp: '2026-12-01T11:00:47+00:00'
+device:
+  serial: adb-u8qg5h5lbmfijv89-cx68ZV (2)._adb-tls-connect._tcp
+  model: 22120RN86G
+  brand: Redmi
+  product_name: 22120RN86G
+  android: '14'
+config:
+  id: portrait-0-sw360
+  orientation: portrait
+  rotation: 0
+  smallest_width_dp: 360
+package: com.apex.browser.full.agent.debug
+options:
+  restart: false
+  keep_tabs: false
+  orientation: null
+  test_filter: null
+  group: toolbar-hide
+summary:
+  passed: 7
+  failed: 0
+  total: 7
+  duration_s: 356.8
+tests:
+- name: test_toolbar_hides_after_timeout
+  status: pass
+  duration_s: 48.6
+- name: test_toolbar_not_starved_on_busy_page
+  status: pass
+  duration_s: 53.0
+- name: test_toolbar_not_reset_by_interaction
+  status: pass
+  duration_s: 49.9
+- name: test_toolbar_rearms_on_focus_gain
+  status: pass
+  duration_s: 80.6
+- name: test_toolbar_rehides_after_back_reshow
+  status: pass
+  duration_s: 64.7
+- name: test_cursor_toolbar_rehides_after_back_reshow
+  status: pass
+  duration_s: 0.1
+- name: test_toolbar_disabled_at_zero
+  status: pass
+  duration_s: 50.4

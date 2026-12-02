@@ -1,5 +1,5 @@
 # Fulguris UI test run — 22120RN86G · portrait-0-sw360
-timestamp: '2026-12-01T18:56:07+00:00'
+timestamp: '2026-12-02T14:42:14+00:00'
 device:
   serial: adb-u8qg5h5lbmfijv89-cx68ZV (2)._adb-tls-connect._tcp
   model: 22120RN86G
@@ -16,15 +16,26 @@ options:
   restart: false
   keep_tabs: false
   orientation: null
-  test_filter: toolbar_rearms_on_focus_gain
-  group: null
+  test_filter: null
+  group: smoke
 summary:
-  passed: 0
-  failed: 1
-  total: 1
-  duration_s: 119.5
+  passed: 5
+  failed: 0
+  total: 5
+  duration_s: 93.4
 tests:
-- name: test_toolbar_rearms_on_focus_gain
-  status: fail
-  duration_s: 118.2
-  message: tool bar never hid again within 17 s of the re-arm
+- name: test_smoke_launch
+  status: pass
+  duration_s: 5.8
+- name: test_smoke_open_website
+  status: pass
+  duration_s: 55.0
+- name: test_smoke_open_settings
+  status: pass
+  duration_s: 11.7
+- name: test_smoke_background_app_switch
+  status: pass
+  duration_s: 9.5
+- name: test_smoke_background_home
+  status: pass
+  duration_s: 9.0

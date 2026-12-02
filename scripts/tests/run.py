@@ -236,16 +236,28 @@ def main() -> int:
         # Start from a single home tab. The app's session persists across runs and
         # belongs to whoever used it last: a leftover page can redirect or open a
         # popunder that steals the current tab *while a test is navigating*, so the
-        # label/focus assertions then read another site's state.
-        if not args.keep_tabs:
-            try:
-                before = adb.tab_count(device.id)
-                if adb.close_all_tabs(device.id):
-                    print(f"  tabs: {before if before is not None else '?'} -> 1 (start state)")
-                else:
-                    print(f"  note: could not reset tabs (session hygiene); continuing")
-            except Exception as e:  # noqa: BLE001 - hygiene must never fail a run
-                print(f"  note: tab reset failed ({e}); continuing")
+        # label/focus assertions then read another site's state. --keep-tabs protects
+        # the tabs THIS run creates (see run_one); the tabs inherited from an
+        # earlier run are exactly the ones to close, so the reset always runs.
+        try:
+            # The switcher is read from a dump of the app's own window, so the app
+            # has to be on screen: closing the tabs of a killed or backgrounded
+            # app would silently do nothing.
+            device.launch(wait=2.0)
+            ok = adb.close_all_tabs(device.id)
+            if not ok:
+                # Anything covering the app window (a confirmation dialog left
+                # behind by an earlier run, a fullscreen video) hides the tool
+                # bar, and the reset used to be skipped: the leftover tab then
+                # poisoned the next run's first navigate. Dismiss and retry.
+                adb.key(device.id, adb.KEY_BACK, 1.0)
+                ok = adb.close_all_tabs(device.id)
+            if ok:
+                print(" tabs: session reset to a single home tab")
+            else:
+                print(" note: could not reset tabs (session hygiene); continuing")
+        except Exception as e:  # noqa: BLE001 - hygiene must never fail a run
+            print(f" note: tab reset failed ({e}); continuing")
         # A phone left plugged in drops into Doze mid-run; while dozing, injected keys
         # are swallowed and every UI read comes back empty, which fails tests for
         # reasons that have nothing to do with the app. Hold it awake for the run.

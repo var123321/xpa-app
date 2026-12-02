@@ -39,6 +39,7 @@ DEFAULT_BUILD_TYPE = "agentDebug"
 
 # Key codes we use.
 KEY_BACK = 4
+KEY_HOME = 3
 KEY_DPAD_UP = 19
 KEY_DPAD_DOWN = 20
 KEY_DPAD_LEFT = 21
@@ -513,16 +514,25 @@ def _ensure_foreground(serial: str, package: str) -> None:
     if top == package:
         return
     print(f"WARNING: {package} is not foreground on {serial} (top is {top!r}); relaunching")
-    launch(serial, package)
+    # Three tries, HOME between them: a surface that traps input focus (the Google app's
+    # search UI opened over the browser) keeps the browser's task behind a dialog, so a
+    # plain start can be accepted while the focus stays put. HOME dismisses that surface.
+    # Each attempt allows 8 s rather than trusting a fixed 2 s sleep - the window manager
+    # on the MIUI phone takes several seconds to resume a task under memory pressure.
+    for attempt in range(3):
+        if attempt:
+            key(serial, KEY_HOME, 0.6)
+        launch(serial, package)
+        if wait_until(lambda: foreground_package(serial) == package, 8.0, 0.5):
+            return
     top = foreground_package(serial)
-    if top != package:
-        raise RuntimeError(
-            f"{package} could not be brought to the foreground on {serial} "
-            f"(top is {top!r}); refusing to type into whatever is in front"
-        )
+    raise RuntimeError(
+        f"{package} could not be brought to the foreground on {serial} "
+        f"(top is {top!r}); refusing to type into whatever is in front"
+    )
 
 
-def enter_edit(serial: str, attempts: int = 3) -> None:
+def enter_edit(serial: str, attempts: int = 3, package: str | None = None) -> None:
     """Open the address bar for typing, with the caret in its text field.
 
     The Compose bar has no navigation-focus state: the only editable surface is the
@@ -559,21 +569,24 @@ def enter_edit(serial: str, attempts: int = 3) -> None:
     deadline = time.monotonic() + 60.0 * max(1, attempts)
     presses = 0
     while time.monotonic() < deadline:
-        presses += 1
-        key(serial, KEY_SEARCH, 1.0)  # opens the overlay + focuses its field
-        if _edit_mode_ready(serial):
-            return
-        # SEARCH was swallowed, or this build predates the key route: tapping the pill is
-        # the same action from the user's side. Only every third press — finding the pill
-        # costs a uiautomator dump, which is the slowest thing in this loop when dumps are
-        # failing (they retry for minutes), and repeating SEARCH is what actually works
-        # once a busy startup finishes.
+        # Tap the pill BEFORE the first SEARCH press. KEYCODE_SEARCH is a global key: when
+        # the browser is not the focused window the Google app claims it, opens its own
+        # search UI over the browser and then eats every later keystroke (measured on the
+        # MIUI phone: googleapp_search_box holding the typed URL, browser behind it). A tap
+        # on our own pill cannot reach another app, so it is tried first and every fifth
+        # round after that (finding the pill costs a dump, the slowest call in this loop).
         if presses % 5 == 0:
             center = field_center(serial)
             if center:
                 tap(serial, center[0], center[1], 1.0)
                 if _edit_mode_ready(serial):
                     return
+        presses += 1
+        key(serial, KEY_SEARCH, 1.0)  # opens the overlay + focuses its field
+        if _edit_mode_ready(serial):
+            return
+        if package:
+            _ensure_foreground(serial, package)
         time.sleep(1.0)
     raise RuntimeError(
         f"could not open the address field for editing on {serial} "
@@ -685,27 +698,79 @@ def navigate(serial: str, package: str, url: str, reset: bool | None = None) -> 
     # submitting a guess.
     target = url.strip()
     typed = ""
+    blind_submit = False
     for _ in range(3):
-        enter_edit(serial)
+        _ensure_foreground(serial, package)
+        enter_edit(serial, package=package)
         clear_field(serial)  # the overlay pre-fills the URL without selecting it
         type_text(serial, url, 0.4)
-        typed = field_text(serial).strip()
+        top = foreground_package(serial)
+        if top != package:
+            # A key handed the foreground to another app mid-type (the Google app takes a
+            # stray SEARCH press on the MIUI phone), so the URL went into its box. Reading
+            # it back would compare a stranger's field; take the app back and retype.
+            print(f"WARNING: {package} lost the foreground to {top!r} while typing on "
+                  f"{serial}; retrying")
+            continue
+        typed = _await_field_text(serial, target)
         if typed == target:
             break
-        if not typed:
-            # A uiautomator dump can come back empty mid-edit; read once more slowly.
-            time.sleep(0.8)
-            typed = field_text(serial).strip()
-            if typed == target:
-                break
+        if _typing_surface_verified(serial, package):
+            # The dump has no editable node at all (measured on the MIUI phone: overlay
+            # VISIBLE, IME up, zero EditText nodes for minutes on end) while every cheap
+            # dumpsys signal says the keystrokes had to land in our overlay. That rules
+            # out the two failures this guard exists for - text typed into the page, or
+            # into another app - so submit instead of failing on an unreadable field.
+            print(f"WARNING: cannot read the address field on {serial} (dump without an "
+                  f"editable node); submitting on overlay+IME evidence")
+            blind_submit = True
+            break
         time.sleep(0.3)
-    if typed != target:
+    if typed != target and not blind_submit:
+        # Say which of the three cheap signals was missing: the bare "field holds ''"
+        # message cannot distinguish a blind dump from a lost foreground or a dead IME.
+        fg = foreground_package(serial)
+        overlay = search_overlay_present(serial, deep=False)
+        ime = ime_shown(serial)
         raise RuntimeError(
             f"could not type {url!r} into the address field on {serial} "
-            f"(field holds {typed!r}); refusing to press ENTER and navigate randomly"
+            f"(field holds {typed!r}, foreground={fg!r}, overlay_visible={overlay}, "
+            f"ime_shown={ime}); refusing to press ENTER and navigate randomly"
         )
     key(serial, KEY_ENTER, 3.0)
     TABS_OPENED += 1
+
+
+def _typing_surface_verified(serial: str, package: str) -> bool:
+    """True when dumpsys proves the keystrokes went into our search overlay.
+
+    Only cheap, reliable signals: the browser owns the foreground, the Compose overlay
+    reports VISIBLE in "dumpsys activity top", and the IME is attached (its window is up
+    with a non-zero height). With all three true the keys cannot have reached the page or
+    another app, which is what navigate()'s text guard exists to prevent.
+    """
+    return (foreground_package(serial) == package
+            and search_overlay_present(serial, deep=False)
+            and ime_shown(serial))
+
+
+def _await_field_text(serial: str, target: str, timeout: float = 4.0) -> str:
+    """Read the address field until it holds "target", or give up after the timeout.
+
+    A long URL does not always land in one piece: the IME commits it in chunks, so a read
+    taken a fixed 0.4 s after "input text" can catch a contiguous *slice* of it (measured
+    on the MIUI phone: a 60-character URL read back as "localhost:8899"). That is slow
+    text delivery, not a lost keystroke - re-reading settles it, while treating the slice
+    as the final value made navigate() retype three times and then fail the test.
+    """
+    deadline = time.monotonic() + timeout
+    typed = field_text(serial).strip()
+    reads = 1
+    while typed != target and time.monotonic() < deadline and reads < 4:
+        time.sleep(0.4)
+        typed = field_text(serial, attempts=1).strip()
+        reads += 1
+    return typed
 
 
 def clear_field(serial: str) -> None:
@@ -905,23 +970,46 @@ def tab_count(serial: str) -> int | None:
     return None
 
 
-def close_all_tabs(serial: str, wait: float = 1.5) -> bool:
+def close_all_tabs(serial: str, wait: float = 1.5, attempts: int = 3) -> bool:
     """Close every open tab from the Compose tab switcher, leaving a single home tab.
 
     The device's session persists across runs and belongs to whoever used the app
     last, so a leftover page can redirect (or open a popunder) and steal the current
     tab *while a test is navigating* — the label test then reads another site's
     domain. Starting from one home tab is what makes navigation deterministic.
-    Returns False if the switcher or its Close All button could not be found.
+
+    The switcher button is read from a uiautomator dump, so it is only there while
+    the app has a window: a killed or backgrounded app, or a dump that races a
+    window transition, reads as "no switcher". ``attempts`` re-dumps a few times
+    before giving up, because the alternative — reporting failure on the first
+    empty dump — silently skips the reset and hands the next test the previous
+    session's tabs. Returns False only if the switcher (or its Close All button)
+    is still missing after every attempt.
     """
-    if tab_count(serial) == 1:
-        return True
-    button = next((n for n in nodes(serial) if n.desc.startswith("Tabs, ")), None)
+    button = None
+    for attempt in range(max(1, attempts)):
+        # One dump per attempt: a dump costs seconds over wireless adb, so reading
+        # the count and the button separately would double the reset's cost.
+        dump = nodes(serial)
+        count = next((int(m.group(1)) for n in dump
+                      for m in [re.match(r"Tabs, (\d+) open tab", n.desc or "")] if m), None)
+        if count == 1:
+            return True
+        button = next((n for n in dump if n.desc.startswith("Tabs, ")), None)
+        if button and button.bounds:
+            break
+        button = None
+        if attempt + 1 < attempts:
+            time.sleep(1.0)
     if not button or not button.bounds:
         return False
     tap(serial, (button.bounds[0] + button.bounds[2]) // 2,
         (button.bounds[1] + button.bounds[3]) // 2, wait)
-    close_all = next((n for n in nodes(serial) if n.text.strip() == "Close All"), None)
+    close_all = next(
+        (n for n in nodes(serial)
+         if (n.text or "").strip().lower() == "close all"
+         or (n.desc or "").strip().lower() == "close all"),
+        None)
     if not close_all or not close_all.bounds:
         # Leave the switcher the way we found it.
         key(serial, KEY_BACK, wait)
@@ -1215,6 +1303,14 @@ SEARCH_OVERLAY_ID = ":id/search_compose_view"
 #: Label the resting pill shows when no page is loaded.
 RESTING_HOME_LABEL = "Search or enter address"
 
+#: EditText resource ids that belong to *other* apps but still show up in a uiautomator
+#: dump, because the dump covers every window. The Google app is the one that matters: a
+#: stray KEYCODE_SEARCH opens its search UI over the browser, its box is focused and takes
+#: the injected URL, and field_node() then prefers it (focused wins) — so field_text()
+#: reports a stranger's text and navigate() refuses to submit. Observed on the MIUI phone
+#: as `googleapp_search_box` holding a typed URL with the browser behind it.
+_FOREIGN_EDIT_IDS = ("googleapp_search_box", "googlequicksearchbox")
+
 
 def pill_label(desc: str) -> str:
     """The label from a Compose pill's content-desc.
@@ -1225,6 +1321,13 @@ def pill_label(desc: str) -> str:
     if desc.startswith("Address: "):
         return desc[len("Address: "):].split(". ")[0].strip()
     return RESTING_HOME_LABEL
+
+
+def _is_own_edit(n: Node) -> bool:
+    """True for an editable node of the browser, false for another app's text box."""
+    if n.cls != "android.widget.EditText" or not n.bounds:
+        return False
+    return not any(foreign in n.resource_id for foreign in _FOREIGN_EDIT_IDS)
 
 
 def field_node(serial: str, attempts: int = 8) -> Node | None:
@@ -1247,7 +1350,7 @@ def field_node(serial: str, attempts: int = 8) -> Node | None:
     overlay_present = any(n.resource_id.endswith(SEARCH_OVERLAY_ID) for n in found)
     legacy_search = any(n.resource_id.endswith(":id/search") for n in found)
     if overlay_present or legacy_search:
-        edits = [n for n in found if n.cls == "android.widget.EditText" and n.bounds]
+        edits = [n for n in found if _is_own_edit(n)]
         focused_edit = next((n for n in edits if n.focused), None)
         if focused_edit is not None:
             return focused_edit
@@ -1259,7 +1362,7 @@ def field_node(serial: str, attempts: int = 8) -> Node | None:
 
     pills = [n for n in found if n.desc.startswith(PILL_DESC_PREFIXES)]
     if not pills:
-        edits = [n for n in found if n.cls == "android.widget.EditText" and n.bounds]
+        edits = [n for n in found if _is_own_edit(n)]
         return next((n for n in edits if n.focused), edits[0] if edits else None)
     pill = next((n for n in pills if n.focused), pills[0])
     return Node(
@@ -1279,6 +1382,20 @@ def field_node(serial: str, attempts: int = 8) -> Node | None:
 #:
 #: The character right after the ``{hash`` is the visibility: V visible, I invisible,
 #: G gone. The rest of the token is the focus/attached bitfield Android prints.
+def toolbar_visible(serial: str) -> bool:
+    """True when the tool bar row is VISIBLE in the top activity's view tree.
+
+    The id is toolbar_include, not toolbar_layout: <include android:id> overrides the id
+    of the included layout's root, so the LinearLayout that toolbar_layout names in
+    toolbar.xml is the same object the tree reports as toolbar_include. Asking for
+    toolbar_layout finds nothing and reads as "hidden" forever (measured: False while
+    the pill was on screen with the label showing localhost:8899). doHideToolBar()
+    sets that view GONE, so this flag - or the view vanishing from the tree entirely -
+    is the authoritative answer, and unlike a uiautomator dump it cannot go blank.
+    """
+    return view_visible_in_activity_top(serial, "toolbar_include")
+
+
 def view_visible_in_activity_top(serial: str, id_suffix: str) -> bool:
     """True if a view with this resource id is VISIBLE in the top activity's view tree.
 
@@ -1334,8 +1451,15 @@ def field_focused(serial: str, attempts: int = 8) -> bool:
     return bool(n and n.focused)
 
 
-def field_text(serial: str) -> str:
-    n = field_node(serial)
+def field_text(serial: str, attempts: int = 8) -> str:
+    """The address field's text, or "" when the bar exposes no text.
+
+    "" is ambiguous: it means either "the resting pill / an empty field" or "the dump came
+    back without the overlay's EditText at all". Callers that must tell those apart check
+    the cheap dumpsys signals (overlay visible + IME up) instead of trusting the empty read;
+    see navigate(). Pass attempts=1 inside poll loops to skip the deep retry ladder.
+    """
+    n = field_node(serial, attempts=attempts)
     return n.text if n else ""
 
 

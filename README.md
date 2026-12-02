@@ -1,121 +1,97 @@
-# Fulguris
-[![Discord Invite](https://img.shields.io/discord/828559272752840713?color=%23525dea&label=Chat&logo=discord&logoColor=white)](https://discord.com/invite/7M4Ms5dMZE)
+# Apex
 
-Fulguris is a [web browser] for Android. Through a customizable interface it offers a premium experience on a range of Android, Chromebooks and Windows 11 devices.
+Apex is a fast, private Android web browser built around a floating tool bar, a
+fully customisable home page and saveable tab sessions. It runs on phones, tablets
+and Android TV, and drives cleanly from a gamepad or remote.
 
-# Builds
-[![Google Play](https://github.com/Slion/Fulguris/actions/workflows/build-main-fulguris-google-play.yml/badge.svg)](https://github.com/Slion/Fulguris/actions/workflows/build-main-fulguris-google-play.yml)
-[![Download](https://github.com/Slion/Fulguris/actions/workflows/build-main-fulguris-download.yml/badge.svg)](https://github.com/Slion/Fulguris/actions/workflows/build-main-fulguris-download.yml)
-[![F-Droid](https://github.com/Slion/Fulguris/actions/workflows/build-main-fulguris-fdroid.yml/badge.svg)](https://github.com/Slion/Fulguris/actions/workflows/build-main-fulguris-fdroid.yml)
-[![Agent](https://github.com/Slion/Fulguris/actions/workflows/build-main-fulguris-agent.yml/badge.svg)](https://github.com/Slion/Fulguris/actions/workflows/build-main-fulguris-agent.yml)
+## Highlights
 
-# Downloads
+- **Floating tool bar** — a single pill with the site's domain, plus a configurable
+  auto-hide timeout that gets out of the way on long reads.
+- **Home you can rearrange** — pick the search engine, toggle and reorder the home
+  sections, and pin favourites. See [docs/features/home-customise.md](docs/features/home-customise.md).
+- **Focus spaces** — save the open tabs as a named space, restore or share it, and
+  import one from a link (`apex://space/v1/...`). See [docs/features/focus-spaces.md](docs/features/focus-spaces.md).
+- **Privacy controls** — built-in ad blocking, per-site settings, and a panic
+  trigger (PanicKit-compatible) that wipes tabs, sessions and history — both kinds
+  of destructive action ask for confirmation first.
+- **TV and gamepad** — an on-screen cursor driven by the D-pad or a right stick,
+  media keys routed to the page video, and LB/RB as a mouse wheel. See
+  [docs/features/gamepad.md](docs/features/gamepad.md).
+- **Performance profiles** and session restore, downloads, bookmarks and history,
+  Material 3 theming with light and dark.
 
-[<img src="https://play.google.com/intl/en_us/badges/images/generic/en-play-badge.png"
-     alt="Get it on Google Play"
-     height="80">](https://play.google.com/store/apps/details?id=net.slions.fulguris.full.playstore)
-[<img src="https://slions.net/badge-get-it-on.png"
-     alt="Get it on Slions"
-     height="80">](http://fulguris.slions.net)
-[<img src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png"
-     alt="Get it on F-Droid"
-     height="80">](https://f-droid.org/packages/net.slions.fulguris.full.fdroid/)
+## Requirements
 
-## Release channels
-We have three official public release channels linked above and described below. While we strive to produce stable releases, the Fulguris project is a very small operation. Ultimately the community is responsible for doing the testing and validation of releases. All three variants of the app can be installed at the same time on your device. They are effectively three distinct similar apps. You can differenciate them in your launcher from their slightly modified icon design. Which versions you use and how you manage your updates will define your experience with Fulguris. Update often to help catch bugs before they reach too many users. Wait a couple of weeks and check for known issues before updating if you want to have fewer surprises and a more stable experience.
+| | |
+|---|---|
+| Android | 11+ (minSdk 30), compileSdk/targetSdk 36 |
+| Toolchain | JDK 17, Kotlin 2.2.20, Android Gradle Plugin 8.13 |
+| Device tools | `adb` on `PATH` for the build/deploy/test scripts |
 
-### 🟢 Google Play
+## Build and run
 
-Considered the most stable release channel. Optional [Firebase] statistics and crash report.
-If you have more than twenty tabs in a session, it will gently remind you to go for the low cost yearly subscription, every time you open a new tab.
+The scripts in `scripts/tools/` handle the build variant, APK path and device
+selection, so there is nothing to remember:
 
-### 🟡 Download
+```powershell
+python scripts/tools/build.py                     # build the debug APK
+python scripts/tools/install.py --build --all     # build, then install on every device
+python scripts/tools/launch.py --restart --all    # force-stop and relaunch
+```
 
-Provides release candidates and stable releases. Optional [Firebase] statistics and crash report.
-Unlimited tabs without subscription. From here you get the most up to date versions.
+They default to the `agent` publisher flavour's debug build
+(`com.apex.browser.full.agent.debug`), which installs beside a normal build instead
+of replacing it. Pass `--build-type agentRelease` for the release build of that
+flavour.
 
-### 🟠 F-Droid
+Handy while working on device behaviour:
 
-Provides release candidates and stable releases. No [Firebase] statistics and crash report. Unlimited tabs without subscription.
-We have no direct control of the release schedule on this channel. If a broken release reaches it, it may take a couple of weeks to fix it.
+```powershell
+python scripts/tools/ui.py state                  # address bar / focus / keyboard state
+python scripts/tools/ui.py key 4                  # send a key code (4 = back)
+python scripts/tools/capture.py --out shot.png    # screenshot
+python scripts/tools/intent.py --data 'apex://space/v1/...'
+```
 
+## Tests
 
-# Contribute
+`scripts/tests/` is a device-driven suite: plain test functions written against a
+small platform-neutral `Device` contract (`scripts/framework/`), with the
+Android/adb implementation behind it. Every run is recorded per device model and
+per configuration under `scripts/tests/results/`.
 
-## Test
+```powershell
+python scripts/tests/run.py --device SERIAL               # fast smoke group
+python scripts/tests/run.py --device SERIAL --group all   # the whole suite
+python scripts/tests/run.py --device SERIAL --group toolbar-hide
+python scripts/tests/run.py --list                       # every available test
+```
 
-The best way to contribute is to use Fulguris. There is no beta test program yet. However releases tend to be published more often on [Slions.net] and it is easy to switch back to an [earlier version] if needed.
-Please report issues on [GitHub](https://github.com/slion/fulguris/issues).
+Groups include `smoke`, `security`, `toolbar-hide`, `home-customise` and the TV
+`cursor-*` families.
 
-## Rate
+## Layout
 
-Give us ⭐⭐⭐⭐⭐ on [Google Play].
-If you don't think it is worth five stars yet then just [open an issue](https://github.com/slion/fulguris/issues) instead.
+```
+app/                 the browser (Kotlin/Java, Hilt, RxJava, DataBinding)
+  src/main/java/apex/browser/    Apex-specific UI, settings, ads, home
+  src/main/java/fulguris/        browser core: activities, tabs, WebView, cursor
+scripts/tools/       build, install, launch, intent, capture, ui, adb driver
+scripts/framework/   platform-neutral device contract + Android implementation
+scripts/tests/       device test suite and recorded results
+docs/features/       behaviour notes for individual features
+subs/                bundled UI libraries
+```
 
-## Engage
+## Documentation
 
-You can engage with us on [our forums], on [GitHub](https://github.com/slion/fulguris/issues), on [Discord] or any other social media you can track us down to.
+Feature notes live in [`docs/features/`](docs/features/): the agent build, focus
+spaces, home customisation, the tool bar auto-hide timeout, gamepad and TV input,
+performance profiles, and the onboarding flow.
 
-## Translate
+## License and notices
 
-Please go ahead and translate on [CrowdIn](https://crowdin.com/project/fulguris-web-browser).
-
-## Code
-We welcome code contributions, bug fix, new features and improvements.
-We demand high quality code, design and architecture to deliver a premium web browsing experience.
-We do our best to avoid treating users as beta testers. Therefore, if you want to deliver a new feature, expect it to take several iterations before it reaches maturity and is ready for production.
-
-## Finance
-
-Please consider [sponsoring us on GitHub](https://github.com/sponsors/Slion) or through in-apps on [Google Play].
-The ability of this project to finance itself is what will ultimately determine its long term success.
-
-# Features
-📑Sessions
-🌍 Address bar
-🚦Vertical tab panel
-🚥Horizontal tab bar
-⚙Tabs management
-🏞Screen orientations
-🔖Bookmarks
-⌚History
-🌗Force dark mode
-🎨Themes for app and pages
-⛔Ad blocker
-🔒Privacy – Incognito mode
-🔎Search & suggestions – Google, Bing, Yahoo, StartPage, DuckDuckGo…
-♿Accessibility
-⌨Keyboard support
-⚡Hardware accelerated
-🖥️ Desktop rendering
-🖥️ Android desktop support – Samsung Dex, EMUI Desktop
-🌐 Languages
-🔧Settings – lots
-📶 Orbot Proxy support and I2P support – Beta
-
-# Permissions
-
-## Automatically granted
-* `INTERNET`: necessary to access the internet.
-* `ACCESS_NETWORK_STATE`: used by the browser to stop loading resources when network access is lost.
-* `INSTALL_SHORTCUT`: used to add shortcuts with the "Add to home screen" option.
-
-## Requested only when needed
-* `WRITE_EXTERNAL_STORAGE`: needed to download files and export bookmarks.
-* `READ_EXTERNAL_STORAGE`: needed to download files and import bookmarks.
-* `ACCESS_FINE_LOCATION`: needed for sites like Google Maps, requires "Location access" option to be enabled (default disabled).
-* `RECORD_AUDIO`: needed to support WebRTC, requires "WebRTC Support" option to be enabled (default disabled).
-* `CAMERA`: needed to support WebRTC, requires "WebRTC Support" option to be enabled (default disabled).
-* `MODIFY_AUDIO_SETTINGS`: needed to support WebRTC, requires "WebRTC Support" option to be enabled (default disabled).
-
-# Documentation
-
-Visit our [wiki](https://github.com/Slion/Fulguris/wiki) for information about the development and testing tools we use.
-
-[slions.net]: https://slions.net/resources/fulguris.10/
-[earlier version]: https://slions.net/resources/fulguris.10/history
-[Google Play]: https://play.google.com/store/apps/details?id=net.slions.fulguris.full.playstore
-[our forums]: https://slions.net
-[Discord]: https://discord.com/invite/7M4Ms5dMZE
-[Web browser]: https://en.wikipedia.org/wiki/Web_browser
-[Firebase]: https://firebase.google.com
+Apex builds on open-source components. Their license texts and copyright notices
+are bundled with the app — see **Settings → About → Licenses** — and in the
+`subs/*/LICENSE` files of the corresponding bundled libraries.

@@ -1,5 +1,5 @@
 # Fulguris UI test run — 22120RN86G · portrait-0-sw360
-timestamp: '2026-12-01T15:21:01+00:00'
+timestamp: '2026-12-01T18:56:07+00:00'
 device:
   serial: adb-u8qg5h5lbmfijv89-cx68ZV (2)._adb-tls-connect._tcp
   model: 22120RN86G
@@ -16,30 +16,15 @@ options:
   restart: false
   keep_tabs: false
   orientation: null
-  test_filter: null
-  group: smoke
+  test_filter: toolbar_rearms_on_focus_gain
+  group: null
 summary:
-  passed: 1
-  failed: 4
-  total: 5
-  duration_s: 1232.7
+  passed: 0
+  failed: 1
+  total: 1
+  duration_s: 119.5
 tests:
-- name: test_smoke_launch
-  status: pass
-  duration_s: 5.4
-- name: test_smoke_open_website
+- name: test_toolbar_rearms_on_focus_gain
   status: fail
-  duration_s: 81.3
-  message: 'app lost the foreground while loading the site (top: ''com.google.android.googlequicksearchbox'')'
-- name: test_smoke_open_settings
-  status: fail
-  duration_s: 1018.1
-  message: 'settings screen did not render (nodes: [])'
-- name: test_smoke_background_app_switch
-  status: fail
-  duration_s: 62.7
-  message: 'precondition: app in the foreground'
-- name: test_smoke_background_home
-  status: fail
-  duration_s: 62.8
-  message: 'precondition: app in the foreground'
+  duration_s: 118.2
+  message: tool bar never hid again within 17 s of the re-arm
